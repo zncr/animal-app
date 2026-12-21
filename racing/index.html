@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pit wall manager</title>
+<meta name="claude:search" content="A motor racing management game. You run a two-car open-wheel team from the pit wall across five randomly generated circuits, choosing tyres, fuel loads, pit stops, pace, engine, battery boost and racecraft while 20 cars race live in a top-down view. Between races you spend a budget on developing the car, and a rain radar shows showers moving in. Bright trackside scenery with TV-style timing graphics. Similar to a Formula 1 manager or race strategy simulator.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="home" class="screen">
+  <section class="hero">
+    <canvas id="demo" aria-hidden="true"></canvas>
+    <div class="title">
+      <h1>Pit wall manager</h1>
+      <p id="heroText">Two cars, five circuits nobody has raced before. You make the calls and your drivers do the rest.</p>
+      <button id="go" class="main">Go to race 1</button>
+    </div>
+  </section>
+  <section class="band">
+    <h2>Season calendar</h2>
+    <div id="cal" class="cal"></div>
+    <section id="devel"></section>
+    <div class="cols">
+      <div><h2 id="teamH">Your team</h2><p class="note" id="teamNote">Pick before the first race. Top teams have faster cars; the lower ones are a harder job.</p><div id="teams" class="teams"></div></div>
+      <div><h2>Championship</h2><div id="table"></div></div>
+    </div>
+    <p class="foot"><button id="fresh">New season with five new circuits</button><span id="freshAsk" hidden>This ends your current season. <button id="freshYes">Start again</button> <button id="freshNo">Keep playing</button></span></p>
+  </section>
+</main>
+
+<main id="brief" class="screen" hidden>
+  <header class="bar"><button id="back">Season</button><h1 id="bName"></h1><button id="start" class="main" disabled>Start race</button></header>
+  <div class="briefing">
+    <section class="mapbox"><div id="bMap"></div>
+      <p class="key"><i class="kb"></i>Braking <i class="kc"></i>Cornering <i class="ka"></i>Accelerating <i class="kd"></i>DRS zone</p>
+      <canvas id="bTrace" height="120" aria-label="Speed around the lap"></canvas>
+      <dl id="bFacts" class="facts"></dl>
+      <h2 class="gh">Grid</h2><ol id="bGrid" class="grid"></ol></section>
+    <section class="prep">
+      <div id="prac"><h2>Practice</h2><p id="pracT"></p><progress id="pracP" max="20" value="0"></progress></div>
+      <h2>Weather</h2><div class="wxrow"><canvas id="bRadar" class="scope" role="img" aria-label="Rain radar around the circuit"></canvas><div><p id="bOut"></p><div id="bWx" class="wx"></div><p id="bWxN" class="wxnote"></p><label class="when" for="bWhen"><span id="bWhenT">Radar now</span><input id="bWhen" type="range" min="0" max="14" value="0"></label></div></div>
+      <h2>Starting strategy</h2><div id="bCars" class="setup"></div>
+    </section>
+  </div>
+</main>
+
+<main id="race" class="screen" hidden>
+  <header class="bar rbar">
+    <strong id="rLap">Lap 1/15</strong><span id="rWx"></span><span id="rFlag" class="flag" hidden></span>
+    <div class="seg" id="speeds" role="group" aria-label="Race speed"></div>
+  </header>
+  <div class="stage">
+    <canvas id="view" aria-label="Live view of the race"></canvas>
+    <div class="cams"><button id="cMap" aria-pressed="false">Whole track</button><button id="cPlan" aria-pressed="true">Driver's line</button><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">&minus;</button></div>
+    <div id="dash" class="dash"></div>
+    <div id="lights" class="lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <canvas id="trace" aria-label="Speed trace for the followed car"></canvas>
+  <nav class="tabs" id="tabs"></nav>
+  <section id="tower" class="tower pane" aria-label="Race order"><ol id="rows"></ol></section>
+  <section id="radar" class="radar pane"><header><h3>Rain radar</h3><button id="rHide" aria-expanded="true">Hide</button></header>
+    <div id="rBody"><canvas id="rScope" class="scope" role="img" aria-label="Rain radar around the circuit"></canvas><p id="rOut"></p><div class="seg" id="rWhen"></div><p class="scale"><i style="background:#3a76b2"></i>Light <i style="background:#56bee2"></i><i style="background:#f3cd46"></i><i style="background:#f05c3a"></i>Heavy</p></div></section>
+  <section id="wall" class="wall"><div id="car0" class="card pane"></div><div id="car1" class="card pane"></div>
+    <div id="radio" class="radio pane"><h3>Team radio</h3><ul id="msgs" aria-live="polite"></ul></div></section>
+</main>
+
+<main id="result" class="screen" hidden>
+  <header class="bar"><h1 id="fName"></h1><button id="next" class="main">Continue</button></header>
+  <section class="band"><p id="fSum" class="lead"></p><div class="scroll"><table id="fTab"></table></div></section>
+</main>
+<script src="js/physics.js"></script>
+<script src="js/track.js"></script>
+<script src="js/line.js"></script>
+<script src="js/strategy.js"></script>
+<script src="js/race.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/develop.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

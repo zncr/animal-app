@@ -53,7 +53,7 @@
       // DRS: within a second of the car ahead at the start of the zone, dry track, from lap 2
       const z = t.inDrs[idx];
       if (z < 0) { c.drs = false; c.drsOK = -1; }
-      else if (c.drsOK !== z && c.drsOK !== -2 - z) c.drsOK = c.D > L && !this.slow && this.wet < 0.12 && ((c.ahead && c.aGap < c.v) || c.near.some(o => this.rel(o, c) > 0)) ? z : -2 - z;
+      else if (c.drsOK !== z && c.drsOK !== -2 - z) c.drsOK = (this.quali ? !c.cruise && this.wet < 0.12 : !this.slow && c.D > this.drsD && this.wet < 0.12 && ((c.ahead && c.aGap < c.v) || c.near.some(o => this.rel(o, c) > 0))) ? z : -2 - z;
       c.drs = z >= 0 && c.drsOK === z && c.a > -4 && !this.slow && Math.abs(c.kc) < 1 / 500;
     },
 
@@ -82,8 +82,9 @@
       }
     },
     yieldTo(a, b) {                                            // blue flags and team orders: who must let the other go?
-      const L = this.track.L, d = a.D - b.D; if (Math.abs(d) > L * 0.5 && a.state === b.state) return d > 0 ? b : a;
+      const L = this.track.L, d = a.D - b.D; if (!this.quali && Math.abs(d) > L * 0.5 && a.state === b.state) return d > 0 ? b : a;
       if (a.state === 'done' && b.state !== 'done') return a; if (b.state === 'done' && a.state !== 'done') return b;
+      if (!!a.flat !== !!b.flat) return a.flat ? a : b; if (!!a.cruise !== !!b.cruise) return a.cruise ? a : b;
       return a.lets === b.id ? a : b.lets === a.id ? b : null;
     },
     pairsOf(c) { const out = []; for (const o of c.near) { const p = this.pairs[pairKey(c, o)]; if (p) out.push([p, o]); } return out; },
@@ -128,6 +129,7 @@
       // leaving the pits: stay by the pit wall until the first corner approaches; everyone else gives that lane room
       if (c.join > 0) { busy = true; for (let q = 2; q < Math.min(zone.d, 60); q++) if (t.pitSign > 0) P.lo[q] = Math.max(P.lo[q], lim - 1.0); else P.hi[q] = Math.min(P.hi[q], -lim + 1.0); }
       for (const o of c.fwd) if (o.join > 0 && !(c.join > 0)) { busy = true; const g = Math.max(2, Math.floor((this.rel(o, c) - 20) / ds)); for (let q = g; q < Math.min(H - 4, g + 60); q++) if (t.pitSign > 0) P.hi[q] = Math.min(P.hi[q], lim - 4.2); else P.lo[q] = Math.max(P.lo[q], -lim + 4.2); }
+      { const S = this.sc; if (S && S.phase === 'lead' && (!S.caught || S.free.includes(c.id))) { const g = this.rel(S, c); if (g > -LEN && g < 200) { busy = true; for (let q = Math.max(2, Math.floor((g - 30) / ds)); q < Math.min(H - 4, (g + 40) / ds); q++) if (t.pitSign > 0) P.hi[q] = Math.min(P.hi[q], lim - 3.6); else P.lo[q] = Math.max(P.lo[q], -lim + 3.6); } } }      // pass the safety car on the side it leaves free
       // off the line: keep to your own side until up to speed
       if (young < 3 && !PR.length) { busy = true; for (let q = 2; q < 60; q++) { const w = 0.35 + 0.08 * Math.max(0, q - 14); P.lo[q] = Math.max(P.lo[q], c.gn - w); P.hi[q] = Math.min(P.hi[q], c.gn + w); } }
       // holding someone up: one move to cover the inside before the braking zone
@@ -137,7 +139,8 @@
       }
       // letting someone go: off line on the straight, and off the throttle
       const wave = [b, ...c.near].find(o => o && this.yieldTo(c, o) === c && Math.abs(this.rel(c, o)) < 0.9 * c.v); c.waving = wave && !this.slow ? 1 : 0;
-      if (c.waving && !PR.length && zone.d > 8) { busy = true; for (let q = 6; q < Math.min(zone.d, H - 4); q++) { const s = -zone.sign * lim * 0.45; if (zone.sign > 0) P.hi[q] = Math.min(P.hi[q], s); else P.lo[q] = Math.max(P.lo[q], s); } }
+      if (c.waving && !PR.length && zone.d > 8) { busy = true; const m = wave.move, side = m && m.of === c.id ? -m.side : Math.abs(c.n) > 1.2 ? Math.sign(c.n) : -zone.sign;      // away from the side the other driver has picked
+        for (let q = 6; q < Math.min(zone.d, H - 4); q++) { const s = side * Math.max(lim * 0.45, Math.min(lim * 0.8, side * c.n)); if (side < 0) P.hi[q] = Math.min(P.hi[q], s); else P.lo[q] = Math.max(P.lo[q], s); } }
 
       const settle = () => { for (let q = 2; q < H; q++) { const r = reach(q), y = init(q - u); P.lo[q] = Math.min(P.lo[q], y + r); P.hi[q] = Math.max(P.hi[q], y - r); if (P.lo[q] > P.hi[q]) P.lo[q] = P.hi[q] = (P.lo[q] + P.hi[q]) / 2; } };
       const path = () => P.solve(i0, c.v, new Float64Array(H + 4), init(-1 - u), init(-u), init(1 - u));
@@ -174,7 +177,7 @@
       if (c.held && !c.move) { const o = this.cars[c.held], A = P.at, B = o.plan.at; for (let q = 1; q < H; q++) { const j = (i0 + q) & M; if (B[j] > this.time - 1 && A[j] < B[j] + c.hw) A[j] = B[j] + c.hw; } }   // stuck in a queue: say so to the cars behind
     },
     target(c) {                                                // who could this car try to pass?
-      if (this.slow || this.time - this.green < 2.5 || c.join > 0 || c.state !== 'race') return null;
+      if (this.held(c) || this.time - this.green < 2.5 || c.join > 0 || c.state !== 'race') return null;
       for (const o of c.fwd) { const g = this.rel(o, c); if (g > 1.7 * c.v) return null; if (o.join > 0 || this.pairs[pairKey(c, o)]) continue; if (this.holds(c, o)) return null; return o; }
       return null;
     },
@@ -183,13 +186,16 @@
     newCorner(c, idx) {
       c.cornerIdx = idx; const r = this.r;
       c.form = clamp(1 + (c.form - 1) * 0.9 + r.gauss() * 0.0009 * (1.7 - c.steady), 0.99, 1.006);
-      c.brave = (c.skill - 0.85) * 2 + (c.stance - 1) * 0.7 + (c.mood || 0) * 0.3 + r.gauss() * 0.5;
-      c.wary = r() < 0.35 + (c.mood || 0) * 0.2; if (!c.player || c.auto) this.useBattery(c);
-      const p = 0.00042 * RM.PACE[c.pace].risk * (2.1 - c.steady) * (1 + 7 * Math.max(0, c.tyre.wear - 0.75)) * (1 + 1.4 * this.wet) * (1 + 0.8 * c.dirty) * (c.stance === 2 ? 1.3 : 1) * (c.near.length ? 1.5 : 1) * (1 + c.dmg);
+      const foe = c.rival >= 0 && [c.ahead, c.behind].some(o => o && o.id === c.rival) ? 1 : 0;      // old scores to settle
+      c.brave = (c.skill - 0.85) * 2 + (c.stance - 1) * 0.7 + c.mood * 0.3 + foe * 0.6 + r.gauss() * 0.5;
+      c.wary = r() < 0.35 + c.mood * 0.1 + foe * 0.35; if (!c.player || c.auto || this.quali) this.useBattery(c);
+      const p = (this.quali ? c.cruise ? 0 : 0.0012 : 0.00042) * RM.PACE[c.pace].risk * (2.1 - c.steady) * (1 + 7 * Math.max(0, c.tyre.wear - 0.75)) * (1 + 1.4 * this.wet) * (1 + 0.8 * c.dirty) * (c.stance === 2 ? 1.3 : 1) * (c.near.length ? 1.5 : 1) * (1 + c.dmg);
       if (this.slow || this.time - this.green < 12 || c.pit || c.state !== 'race' || r() > p) return;
       if (r() < 0.07) return this.retire(c, r() < 0.5 ? 'spins into the barrier' : 'slides off and is beached in the gravel', true);
+      if (c.tyre.wear > 1 && r() < 0.25) return this.puncture(c);
+      if (r() < 0.12) this.hurt(c, r.range(0.3, 0.7));
       c.slipT = r.range(0.7, 1.5); c.slip = r.range(0.80, 0.9); c.tyre.wear += 0.03;          // brakes too late: arrives too fast for the grip there is, and runs wide
-      if (c.player || r() < 0.4) this.say(c.name + (r() < 0.5 ? ' locks up and runs wide.' : ' has a slide and loses time.'), 'warn', c);
+      if (c.player || r() < 0.4) this.say(c.name + (r() < 0.5 ? ' locks up and runs wide.' : ' has a slide and loses time.') + (c.wing > 0.25 ? ' The front wing is damaged.' : ''), 'warn', c);
     },
 
     /* How fast the traffic lets this car go at a point just ahead. Following is judged in time, not
@@ -215,7 +221,9 @@
           if (going && then > WID) { const need = WID + 0.3 - sep; if (need > 0) { const w = o.v + (g - LEN - 0.8) / (0.12 + Math.sqrt(need / 3)); if (w < lim) lim = w; } continue; }   // pulling out: be clear before arriving
           if (clear && o.v > c.v * 0.8 && g < LEN + 2) continue;
         }
-        const a = Math.floor(f + look) & M, T0 = at(o.tT, f), v0 = at(o.tV, f + look), fresh = o.tT[a] > 0 && this.time - o.tT[a] < 6 && this.time - T0 < 6 && T0 > 0;
+        const a = Math.floor(f + look) & M, T0 = at(o.tT, f), part = f + look - Math.floor(f + look), gone = clamp((o.s / ds - a + N) % N, 0.25, 1);
+        const v0 = o.tV[(a + 1) & M] > 0 ? at(o.tV, f + look) : o.tV[a] + (o.v - o.tV[a]) * Math.min(1.5, part / gone);      // where it has not been yet, go by its last lap, or on the first lap by its speed right now
+        const fresh = o.tT[a] > 0 && this.time - o.tT[a] < 6 && this.time - T0 < 6 && T0 > 0;
         let w;
         if (fresh && g > 0.5) { const tau = this.time - T0; w = v0 * clamp(1 + (tau - hw) / (tau < hw ? 0.75 : 0.7), DROP, 3); }
         else w = Math.max(0, o.v + (g - LEN - 1.6 - hw * c.v) * 0.9);
@@ -238,8 +246,11 @@
         if (c.slipT > 0) { c.slipT -= dt; lim *= 1 + 0.06 * (1 - c.slip) * 5; }
         if (this.slow) lim = Math.min(lim * this.slow.k, this.slow.top);
         if (c.state === 'done') { c.coolK = Math.max(0.68, (c.coolK || 1) - 0.06 * dt); lim = Math.min(lim * c.coolK, 55 + 40 * Math.max(0, c.coolK - 0.68) / 0.32); }
-        if (c.waving && t.ref.v[Math.floor(f) & M] > 45) lim = Math.min(lim, old - 1.2);
-        lim = Math.min(lim, this.traffic(c, f, look, dt));
+        if (c.waving && !c.flat && old > 38 && t.ref.v[Math.floor(f) & M] > 45) lim = Math.min(lim, old - 1.2);
+        if (c.lets >= 0 && !this.slow) { const g = this.rel(c, this.cars[c.lets]); if (g > 0.8 * c.v) lim *= 0.9; }      // told to let a team-mate by: ease off until they arrive
+        if (c.cruise) lim = this.cruiseLimit(c, lim);
+        if (c.flat) { c.flatV = Math.max(48, c.flatV - 7 * dt); lim = Math.min(lim, c.flatV); }                // backs off gently: others are close behind
+        lim = this.behindSafetyCar(c, Math.min(lim, this.traffic(c, f, look, dt)));
       }
       const pit = this.pitDrive(c, run, lim, dt); lim = pit.lim; stop = pit.stop;
       if (this.time - this.green < c.react) lim = 0;
@@ -296,7 +307,7 @@
       else if (!c.pit && this.r() < 1.0e-6 * c.tm.fail) this.retire(c, this.r.pick(['has a gearbox failure', 'loses hydraulic pressure', 'has an engine failure']), true);
     },
     offRoad(c, dt) {                                           // run-off is slippery and slow
-      const edge = this.track.width / 2 + 0.3, over = Math.abs(c.n) - edge; c.wide = over > 0; if (!c.wide) return;
+      const edge = this.track.width / 2 + 0.3, over = Math.abs(c.n) - edge; if (over > 0 && !c.wide && this.time - (c.wideT || -9) > 3) { c.wideT = this.time; this.strike(c); } c.wide = over > 0; if (!c.wide) return;
       c.v = Math.max(9, c.v - (3 + 5 * Math.min(1, over / 2)) * dt); if (over > 5) { c.n = Math.sign(c.n) * (edge + 5); c.psi *= 0.7; }
     },
 
@@ -315,10 +326,6 @@
           this.contact(c, o, Math.max(0, hit), along);
         }
       }
-    },
-    contact(c, o, hit, along) {
-      const k = pairKey(c, o), last = this.bumps[k]; if (last && this.time - last < 3) { this.bumps[k] = this.time; return; }
-      this.bumps[k] = this.time; this.contacts++;
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

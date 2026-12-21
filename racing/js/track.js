@@ -22,6 +22,7 @@
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+    r.state = v => v === undefined ? a : (a = v | 0);          // so that a saved race carries on with the same luck
     r.range = (lo, hi) => lo + (hi - lo) * r();
     r.pick = arr => arr[Math.floor(r() * arr.length)];
     r.gauss = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());

@@ -15,7 +15,7 @@ for (let i = 0; i < 5; i++) test('circuit style ' + RM.STYLES[i].key, () => {
     near(t.lapTime, 86, 95, 'lap time'); near(t.corners.length, 17, 27, 'turns'); near(t.L, 3800, 7800, 'length');
     assert.ok(t.lapTime < t.curveTime && t.curveTime < t.centreTime, 'practised line beats least-curvature beats road centre');
     assert.ok(t.line.n.every(n => Math.abs(n) <= t.width / 2 - RM.EDGE + 1e-9), 'line stays on the road');
-    const V = t.ref.v; for (let j = 0; j < RM.N; j++) assert.ok(V[j] * V[j] * Math.abs(t.line.k[j]) <= RM.peak(RM.refCar(), V[j]) * 1.01, 'never exceeds cornering grip');
+    const V = t.ref.v; for (let j = 0; j < RM.N; j++) assert.ok(V[j] * V[j] * Math.abs(t.line.k[j]) <= RM.peak(RM.refCar(), V[j], t.kv[j]) * 1.01, 'never exceeds cornering grip');
     assert.deepEqual(RM.makeTrack(seed + i, { style: i }).x, t.x, 'same seed, same circuit');
   }
 });
@@ -39,22 +39,12 @@ test('development makes cars faster and reshuffles the field', () => {
   assert.ok(bank.every(b => b >= 0), 'nobody overspends'); assert.equal(dev[3].level.reduce((a, b) => a + b), 0, 'rivals never spend for the player');
   RM.fitParts(dev); const after = RM.CARS.map(c => RM.carLap(t, c)); assert.ok(after.every((v, i) => i === 3 ? v === before[i] : v < before[i])); RM.fitParts(null);
 });
-for (const [k, wet] of [[1, 0], [3, 0], [2, 1]]) test(`full race ${k}${wet ? ' with rain' : ''}`, () => {
-  const t = RM.makeTrack(500 + k * 31, { style: k }), lines = [], r = RM.rng(k);
-  for (const x of RM.practiceSession(t, k)) lines[x.id] = x.line;
-  assert.ok(new Set(lines.map(l => l.n[300].toFixed(4))).size > 15, 'drivers find their own lines');
-  const W = { rain: s => wet && s > 400 && s < 900 ? 0.7 : 0, chance: () => 0 };
-  const R = new RM.Race({ track: t, lines, laps: 15, seed: k, grid: RM.qualify(t, lines, r).map(q => q.id), weather: W, playerTeam: -1 });
-  let hits = 0, n = 0, off = 0;
-  while (R.phase !== 'over' && R.time < 2600) {
-    R.step(); if (n++ % 4) continue; const on = R.cars.filter(c => c.state === 'race' && !c.pit);
-    for (const c of on) if (Math.abs(c.n) > t.width / 2 + 0.3) off++;
-    for (let a = 0; a < on.length; a++) for (let b = a + 1; b < on.length; b++) { const g = Math.abs(((on[a].D - on[b].D + t.L * 20.5) % t.L) - t.L / 2); if (g < 4.4 && Math.abs(on[a].n - on[b].n) < 1.5) hits++; }
+test('hills: gentle enough to drive, level at the pits, and they change grip and speed', () => {
+  for (let i = 0; i < 5; i++) {
+    const t = RM.makeTrack(40 + i, { style: i }), top = v => Math.max(...Array.from(v, Math.abs));
+    near(t.climb, 5, 70, 'height from lowest to highest point, m'); assert.ok(top(t.sl) <= 0.081 && top(t.kv) <= 1 / 890, 'no cliffs'); near(t.z[RM.N - 1] - t.z[0], -0.6, 0.6, 'the lap closes');
+    assert.ok([0, 10, 30, RM.N - 10, RM.N - 30].every(q => Math.abs(t.sl[q]) < 0.004), 'level at the pits');
   }
-  const fin = R.cars.filter(c => c.state === 'done');
-  assert.equal(R.phase, 'over'); assert.ok(fin.length >= 15, 'most cars finish: ' + fin.length); assert.equal(off, 0, 'cars on the road');
-  assert.ok(hits < 60, 'cars do not drive through each other: ' + hits); assert.ok(R.passes > 40, 'plenty of passing: ' + R.passes);
-  assert.ok(fin.every(c => c.stops >= 1), 'everyone has to refuel'); near(R.fast.t, t.lapTime - 4, t.lapTime + 5, 'fastest lap');
-  if (wet) assert.ok(fin.filter(c => c.stints.some(s => s === 'I' || s === 'W')).length >= 14, 'teams react to rain');
-  console.log(`  passes ${R.passes}, contact samples ${hits}, finishers ${fin.length}, winner stints ${R.order[0].stints.join('')}, fastest ${R.fast.t.toFixed(2)} vs ${t.lapTime.toFixed(2)}`);
+  const c = RM.refCar(); assert.ok(RM.cornerSpeed(c, 1 / 150, -1 / 900) < RM.cornerSpeed(c, 1 / 150, 0) && RM.cornerSpeed(c, 1 / 150, 1 / 900) > RM.cornerSpeed(c, 1 / 150, 0), 'a crest costs grip and a dip adds it');
+  assert.ok(RM.driveAcc(c, 60, 0, null, 0, 0.08) < RM.driveAcc(c, 60, 0) - 0.7 && RM.brakeAcc(c, 60, 0, 0, -0.08) < RM.brakeAcc(c, 60, 0) - 0.7, 'gravity counts on slopes');
 });

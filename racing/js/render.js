@@ -53,6 +53,7 @@
     const pad = 420, W = bx[2] - bx[0], Hh = bx[3] - bx[1];
     if (th.water) { const pts = [], side = t.pitSign; const y0 = i => { const x = bx[0] - pad + (W + 2 * pad) * i / 40; let e = side > 0 ? bx[1] : bx[3]; for (let k = 0; k < N; k += 8) if (Math.abs(t.x[k] - x) < 90) e = side > 0 ? e : e; return [x, (side > 0 ? bx[1] - 62 : bx[3] + 62) + Math.sin(i * 0.9 + t.seed) * 16 + Math.sin(i * 0.37) * 14]; }; for (let i = 0; i <= 40; i++) pts.push(y0(i)); const far = side > 0 ? bx[1] - 1500 : bx[3] + 1500; S.water = path(pts.concat([[bx[2] + pad + 900, pts[40][1]], [bx[2] + pad + 900, far], [bx[0] - pad - 900, far], [bx[0] - pad - 900, pts[0][1]]]), true); S.seaY = side > 0 ? y => y < bx[1] - 40 : y => y > bx[3] + 40; }
     S.patch = new Path2D(); for (let i = 0; i < 46; i++) { const x = r.range(bx[0] - pad, bx[2] + pad), y = r.range(bx[1] - pad, bx[3] + pad), a = r.range(30, 130); S.patch.moveTo(x + a, y); S.patch.ellipse(x, y, a, a * r.range(0.4, 0.8), r() * 3, 0, TAU); }
+    S.relief = relief(t, [bx[0] - pad, bx[1] - pad, bx[2] + pad, bx[3] + pad]);
     S.trees = []; const clump = []; for (let i = 0; i < 60; i++) clump.push([r.range(bx[0] - 260, bx[2] + 260), r.range(bx[1] - 260, bx[3] + 260), r.range(25, 90)]);
     const pc = at(0, g * (w + 28)); let guard = 0;
     while (S.trees.length < th.trees && guard++ < 9000) { const c = r.pick(clump), x = c[0] + r.gauss() * c[2], y = c[1] + r.gauss() * c[2], s = r.range(2.6, 6); if (near(x, y) < w + 27 + s || Math.hypot(x - pc[0], y - pc[1]) < 150 || (S.seaY && S.seaY(y)) || S.stands.some(q => Math.hypot(q.cx - x, q.cy - y) < q.rad + 8)) continue; S.trees.push({ x, y, s, c: Math.floor(r() * 3) }); }
@@ -61,12 +62,29 @@
   };
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
+  // The lie of the land: light from the top left on the slopes, and a contour line every 4 metres of height.
+  function relief(t, b) {
+    const W = 220, H = Math.round(W * (b[3] - b[1]) / (b[2] - b[0])), sx = (b[2] - b[0]) / W, sy = (b[3] - b[1]) / H, z = new Float32Array((W + 1) * (H + 1)), at = (i, j) => z[j * (W + 1) + i];
+    for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) z[j * (W + 1) + i] = t.land(b[0] + i * sx, b[1] + j * sy);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), im = g.createImageData(W, H), lines = new Path2D();
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const a = at(i, j), c = at(i + 1, j), d = at(i, j + 1), e = at(i + 1, j + 1), s = clamp((c - a + e - d) / sx * 1.1 + (d - a + e - c) / sy * 1.1, -0.3, 0.3), o = (j * W + i) * 4;
+      im.data[o] = im.data[o + 1] = im.data[o + 2] = s > 0 ? 255 : 10; im.data[o + 3] = Math.abs(s) * 330;
+      for (let q = Math.ceil(Math.min(a, c, d, e) / 4) * 4; q < Math.max(a, c, d, e); q += 4) {
+        const p = [], x = b[0] + i * sx, y = b[1] + j * sy, cut = (u, v, x0, y0, x1, y1) => { if ((u < q) !== (v < q)) { const f = (q - u) / (v - u); p.push([x + (x0 + (x1 - x0) * f) * sx, y + (y0 + (y1 - y0) * f) * sy]); } };
+        cut(a, c, 0, 0, 1, 0); cut(c, e, 1, 0, 1, 1); cut(e, d, 1, 1, 0, 1); cut(d, a, 0, 1, 0, 0);
+        for (let k = 0; k + 1 < p.length; k += 2) { lines.moveTo(p[k][0], p[k][1]); lines.lineTo(p[k + 1][0], p[k + 1][1]); }
+      }
+    }
+    g.putImageData(im, 0, 0); return { cv, b, lines };
+  }
+
   /* Top-down open-wheel car, nose towards +x, drawn in metres. */
   function car(g, c, tm, lit) {
-    const T = RM.TYRES[c.tyre.c], tyre = (x, y, l, w) => { g.fillStyle = '#17181a'; g.fillRect(x - l / 2, y - w / 2, l, w); g.fillStyle = T.col; g.fillRect(x - l * 0.3, y - w / 2 + (y > 0 ? w - 0.09 : 0), l * 0.6, 0.09); };
+    const T = RM.TYRES[c.tyre.c], tyre = (x, y, l, w, a) => { g.save(); g.translate(x, y); if (a) g.rotate(a); g.fillStyle = '#17181a'; g.fillRect(-l / 2, -w / 2, l, w); g.fillStyle = T.col; g.fillRect(-l * 0.3, y > 0 ? w / 2 - 0.09 : -w / 2, l * 0.6, 0.09); g.restore(); }, steer = clamp((c.kc || 0) * 6, -0.45, 0.45);
     g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(-0.05, 0.3, 2.8, 1.0, 0, 0, TAU); g.fill();
     g.strokeStyle = '#2b2c2e'; g.lineWidth = 0.09; g.beginPath(); for (const s of [-1, 1]) { g.moveTo(1.15, 0.2 * s); g.lineTo(1.65, 0.75 * s); g.moveTo(1.9, 0.2 * s); g.lineTo(1.65, 0.75 * s); g.moveTo(-1.5, 0.2 * s); g.lineTo(-1.75, 0.7 * s); } g.stroke();
-    tyre(1.65, -0.83, 0.68, 0.34); tyre(1.65, 0.83, 0.68, 0.34); tyre(-1.75, -0.8, 0.7, 0.42); tyre(-1.75, 0.8, 0.7, 0.42);
+    tyre(1.65, -0.83, 0.68, 0.34, steer); tyre(1.65, 0.83, 0.68, 0.34, steer); tyre(-1.75, -0.8, 0.7, 0.42); tyre(-1.75, 0.8, 0.7, 0.42);
     g.fillStyle = '#1d1e20'; g.beginPath(); g.moveTo(1.0, -0.42); g.lineTo(0.6, -0.78); g.lineTo(-1.3, -0.72); g.lineTo(-1.3, 0.72); g.lineTo(0.6, 0.78); g.lineTo(1.0, 0.42); g.fill();      // floor
     g.fillStyle = tm.col; g.beginPath(); g.moveTo(2.62, -0.1); g.lineTo(1.2, -0.24); g.lineTo(0.62, -0.3); g.quadraticCurveTo(0.45, -0.7, 0.1, -0.7); g.lineTo(-0.5, -0.62); g.quadraticCurveTo(-1.3, -0.35, -2.2, -0.14); g.lineTo(-2.2, 0.14); g.quadraticCurveTo(-1.3, 0.35, -0.5, 0.62); g.lineTo(0.1, 0.7); g.quadraticCurveTo(0.45, 0.7, 0.62, 0.3); g.lineTo(1.2, 0.24); g.lineTo(2.62, 0.1); g.fill();
     g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.moveTo(2.5, -0.08); g.lineTo(0.6, -0.27); g.lineTo(0.1, -0.62); g.lineTo(-0.5, -0.55); g.lineTo(-0.3, -0.35); g.lineTo(2.5, -0.02); g.fill();
@@ -86,12 +104,7 @@
     size() { const d = Math.min(2, root.devicePixelRatio || 1), w = this.cv.clientWidth, h = this.cv.clientHeight; if (this.cv.width !== Math.round(w * d) || this.cv.height !== Math.round(h * d)) { this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d); } this.d = d; this.w = w; this.h = h; }
     fit(inset) { const b = this.S.box, p = Object.assign({ l: 24, r: 24, t: 24, b: 24 }, inset), W = this.w - p.l - p.r, H = this.h - p.t - p.b, z = Math.min(W / (b[2] - b[0] + 60), H / (b[3] - b[1] + 60)); return { x: (b[0] + b[2]) / 2 - (p.l - p.r) / 2 / z, y: (b[1] + b[3]) / 2 - (p.t - p.b) / 2 / z, z }; }
     place(c, u) {                                              // interpolated world position and heading
-      const t = this.t, D = c.pD + (c.D - c.pD) * u, n = c.pn + (c.n - c.pn) * u, L = t.L;
-      const pt = (d, off) => { const f = ((d % L) + L) % L / t.ds, i = Math.floor(f) & (N - 1), j = (i + 1) & (N - 1), a = f - Math.floor(f), X = t.x[i] + (t.x[j] - t.x[i]) * a, Y = t.y[i] + (t.y[j] - t.y[i]) * a, nx = t.nx[i] + (t.nx[j] - t.nx[i]) * a, ny = t.ny[i] + (t.ny[j] - t.ny[i]) * a; return [X + nx * off, Y + ny * off, nx, ny]; };
-      const p = pt(D, n); let h = Math.atan2(-p[2], p[3]);       // along the road
-      const Q = c.plan, i = this.race.node(D), slope = c.pit ? (c.n - c.pn) / Math.max(0.05, c.D - c.pD) : (Q.n[(i + 2) & (N - 1)] - Q.n[(i - 1) & (N - 1)]) / (3 * t.ds) / Math.max(0.4, 1 - n * t.k[i]);
-      h += Math.atan(clamp(slope, -0.7, 0.7)); if (c.state === 'out') h += 1.2;
-      const o = this.pos.get(c.id); let dh = o ? h - o.h : 0; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const q = { x: p[0], y: p[1], h: o && Math.abs(dh) < 1 ? o.h + dh * 0.35 : h }; this.pos.set(c.id, q); return q;
+      const mix = (a, b) => a + (b - a) * u, q = RM.pose(this.t, mix(c.pD, c.D), mix(c.pn, c.n), mix(c.pp, c.psi)); this.pos.set(c.id, q); return q;
     }
     draw(u, dt, focus, inset) {
       this.size(); const g = this.g, R = this.race, t = this.t, S = this.S, th = S.th, w = t.width; if (!this.w) return;
@@ -107,6 +120,7 @@
       g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = th.ground; g.fillRect(0, 0, this.cv.width, this.cv.height);
       g.setTransform(z * this.d, 0, 0, z * this.d, -X0 * z * this.d, -Y0 * z * this.d); g.lineJoin = 'round'; g.lineCap = 'butt';
       g.fillStyle = th.patch; g.fill(S.patch);
+      { const q = S.relief; g.drawImage(q.cv, q.b[0], q.b[1], q.b[2] - q.b[0], q.b[3] - q.b[1]); g.strokeStyle = 'rgba(30,40,25,.17)'; g.lineWidth = Math.max(0.5, 0.8 / z); g.stroke(q.lines); }
       if (S.water) { g.strokeStyle = th.shore; g.lineWidth = 26; g.stroke(S.water); g.fillStyle = th.water; g.fill(S.water); }
       // road
       g.fillStyle = th.run; g.fill(S.runoff);

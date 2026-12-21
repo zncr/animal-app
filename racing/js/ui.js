@@ -74,9 +74,9 @@
     const i = S.round, t = tracks[i], r = RM.rng(S.seed + i * 101 + 7), W = RM.makeWeather(r, LAPS, t.lapTime * 1.04);
     cur = { t, W, lines: [], setup: {}, plans: RM.planRace(t, LAPS, W.rain(0) > 0.1 ? W.rain(0) * 0.9 : 0, RM.CARS[S.team].care), r }; show('brief');
     $('bName').textContent = `Race ${i + 1}: ${t.name}`; $('start').disabled = true; $('bGrid').innerHTML = '<li>Set after practice.</li>';
-    { const w = Math.min(760, $('bMap').clientWidth || 760); $('bMap').innerHTML = RM.mapSVG(t, { full: true, w, h: Math.round(w * 0.7), pad: w < 500 ? 24 : 34 }); } drawTrace($('bTrace'), t, [{ v: t.ref.v, col: css('--red') }], null, true);
+    { const w = Math.min(760, $('bMap').clientWidth || 760); $('bMap').innerHTML = RM.mapSVG(t, { full: true, w, h: Math.round(w * 0.7), pad: w < 500 ? 24 : 34 }); } drawTrace($('bTrace'), t, [{ v: t.ref.v, col: css('--red') }], null, true, 'Speed, km/h'); drawHills(t);
     const stop = t.corners.slice().sort((a, b) => a.speed - b.speed)[0];
-    $('bFacts').innerHTML = [['Length', (t.L / 1000).toFixed(2) + ' km'], ['Turns', t.corners.length], ['Race', LAPS + ' laps'], ['Top speed', Math.round(t.ref.top * 3.6) + ' km/h'], ['Slowest', `T${stop.no}, ${Math.round(stop.speed * 3.6)} km/h`], ['Pit stop costs', 'about ' + Math.round(t.pit.loss + 5) + ' s'], ['Tyre wear', t.abrasion > 1.07 ? 'High' : t.abrasion < 0.95 ? 'Low' : 'Medium'], ['Air', W.air + ' °C']].map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('');
+    $('bFacts').innerHTML = [['Length', (t.L / 1000).toFixed(2) + ' km'], ['Turns', t.corners.length], ['Race', LAPS + ' laps'], ['Top speed', Math.round(t.ref.top * 3.6) + ' km/h'], ['Slowest', `T${stop.no}, ${Math.round(stop.speed * 3.6)} km/h`], ['Pit stop costs', 'about ' + Math.round(t.pit.loss + 5) + ' s'], ['Hills', `${Math.round(t.climb)} m, up to ${Math.round(Math.max(...t.sl) * 100)}%`], ['Tyre wear', t.abrasion > 1.07 ? 'High' : t.abrasion < 0.95 ? 'Low' : 'Medium'], ['Air', W.air + ' °C']].map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('');
     const ch = Array.from({ length: LAPS }, (_, k) => W.chance(k * t.lapTime * 1.04)), hi = Math.max(...ch);
     $('bWx').innerHTML = ch.map((c, k) => `<div title="Lap ${k + 1}: ${Math.round(c * 100)}%"><i style="height:${Math.round(c * 52)}px"></i><span>${k + 1}</span></div>`).join('');
     $('bOut').textContent = RM.outlook(W, 0, t.lapTime * 1.04, LAPS * t.lapTime * 1.04); $('bWxN').textContent = hi < 0.03 ? 'Chance of rain on each lap: none.' : `Chance of rain on each lap, up to ${Math.round(hi * 100)}%.`;
@@ -181,8 +181,8 @@
   }
   function dash() {
     const c = race.cars[focus], v = Math.round(c.v * 3.6), gear = c.v < 1 ? 'N' : [0, 95, 135, 175, 215, 255, 290, 318].filter(x => v >= x).length;
-    const gl = Math.abs(c.ay || 0) / 9.81, gb = (c.ax || 0) / 9.81;
-    $('dash').innerHTML = `<div><b>${v}</b> km/h, gear ${gear}</div><div class="ped" aria-hidden="true"><i style="--v:${Math.round(c.thr * 100)}%;--c:#46c36f"></i><i style="--v:${Math.round(c.brk * 100)}%;--c:#ff4b3a"></i></div><small>${c.name}. ${gl.toFixed(1)} g cornering, ${Math.abs(gb).toFixed(1)} g ${gb < 0 ? 'braking' : 'accelerating'}${c.drs ? ' <span class="on">DRS open</span>' : ''}${c.ers === 2 && c.soc > 0 ? ' <span class="on">Boost</span>' : ''}</small>`;
+    const gl = Math.abs(c.ay || 0) / 9.81, gb = (c.ax || 0) / 9.81, up = race.track.sl[race.node(c.D)], slope = Math.abs(up) > 0.012 ? `, ${Math.round(Math.abs(up) * 100)}% ${up > 0 ? 'uphill' : 'downhill'}` : '';
+    $('dash').innerHTML = `<div><b>${v}</b> km/h, gear ${gear}</div><div class="ped" aria-hidden="true"><i style="--v:${Math.round(c.thr * 100)}%;--c:#46c36f"></i><i style="--v:${Math.round(c.brk * 100)}%;--c:#ff4b3a"></i></div><small>${c.name}. ${gl.toFixed(1)} g cornering, ${Math.abs(gb).toFixed(1)} g ${gb < 0 ? 'braking' : 'accelerating'}${slope}${c.drs ? ' <span class="on">DRS open</span>' : ''}${c.ers === 2 && c.soc > 0 ? ' <span class="on">Boost</span>' : ''}</small>`;
   }
   const css = v => { const s = document.createElement('i'); s.style.color = `var(${v})`; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
   function drawTrace(cv, t, sets, at, light, name) {
@@ -191,7 +191,13 @@
     g.font = '500 13px Barlow, sans-serif'; g.fillStyle = mute; g.textBaseline = 'middle'; g.textAlign = 'right'; g.strokeStyle = light ? css('--rule') : '#33373a'; g.lineWidth = 1; for (const v of [100, 200, 300]) { g.fillText(v, l - 6, Y(v / 3.6)); g.beginPath(); g.moveTo(l, Y(v / 3.6)); g.lineTo(w - 8, Y(v / 3.6)); g.stroke(); }
     g.textAlign = 'center'; let lx = -99; for (const c of t.corners) { const x = X(c.apex); if (x - lx > 24) { g.fillText('T' + c.no, x, h - 9); lx = x; } }
     for (const s of sets) { if (!s.v) continue; g.strokeStyle = s.col; g.lineWidth = s.to === undefined ? 1.6 : 2; g.beginPath(); let on = false; const end = s.to === undefined ? N : s.to; for (let i = 0; i < end; i++) { if (!s.v[i]) { continue; } on ? g.lineTo(X(i), Y(s.v[i])) : g.moveTo(X(i), Y(s.v[i])); on = true; } g.stroke(); }
-    g.textAlign = 'left'; g.fillStyle = light ? css('--ink') : '#fff'; if (name) g.fillText(name + ', speed in km/h. Grey is their best lap.', l + 2, 9);
+    g.textAlign = 'left'; g.fillStyle = light ? css('--ink') : '#fff'; if (name) g.fillText(light ? name : name + ', speed in km/h. Grey is their best lap.', l + 2, 9);
+  }
+  function drawHills(t) {                                      // height along the lap, on the same scale as the speed trace above it
+    const cv = $('bHill'), d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w) return; cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+    const g = cv.getContext('2d'), X = i => 34 + (w - 42) * i / N, Y = z => h - 2 - (h - 24) * z / t.climb; g.scale(d, d); g.beginPath(); g.moveTo(X(0), h - 2); for (let i = 0; i <= N; i += 4) g.lineTo(X(i), Y(t.z[i % N])); g.lineTo(X(N), h - 2); g.closePath(); g.fillStyle = css('--rule'); g.fill();
+    g.beginPath(); for (let i = 0; i <= N; i += 4) g.lineTo(X(i), Y(t.z[i % N])); g.strokeStyle = css('--mute'); g.lineWidth = 1.6; g.stroke();
+    g.font = '500 13px Barlow, sans-serif'; g.fillStyle = css('--ink'); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText('Height, m', 36, 8); g.fillStyle = css('--mute'); g.textAlign = 'right'; g.fillText(Math.round(t.climb), 28, Y(t.climb)); g.fillText(0, 28, h - 8);
   }
   function tabs() { const c = race.cars.filter(q => q.player); $('tabs').innerHTML = [['car0', c[0].code], ['car1', c[1].code], ['tower', 'Order'], ['radar', 'Radar'], ['radio', 'Radio']].map(q => `<button data-tab="${q[0]}" aria-pressed="${tab === q[0]}">${q[1]}</button>`).join(''); document.querySelectorAll('.pane').forEach(p => p.classList.toggle('show', p.id === tab)); }
   $('tabs').onclick = e => { if (e.target.dataset.tab) { tab = e.target.dataset.tab; const k = { car0: 0, car1: 1 }[tab]; if (k !== undefined) { focus = S.team * 2 + k; view.pan = null; } tabs(); refreshUI(); } };
@@ -236,7 +242,7 @@
   $('teams').onclick = e => { const b = e.target.closest('button'); if (b && !locked()) { S.team = +b.dataset.team; S.dev = RM.freshDev(); S.money = RM.START_BUDGET; S.fitted = []; save(); home(); } };
   const restart = () => { const team = S.team; S = newSeason(); S.team = team; save(); $('freshAsk').hidden = true; $('fresh').hidden = false; demo = null; home(); makeTracks(() => {}); };
   $('fresh').onclick = () => { if (!S.round) return restart(); $('fresh').hidden = true; $('freshAsk').hidden = false; }; $('freshYes').onclick = restart; $('freshNo').onclick = () => { $('freshAsk').hidden = true; $('fresh').hidden = false; };
-  addEventListener('resize', () => { if (screen === 'brief' && cur) drawTrace($('bTrace'), cur.t, [{ v: cur.t.ref.v, col: css('--red') }], null, true); if (screen === 'brief' && cur) bRadar(); });
+  addEventListener('resize', () => { if (screen !== 'brief' || !cur) return; drawTrace($('bTrace'), cur.t, [{ v: cur.t.ref.v, col: css('--red') }], null, true, 'Speed, km/h'); drawHills(cur.t); bRadar(); });
   const boot = d => { S = (d && d.S) || load() || newSeason(); home(); makeTracks(() => {}); requestAnimationFrame(frame); };
   const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ S }));
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);

@@ -46,7 +46,7 @@ svg text{fill:var(--ink);font:600 13px "Barlow Condensed",Barlow,sans-serif;text
 .key i{display:inline-block;width:18px;height:4px;vertical-align:4px;margin:0 5px 0 10px}.key i:first-child{margin-left:0}
 .briefing{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:30px;padding:22px max(16px,calc((100% - 1320px)/2)) 40px;align-items:start}
 .mapbox svg{width:100%;height:auto;display:block}
-.mapbox canvas{width:100%;height:120px;margin-top:14px;display:block}
+.mapbox canvas{width:100%;height:120px;margin-top:14px;display:block}#bHill{height:70px;margin-top:4px}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:14px 0 0}.facts dt{color:var(--mute);font-size:14px}.facts dd{margin:0;font:700 23px/1.1 "Barlow Condensed",Barlow,sans-serif}
 .prep h2:not(:first-child){margin-top:26px}#prac+h2{margin-top:22px}
 progress{width:100%;height:8px;accent-color:var(--redfill);margin-top:8px}

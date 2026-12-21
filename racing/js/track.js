@@ -5,7 +5,7 @@
  * 2. Corners are rounded with arcs, then smoothed so curvature ramps in like a real corner.
  * 3. The racing line is the path of least curvature inside the track limits, blended with the
  *    shortest path; the blend with the quickest simulated lap wins.
- * 4. The layout is rescaled until the simulated lap hits the target (about 90 s).
+ * 4. The layout is rescaled until the simulated lap hits the target (about 90 s), then laid over hills.
  */
 (function (root) {
   'use strict';
@@ -213,7 +213,7 @@
     for (let i = 0; i < N; i++) { x[i] = t.x[i] + n[i] * t.nx[i]; y[i] = t.y[i] + n[i] * t.ny[i]; }
     let L = 0;
     for (let i = 0; i < N; i++) { const j = (i + 1) % N; ds[i] = Math.hypot(x[j] - x[i], y[j] - y[i]); L += ds[i]; }
-    return { n, x, y, ds, L, k: smooth(curvature(x, y), 1) };
+    return { n, x, y, ds, L, k: smooth(curvature(x, y), 1), kv: t.kv, sl: t.sl };
   }
 
   function buildCentre(P, R, f, width) {
@@ -228,6 +228,7 @@
       t.nx[i] = -dy / l; t.ny[i] = dx / l;                            // n > 0 is left of travel
     }
     t.k = smooth(curvature(t.x, t.y), 2);
+    t.z = new Float64Array(N); t.kv = new Float64Array(N); t.sl = new Float64Array(N);
     return t;
   }
   function clear(t) {                                                 // no two parts of the lap too close
@@ -281,14 +282,33 @@
         [t.x[i], t.y[i]] = [t.x[i] * c - t.y[i] * s, t.x[i] * s + t.y[i] * c];
         [t.nx[i], t.ny[i]] = [t.nx[i] * c - t.ny[i] * s, t.nx[i] * s + t.ny[i] * c];
       }
-      finalise(t, corners, st, r, lim);
+      hills(t, seed, theme); finalise(t, corners, st, r, lim);
       Object.assign(t, { seed, theme, style: st, name: opts.name || r.pick(NAMES[theme]) });
       return t;
     }
     throw new Error('No valid layout for seed ' + seed);
   };
 
+  /* Hills. The land is a few broad waves of height; the road follows it, smoothed the way road builders
+   * smooth it, level past the pits, and never steeper than 8% or sharper over a crest than cars can take. */
+  const RELIEF = { parkland: 24, desert: 16, coast: 26, autumn: 36, highland: 52 };
+  function hills(t, seed, theme) {
+    const r = RM.rng(seed ^ 0x2f6e2b1), W = Array.from({ length: 6 }, (_, i) => { const a = r() * Math.PI * 2, l = r.range(700, 1100) / (1 + i * 0.35); return { x: Math.cos(a) * 2 * Math.PI / l, y: Math.sin(a) * 2 * Math.PI / l, p: r() * 6.283, h: r.range(0.6, 1) / (1 + i * 0.5) }; });
+    const raw = (x, y) => { let s = 0; for (const w of W) s += w.h * Math.sin(x * w.x + y * w.y + w.p); return s; };
+    let h = Float64Array.from(t.x, (x, i) => raw(x, t.y[i])); h = smooth(h, Math.round(2 * Math.pow(60 / t.ds, 2)));
+    const lift = RELIEF[theme] * r.range(0.8, 1.2) / (Math.max(...h) - Math.min(...h)), half = Math.min(t.straight / 2, 235) + 40;
+    let g = new Float64Array(N); const flat = new Float64Array(N);
+    for (let i = 0; i < N; i++) { const x = Math.min(i, N - i) * t.ds, u = Math.max(0, Math.min(1, (x - half) / 160)); flat[i] = u * u * (3 - 2 * u); g[i] = (h[(i + 1) % N] - h[(i + N - 1) % N]) / (2 * t.ds) * lift * flat[i]; }
+    const off = g.reduce((a, b) => a + b) / flat.reduce((a, b) => a + b); for (let i = 0; i < N; i++) g[i] -= off * flat[i];
+    const bend = v => v.map((_, i) => (v[(i + 1) % N] - v[(i + N - 1) % N]) / (2 * t.ds)), top = v => v.reduce((a, b) => Math.max(a, Math.abs(b)), 0);
+    const k = Math.min(1, 0.08 / top(g), 1 / 900 / top(bend(g))); t.sl = g.map(v => v * k); t.kv = bend(t.sl);
+    let z = 0; for (let i = 0; i < N; i++) { t.z[i] = z; z += t.sl[i] * t.ds; }
+    const lo = Math.min(...t.z); t.z = t.z.map(v => v - lo); t.climb = Math.max(...t.z); t.land = (x, y) => raw(x, y) * lift * k;
+  }
+
   function finalise(t, corners, st, r, lim) {
+    // how fast the road itself turns between nodes, for cars steering relative to it
+    t.kr = new Float64Array(N); for (let i = 0; i < N; i++) { const j = (i + 1) % N, a = Math.atan2(t.nx[i] * t.ny[j] - t.ny[i] * t.nx[j], t.nx[i] * t.nx[j] + t.ny[i] * t.ny[j]); t.kr[i] += a / t.ds / 2; t.kr[j] += a / t.ds / 2; }
     t.corners = corners; t.abrasion = st.abrasion * r.range(0.95, 1.06);
     const ref = RM.refCar(); let best = null;
     for (const lam of [0.3, 1, 2.5, 5]) {

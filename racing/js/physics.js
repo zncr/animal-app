@@ -17,61 +17,63 @@
   };
   RM.refCar = () => ({ mass: PH.dry + 30, grip: 0.985, power: 1, aero: 1, drag: 1 });
 
+  /* `kv` is how sharply the road curves up (+, a dip) or down (-, a crest) in 1/m, and `sl` is the
+   * gradient (+ uphill). A dip presses the car into the road, a crest unloads it. */
   // Peak tyre force at speed v, in m/s^2.
-  function peak(c, v) {
-    const load = c.mass * G + HALF_RHO * PH.ClA * c.aero * v * v;
+  function peak(c, v, kv) {
+    const load = Math.max(0.35 * c.mass * G, c.mass * G + (HALF_RHO * PH.ClA * c.aero + c.mass * (kv || 0)) * v * v);
     const mu = PH.mu * c.grip * (1 - PH.loadSens * (load / 7350 - 1));
     return mu * load / c.mass;
   }
   // Speed at which v^2 k equals peak(v). peak is quadratic in v^2, so this has an exact root.
-  function cornerSpeed(c, k) {
+  function cornerSpeed(c, k, kv) {
     k = Math.abs(k); if (k < 1e-4) return VCAP;
-    const A = c.mass * G, B = HALF_RHO * PH.ClA * c.aero, m0 = PH.mu * c.grip, s = PH.loadSens, L0 = 7350;
+    const A = c.mass * G, B = HALF_RHO * PH.ClA * c.aero + c.mass * (kv || 0), m0 = PH.mu * c.grip, s = PH.loadSens, L0 = 7350;
     const a0 = 1 + s - s * A / L0, b = s * B / L0;
     const qa = m0 * B * b, qb = c.mass * k - m0 * (B * a0 - A * b), qc = -m0 * A * a0;
-    const x = (-qb + Math.sqrt(qb * qb - 4 * qa * qc)) / (2 * qa);
-    return x > VCAP * VCAP ? VCAP : Math.sqrt(x);
+    const x = Math.abs(qa) < 1e-12 ? -qc / qb : 2 * -qc / (qb + Math.sqrt(Math.max(0, qb * qb - 4 * qa * qc)));   // the smaller root, in a form that is safe for tiny qa
+    return !(x > 0) || x > VCAP * VCAP ? VCAP : Math.sqrt(x);
   }
-  const brakeAcc = (c, v, k) => {
-    const p = peak(c, v), u = Math.min(1, v * v * Math.abs(k) / p);
-    return PH.brakeShare * p * Math.sqrt(1 - u * u) + HALF_RHO * PH.CdA * c.drag * v * v / c.mass;
+  const brakeAcc = (c, v, k, kv, sl) => {
+    const p = peak(c, v, kv), u = Math.min(1, v * v * Math.abs(k) / p);
+    return PH.brakeShare * p * Math.sqrt(1 - u * u) + HALF_RHO * PH.CdA * c.drag * v * v / c.mass + G * (sl || 0);
   };
   // Forward acceleration at full throttle; returns net a and the drive force used.
-  const driveAcc = (c, v, k, out) => {
-    const p = peak(c, v), u = Math.min(1, v * v * Math.abs(k) / p);
+  const driveAcc = (c, v, k, out, kv, sl) => {
+    const p = peak(c, v, kv), u = Math.min(1, v * v * Math.abs(k) / p);
     const grip = PH.tractionShare * p * Math.sqrt(1 - u * u), eng = PH.power * c.power / Math.max(v, 8) / c.mass;
     const a = Math.min(grip, eng);
     if (out) out.drive = a;
-    return a - HALF_RHO * PH.CdA * c.drag * v * v / c.mass - PH.roll * G;
+    return a - HALF_RHO * PH.CdA * c.drag * v * v / c.mass - PH.roll * G - G * (sl || 0);
   };
   RM.peak = peak; RM.cornerSpeed = cornerSpeed; RM.brakeAcc = brakeAcc; RM.driveAcc = driveAcc; RM.HALF_RHO = HALF_RHO;
 
   /* Highest speed at each node from which the car can still make every corner ahead:
    * the corner limit followed by a backward braking pass. */
   RM.envelope = function (line, c, v) {
-    const n = line.k.length; v = v || new Float32Array(n);
-    for (let i = 0; i < n; i++) v[i] = cornerSpeed(c, line.k[i]);
+    const n = line.k.length, V = line.kv || [], Z = line.sl || []; v = v || new Float32Array(n);
+    for (let i = 0; i < n; i++) v[i] = cornerSpeed(c, line.k[i], V[i]);
     for (let q = 2 * n - 1; q >= 0; q--) {
       const i = q % n, j = (i + 1) % n;
       if (v[i] <= v[j]) continue;
-      const w = Math.sqrt(v[j] * v[j] + 2 * brakeAcc(c, v[j], line.k[j]) * line.ds[i]);
+      const w = Math.sqrt(v[j] * v[j] + 2 * brakeAcc(c, v[j], line.k[j], V[j], Z[j]) * line.ds[i]);
       if (w < v[i]) v[i] = w;
     }
     return v;
   };
   /* Quasi-steady-state flying lap: envelope, then a forward acceleration pass. */
   RM.lapSim = function (t, line, c) {
-    const n = line.k.length, v = Float64Array.from(RM.envelope(line, c)), o = { drive: 0 };
+    const n = line.k.length, v = Float64Array.from(RM.envelope(line, c)), o = { drive: 0 }, V = line.kv || [], Z = line.sl || [];
     for (let q = 0; q < 2 * n; q++) {
       const i = q % n, j = (i + 1) % n;
-      const w = Math.sqrt(Math.max(9, v[i] * v[i] + 2 * driveAcc(c, v[i], line.k[i]) * line.ds[i]));
+      const w = Math.sqrt(Math.max(9, v[i] * v[i] + 2 * driveAcc(c, v[i], line.k[i], null, V[i], Z[i]) * line.ds[i]));
       if (w < v[j]) v[j] = w;
     }
     let time = 0, joules = 0, wear = 0, top = 0;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, dt = line.ds[i] / ((v[i] + v[j]) / 2), ax = (v[j] * v[j] - v[i] * v[i]) / (2 * line.ds[i]);
-      const need = ax + HALF_RHO * PH.CdA * c.drag * v[i] * v[i] / c.mass + PH.roll * G;
-      if (need > 0) { driveAcc(c, v[i], line.k[i], o); joules += Math.min(need, o.drive) * c.mass * v[i] * dt; }
+      const need = ax + HALF_RHO * PH.CdA * c.drag * v[i] * v[i] / c.mass + PH.roll * G + G * (Z[i] || 0);
+      if (need > 0) { driveAcc(c, v[i], line.k[i], o, V[i], Z[i]); joules += Math.min(need, o.drive) * c.mass * v[i] * dt; }
       wear += RM.wearRate(v[i], v[i] * v[i] * line.k[i], ax) * dt;
       time += dt; if (v[i] > top) top = v[i];
     }

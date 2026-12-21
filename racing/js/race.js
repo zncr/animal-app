@@ -35,7 +35,7 @@
 
   RM.ERS = [{ name: 'Charge', kw: -45, store: 0.055 }, { name: 'Auto', kw: 0, store: 0 }, { name: 'Boost', kw: 125, store: 0 }];
   RM.BATTERY = 4;                                              // MJ
-  const DRS_DRAG = 0.80, LEN = RM.CAR_LEN, NOSE = 6.4;          // NOSE: closer than this counts as alongside
+  const TOW = RM.TOW = 0.30, OVER = 118, LEN = RM.CAR_LEN;
 
   // Every driver learns the circuit in their own car. Yields after each driver so a page can stay responsive.
   RM.practiceSession = function* (track, seed) {
@@ -61,22 +61,21 @@
     constructor(o) {
       Object.assign(this, { track: o.track, laps: o.laps, weather: o.weather, playerTeam: o.playerTeam });
       this.r = RM.rng(o.seed); this.time = 0; this.green = 5.2 + this.r() * 1.2; this.phase = 'grid'; this.passes = 0;
-      this.vsc = null; this.msgs = []; this.cpT = []; this.flag = false; this.fast = null;
+      this.vsc = null; this.slow = null; this.pairs = {}; this.bumps = {}; this.contacts = 0; this.msgs = []; this.cpT = []; this.flag = false; this.fast = null;
       this.rain = this.weather.rain(0); this.wet = this.rain > 0.1 ? this.rain * 0.9 : 0;
       const t = this.track;
       this.cars = RM.entrants().map(e => {
         const tm = RM.CARS[e.team], pos = o.grid.indexOf(e.id), st = (o.start && o.start[e.id]) || this.aiStart(t);
         const side = pos % 2 ? -1 : 1, D = -(9 + pos * 8), n = side * Math.min(3.2, t.width / 4);
         const car = Object.assign({}, e, {
-          tm, D, v: 0, n, pn: n, pD: D, player: e.team === o.playerTeam, auto: false,
+          tm, D, v: 0, n, gn: n, pn: n, pD: D, psi: 0, pp: 0, kc: 0, a: 0, use: 0, tT: new Float64Array(N), tV: new Float32Array(N), join: 0, launch: 0.93 + 0.07 * this.r() * (0.6 + 0.4 * e.steady), dmg: 0, lets: -1, block: -1, keep: false, coolK: 1, hw: 0.4, held: 0, waving: 0, wide: false, player: e.team === o.playerTeam, auto: false,
           tyre: { c: st.tyre, wear: 0, heat: 0.7, age: 0 }, fuel: Math.min(PH.tank, st.fuelLaps * t.burnLap),
           pace: 1, engine: 1, stance: 1, ers: 1, soc: RM.BATTERY * 0.75, drs: false, drsOK: -1, state: 'race', order: null, stops: 0,
           lapT0: 0, laps: 0, lapTimes: [], best: null, cond: { mass: 0, grip: 1, power: 1, aero: tm.aero, drag: 1 },
-          plan: new RM.Planner(t, o.lines[e.id]), think: 0, move: null, brave: 0, form: 1, slip: 0, slipT: 0, cornerIdx: -1,
-          react: 0.18 + this.r() * 0.16, grid: pos + 1, pos: pos + 1, cp: -1, thr: 0, brk: 0, pit: null, dirty: 0, tow: 0, sideT: 0,
-          blind: this.r.gauss(), stints: [st.tyre], gap: 0, int: 0, ahead: null, aGap: 1e9, near: [], ax: 0, ay: 0, trace: new Float32Array(N), lastTrace: null
+          plan: new RM.Planner(t, o.lines[e.id]), think: this.r() * 0.1, move: null, brave: 0, form: 1, slip: 0, slipT: 0, cornerIdx: -1,
+          react: 0.18 + this.r() * 0.16, grid: pos + 1, pos: pos + 1, cp: -1, thr: 0, brk: 0, pit: null, dirty: 0, tow: 0,
+          blind: this.r.gauss(), stints: [st.tyre], gap: 0, int: 0, ahead: null, aGap: 1e9, near: [], fwd: [], ax: 0, ay: 0, trace: new Float32Array(N), lastTrace: null
         });
-        const i0 = this.node(D) - 2; for (let q = -2; q < RM.H + 6; q++) { const j = (i0 + q + N) & (N - 1), u = clamp((q - 14) / 50, 0, 1); car.plan.n[j] = n * (1 - u) + car.plan.home.n[j] * u; }
         return car;
       });
       this.order = this.cars.slice().sort((a, b) => a.grid - b.grid);
@@ -98,29 +97,42 @@
       const k = c.cond, y = c.tyre, cold = 0.055 * clamp(1 - y.heat, 0, 1), hot = 0.12 * Math.max(0, y.heat - 1.12);
       k.mass = PH.dry + c.fuel;
       k.grip = c.tm.grip * drvGrip(c.skill) * RM.PACE[c.pace].grip * RM.tyreGrip(y.c, y.wear, this.wet) * (1 - cold - hot) * c.form;
-      const kw = c.ers === 2 && c.soc <= 0 ? 0 : RM.ERS[c.ers].kw;
+      const kw = (c.ers === 2 && c.soc <= 0 ? 0 : RM.ERS[c.ers].kw) * clamp(((c.aGap < c.v || c.near.length ? OVER : 96) - c.v) / 16, 0, 1);      // the motor fades out near top speed, later for a car within a second of the one ahead
       k.power = c.fuel <= 0 ? 0.02 : c.tm.power * RM.ENGINE[c.engine].power + kw * 1e3 / PH.power;
-      k.drag = (1 - 0.28 * c.tow) * (c.drs ? DRS_DRAG : 1);
+      k.drag = (1 - TOW * c.tow) * (c.drs ? RM.DRS_DRAG : 1); k.aero = c.tm.aero * (1 - 0.05 * c.dirty) * (1 - 0.16 * c.dmg);   // following closely, or a broken wing, costs downforce
     }
     paceEstimate(c) { return this.track.lapTime * Math.pow(c.cond.grip / 0.985, -this.track.kGrip) + this.track.kFuel * c.fuel - (c.cond.power - 1) * 18; }
 
     step() {
       const dt = RM.DT, t = this.track, L = t.L; this.time += dt;
       this.stepWeather(dt);
-      if (this.vsc && this.time > this.vsc.until) { this.vsc = null; this.say('Virtual safety car ending. Racing again.', 'flag'); }
+      this.caution(dt);
       if (this.phase === 'grid' && this.time >= this.green) { this.phase = 'race'; this.cars.forEach(c => { c.lapT0 = this.time; }); this.say('Lights out and away they go!', 'flag'); }
-      const run = this.cars.filter(c => c.state === 'race');
-      for (const c of this.cars) { c.pD = c.D; c.pn = c.n; }
+      const run = this.cars.filter(c => c.state === 'race' || c.state === 'done');
+      for (const c of this.cars) { c.pD = c.D; c.pn = c.n; c.pp = c.psi; }
       for (const c of run) c.s = ((c.D % L) + L) % L;
       run.sort((a, b) => a.s - b.s);
-      if (this.phase === 'race') {
-        for (let i = 0; i < run.length; i++) this.look(run, i, dt);
-        for (const c of run) { c.think -= dt; if (!c.pit && c.think <= 0) { this.decide(c); c.think = c.near.length ? 0.15 : 0.3; } }
+      if (this.phase !== 'grid') {
+        for (let i = 0; i < run.length; i++) this.sense(run, i, dt);
+        this.pairUp(run, dt);
+        for (const c of run) { c.think -= dt; if (!c.pit && c.think <= 0) { this.decide(c); c.think = c.near.length || c.aGap < 40 ? 0.1 : 0.2; } }
         for (let i = 0; i < run.length; i++) this.drive(run, i, dt);
+        this.touch(run);
       }
-      for (const c of this.cars) if (c.state === 'done') this.cool(c, dt); else if (c.state === 'out') c.outT += dt;
+      for (const c of this.cars) if (c.state === 'out') this.stranded(c, dt);
       this.rank();
       if (this.phase !== 'over' && !this.cars.some(c => c.state === 'race')) { this.phase = 'over'; this.say('Chequered flag. Race complete.', 'flag'); }
+    }
+    // Slow running. Speeds ease down and back up over a few seconds, so nobody stamps on the brakes.
+    caution(dt) {
+      const V = this.vsc; if (!V) return;
+      if (this.time > V.until) { V.end = V.end || (this.say('Virtual safety car ending. Racing again.', 'flag'), this.time); if (this.time > V.end + 2) { this.vsc = this.slow = null; return; } }
+      const u = V.end ? 1 - (this.time - V.end) / 2 : clamp((this.time - V.t0) / 5, 0, 1);
+      this.slow = { k: 1 - 0.30 * u, top: 95 - 38 * u, gap: 0.5 };
+    }
+    stranded(c, dt) {                                          // a retired car rolls off the road and stops
+      c.outT += dt; if (c.outT > 6) return; const to = c.side * (this.track.width / 2 + 9);
+      c.v = Math.max(0, c.v - (c.spin ? 16 : 9) * dt); c.D += c.v * dt; c.n += clamp(to - c.n, -7 * dt, 7 * dt) * Math.min(1, c.v / 6 + 0.25); c.psi += c.spin * dt * Math.min(1, c.v / 25); c.a = c.thr = c.brk = 0;
     }
     stepWeather(dt) {
       const was = this.rain; this.rain = this.weather.rain(this.time);
@@ -130,226 +142,47 @@
       if (was > 0.08 && this.rain <= 0.08) this.say('The rain has stopped. Track starting to dry.', 'weather');
     }
 
-    // Who is around me? Sets the car ahead, cars alongside, slipstream and dirty air.
-    look(run, i, dt) {
-      const c = run[i], t = this.track, L = t.L, m = run.length, idx = this.node(c.D);
-      c.near.length = 0; c.ahead = null; c.aGap = 1e9; c.behind = null; c.tow = c.dirty = 0; c.side = null; if (c.pit) return;
-      const beside = this.time - this.green < 5 ? 10.5 : NOSE;     // off the line the field is two by two
-      for (let q = 1; q <= Math.min(6, m - 1); q++) {
-        const o = run[(i + q) % m]; if (o.pit) continue; const g = (o.s - c.s + L) % L; if (g > 160) break;
-        if (g < beside) { c.near.push(o); c.side = c.side || o; } else if (!c.ahead) { c.ahead = o; c.aGap = g - LEN; }
-      }
-      for (let q = 1; q <= Math.min(5, m - 1); q++) {
-        const o = run[(i - q + m) % m]; if (o.pit) continue; const g = (c.s - o.s + L) % L; if (g > 70) break;
-        if (g < beside) { c.near.push(o); c.side = c.side || o; } else if (!c.behind) { c.behind = o; c.bGap = g - LEN; }
-      }
-      if (c.ahead) {
-        const inline = clamp(1.25 - Math.abs(c.ahead.n - c.n) / 2.4, 0, 1);
-        c.tow = clamp(1 - c.aGap / 75, 0, 1) * inline; c.dirty = clamp(1 - c.aGap / 40, 0, 1) * inline;
-      }
-      c.sideT = c.side ? c.sideT + dt : Math.max(0, c.sideT - 3 * dt);
-      if (t.nextCorner[idx] !== c.cornerIdx) this.newCorner(c, t.nextCorner[idx]);
-      // DRS: within a second of the car ahead at the start of the zone, dry track, from lap 2
-      const z = t.inDrs[idx];
-      if (z < 0) { c.drs = false; c.drsOK = -1; }
-      else if (c.drsOK !== z && c.drsOK !== -2 - z) c.drsOK = c.D > L && !this.vsc && this.wet < 0.12 && ((c.ahead && c.aGap < c.v * 1.0) || (c.side && c.side.D > c.D)) ? z : -2 - z;
-      c.drs = z >= 0 && c.drsOK === z && !c.brk && !this.vsc && Math.abs(c.kap || 0) < 1 / 500;
-    }
-
-    /* Plan the next ~390 m. In clear air that is the driver's own line. Near other cars the corridor
-     * narrows, and with a car close ahead the driver compares a pass on each side with staying put. */
-    decide(c) {
-      const t = this.track, P = c.plan, L = t.L, i0 = this.node(c.D), ds = t.ds, lim = P.lim;
-      this.condition(c); if (this.time - this.green < 1) c.tow = 0;
-      const lapped = o => c.D - o.D > L * 0.5;
-      P.open();
-      const room = 1.16, W = 2.25, left = c.near.filter(o => o.n > c.n || (o.n === c.n && o.id > c.id)).length, right = c.near.length - left, slack = c.near.length === 1 ? 0.8 : 0;
-      for (const o of c.near) {                                 // share the road with each car alongside
-        const sg = o.n < c.n || (o.n === c.n && o.id < c.id) ? 1 : -1;     // +1: they are on my right
-        let d = ((c.D - o.D) % L + L) % L; if (d > L / 2) d -= L;
-        const kR = sg > 0 ? right : right + 1, kL = c.near.length + 1 - kR;  // cars to each side of the dividing line
-        const mid = clamp((c.n + o.n) / 2 - sg * 1.0 * clamp(d / LEN, -1, 1), -lim + kR * W - 1.1 + slack, lim - kL * W + 1.1 - slack);   // the car in front gets the better half
-        for (let q = 2; q < 70; q++) if (sg > 0) P.lo[q] = Math.max(P.lo[q], mid + room); else P.hi[q] = Math.min(P.hi[q], mid - room);
-        P.tight = true;
-      }
-      const ease = () => {                                      // a car can only move across so quickly
-        for (let q = 2; q < RM.H; q++) {
-          const T = q * ds / Math.max(8, c.v), s = 0.15 + 3.2 * T * T;
-          P.lo[q] = Math.min(P.lo[q], c.n + s); P.hi[q] = Math.max(P.hi[q], c.n - s);
-          if (P.lo[q] > P.hi[q]) { const m = (P.lo[q] + P.hi[q]) / 2; P.lo[q] = m - 0.02; P.hi[q] = m + 0.02; }
-        }
-      };
-      // if the car was nudged off its plan, plan from where it really is
-      { const f = c.s / ds - Math.floor(c.s / ds), i1 = (i0 + 1) & (N - 1), off = c.n - (P.n[i0] * (1 - f) + P.n[i1] * f); if (Math.abs(off) > 0.12) for (let q = -1; q < 2; q++) P.n[(i0 + q) & (N - 1)] += off; }
-      if (this.time - this.green < 4.5 && !P.tight) for (let q = 2; q < 40; q++) { P.lo[q] = c.n - 0.3; P.hi[q] = c.n + 0.3; }
-
-      const a = c.ahead, cn = this.brakingZone(c, i0);
-      // defending: cover the inside before the braking zone
-      const b = c.behind;
-      if (b && !c.near.length && !this.vsc && c.stance === 0 && c.bGap < 24 && cn.d > 6 && cn.d < 60 && !lapped(b) && !(b.D - c.D > L / 2)) {
-        for (let q = 5; q < Math.min(cn.d, 70); q++) { const s = cn.sign * lim * 0.15; if (cn.sign > 0) P.lo[q] = Math.max(P.lo[q], s); else P.hi[q] = Math.min(P.hi[q], s); }
-      }
-      ease();
-      const lo0 = Float64Array.from(P.lo), hi0 = Float64Array.from(P.hi);
-      const base = Float64Array.from(P.solve(i0, c.v, P.tmp));
-      let path = base;
-
-      if (a && !this.vsc && c.aGap < 45 && this.time - this.green > 4) {
-        const blue = lapped(a), close = (c.v - a.v), kT = cn.d;
-        if (c.move && (c.move.of !== a.id || this.time > c.move.until)) c.move = null;
-        const urge = c.aGap < 9 + Math.max(0, close) * 1.3 + c.v * 0.10;
-        if (urge && (kT > 5 || c.move)) {
-          const sides = c.move ? [c.move.side] : [cn.sign, -cn.sign]; let pick = null;
-          for (const sg of sides) {
-            P.lo.set(lo0); P.hi.set(hi0);
-            const from = Math.max(3, Math.round(Math.min(c.aGap + 2, 6 + c.v * 0.35) / ds));
-            for (let q = from; q < RM.H - 4; q++) {
-              const w = a.plan.n[(i0 + q) & (N - 1)];
-              if (sg > 0) P.lo[q] = Math.max(P.lo[q], Math.min(w + 2.35, lim - 0.15)); else P.hi[q] = Math.min(P.hi[q], Math.max(w - 2.35, -lim + 0.15));
-            }
-            ease();
-            const p = Float64Array.from(P.solve(i0, c.v, P.tmp)), k = Math.min(kT, 74), keep = c.cond.drag;
-            c.cond.drag = (1 - 0.28 * c.tow * 0.4) * (c.drs ? DRS_DRAG : 1);
-            const T = P.pace(i0, p, c.cond, c.v, this.time, false), V = P.V[k]; c.cond.drag = keep;
-            const behind = (T[k] - a.plan.at[(i0 + k) & (N - 1)]) * V;       // metres behind at the braking point
-            const need = blue ? 25 : (sg === cn.sign ? 5.0 : 0.8) + c.brave * 2.6 + (a.stance === 0 ? -1 : 0) + (c.move ? 5 : 0);
-            if (behind < need && (!pick || behind - (sg === cn.sign ? 3 : 0) < pick.score)) pick = { side: sg, p, score: behind - (sg === cn.sign ? 3 : 0) };
-          }
-          if (pick) { path = pick.p; if (!c.move) c.move = { of: a.id, side: pick.side, until: this.time + 3.2 }; } else c.move = null;
-        }
-      } else if (!c.near.length) c.move = null;
-      P.pace(i0, path, c.cond, c.v, this.time, true);
-      if (b && c.D < b.D - L / 2 && c.bGap < 25) c.yield = 1; else c.yield = 0;
-    }
-    // Next place where the speed must drop by at least a gear: nodes ahead and which way it turns.
-    brakingZone(c, i0) {
-      const E = c.plan.home.env, V = this.track.ref.v; let q = 3;
-      while (q < RM.H - 4) {
-        const j = (i0 + q) & (N - 1), m = (i0 + q + 8) & (N - 1);
-        if (V[m] < V[j] - 7) { let e = q + 8; while (e < q + 40 && V[(i0 + e + 1) & (N - 1)] < V[(i0 + e) & (N - 1)]) e++; const cr = this.track.corners[this.track.nextCorner[(i0 + e - 2 + N) & (N - 1)]]; return { d: q, sign: cr.sign, apex: e }; }
-        q++;
-      }
-      return { d: RM.H - 6, sign: this.track.corners[this.track.nextCorner[(i0 + RM.H) & (N - 1)]].sign, apex: RM.H };
-    }
-
-    newCorner(c, idx) {
-      c.cornerIdx = idx; const r = this.r;
-      c.form = clamp(1 + (c.form - 1) * 0.85 + r.gauss() * 0.0016 * (1.7 - c.steady), 0.985, 1.01);
-      c.brave = (c.skill - 0.85) * 2 + (c.stance - 1) * 0.8 + r.gauss() * 0.55;
-      if (!c.player || c.auto) this.useBattery(c);
-      const p = 0.00036 * RM.PACE[c.pace].risk * (2.1 - c.steady) * (1 + 7 * Math.max(0, c.tyre.wear - 0.75)) * (1 + 1.4 * this.wet) * (1 + 0.8 * c.dirty) * (c.stance === 2 ? 1.3 : 1) * (c.side ? 1.4 : 1);
-      if (this.vsc || this.time - this.green < 12 || c.pit || r() > p) return;
-      if (r() < 0.07) return this.retire(c, r() < 0.5 ? 'spins into the barrier' : 'slides off and is beached in the gravel', true);
-      c.slip = r.range(0.72, 0.86); c.slipT = r.range(1, 2.6); c.tyre.wear += 0.03;
-      if (c.player || r() < 0.4) this.say(c.name + (r() < 0.5 ? ' locks up and runs wide.' : ' has a slide and loses time.'), 'warn', c);
-    }
     useBattery(c) {                                            // AI: save it, then spend it where a pass is on
-      const near = c.ahead && c.aGap < c.v * 0.75, chased = c.behind && c.bGap < c.v * 0.55, full = c.soc / RM.BATTERY, last = this.laps - c.laps <= 2;
-      c.ers = (near || c.side) && full > 0.12 ? 2 : chased && full > 0.4 ? 2 : last && full > 0.1 ? 2 : full > 0.93 ? 2 : full < 0.45 && !chased ? 0 : 1;
+      const run = this.straightLeft(this.node(c.D)) * this.track.ds, near = c.ahead && c.aGap < c.v * 0.7, chased = c.behind && c.bGap < c.v * 0.5, full = c.soc / RM.BATTERY, last = this.laps - c.laps <= 2;
+      const use = near || c.near.length ? 0.08 : chased ? 0.55 : last ? 0.1 : 0.85;
+      c.ers = run > 260 ? (full > use ? 2 : 1) : full < 0.6 ? 0 : 1;      // spend it on the straights, fill it in the corners
     }
     retire(c, why, onTrack) {
-      c.state = 'out'; c.outT = 0; c.why = why; c.outLap = c.laps; c.pit = null;
-      const k = this.track.k[this.node(c.D)]; c.n = c.pn = (k > 0 ? -1 : 1) * (this.track.width / 2 + 9);
+      c.state = 'out'; c.outT = 0; c.why = why; c.outLap = c.laps; c.pit = null; c.drs = false;
+      const k = this.track.k[this.node(c.D)]; c.side = Math.abs(c.n) > 2 && !onTrack ? Math.sign(c.n) : k > 0 ? -1 : 1; c.spin = /spins|slides/.test(why) ? (this.r() < 0.5 ? -2.2 : 2.2) : 0;
       this.say(c.name + ' ' + why + '. Out of the race.', 'bad', c);
       if (onTrack && this.r() < 0.6 && !this.flag && !this.vsc) {
-        this.vsc = { until: this.time + this.r.range(55, 105) }; this.say('Virtual safety car. No overtaking, and pit stops cost less time.', 'flag');
+        this.vsc = { t0: this.time, until: this.time + this.r.range(55, 105) }; this.say('Virtual safety car. No overtaking, and pit stops cost less time.', 'flag');
       }
     }
     pitThisLap(c) { return !!c.order && !this.flag && Math.floor((c.D + this.track.L / 2) / this.track.L) < this.laps; }
 
-    drive(run, i, dt) {
-      const c = run[i], t = this.track, L = t.L, k = c.cond, P = t.pit, Q = c.plan, x0 = this.x(c);
-      const at = (A, q) => { const u = q - Math.floor(q), a = Math.floor(q) & (N - 1), b = (a + 1) & (N - 1); return A[a] + (A[b] - A[a]) * u; };
-      const f = c.s / t.ds; let lim, kap, str;
-      this.condition(c);
-      if (!c.pit) {
-        lim = at(Q.env, (c.s + c.v * dt) / t.ds); kap = at(Q.k, f); str = Q.str[Math.floor(f) & (N - 1)];
-        if (lim < 88) lim *= 1 - 0.012 * c.dirty;                // turbulent air costs downforce in corners
-        if (c.slipT > 0) { c.slipT -= dt; if (lim < 80) lim *= c.slip; }
-        if (this.vsc) lim = Math.min(lim * 0.72, 58);
-        if (c.yield) lim *= 0.94;
-        if (c.sideT > 8 && c.side && c.D < c.side.D) lim *= 0.985; // long stalemate: the car behind gives up the place
-      } else { lim = 95; kap = 0; str = 1; }
-
-      // pit entry, box and exit
-      if (this.pitThisLap(c) || c.pit) {
-        const line = P.a + 60;
-        if (x0 < line && x0 > line - 260) lim = Math.min(lim, Math.sqrt(P.limit * P.limit + 2 * 30 * (line - x0)));
-        if (!c.pit && x0 >= P.a && x0 < P.a + 60) { c.pit = { phase: 'in', t: 0 }; c.b0 = c.n; c.drs = false; c.move = null; }
-        if (c.pit) {
-          if (x0 >= line && x0 < P.b - 55) lim = Math.min(lim, P.limit);
-          const box = P.boxX(c.team), mate = run.find(o => o !== c && o.team === c.team && o.pit && o.pit.phase !== 'out' && o.D > c.D && this.x(o) <= box + 1);
-          const stop = mate ? box - 8 : box;
-          if (c.pit.phase === 'in') {
-            lim = Math.min(lim, Math.sqrt(2 * 11 * Math.max(0, stop - x0 - 0.05)));
-            if (!mate && x0 > box - 0.6 && c.v < 1.6) this.beginStop(c);
-          } else if (c.pit.phase === 'stop') { lim = 0; c.pit.t += dt; if (c.pit.t >= c.pit.need) this.endStop(c); }
-        }
+    // Pit entry, box and exit: caps the speed, and says when to stop on a mark.
+    pitDrive(c, run, lim, dt) {
+      const t = this.track, P = t.pit, x0 = this.x(c), line = P.a + 60, res = { lim, stop: false, dist: 0 };
+      if (!this.pitThisLap(c) && !c.pit) return res;
+      if (x0 < line && x0 > line - 260) res.lim = Math.min(res.lim, Math.sqrt(P.limit * P.limit + 2 * 26 * Math.max(0, line - x0 - 5 - c.v * 0.2)));
+      if (!c.pit && x0 >= P.a && x0 < P.a + 60) { c.pit = { phase: 'in', t: 0 }; c.b0 = c.n; c.drs = false; c.move = null; }
+      if (!c.pit) return res;
+      if (x0 >= line && x0 < P.b - 55) res.lim = Math.min(res.lim, P.limit);
+      const box = P.boxX(c.team), mate = run.find(o => o !== c && o.team === c.team && o.pit && o.pit.phase !== 'out' && this.rel(o, c) > 0 && this.x(o) <= box + 1), mark = mate ? box - 8 : box, left = mark - x0;
+      if (c.pit.phase === 'in') {
+        if (!mate && left < 0.6 && c.v < 1.6) this.beginStop(c);
+        else if (left < c.v * c.v / 15 + 0.5) { res.lim = 0; res.stop = true; res.dist = left; }
+      } else if (c.pit.phase === 'stop') { res.lim = 0; c.pit.t += dt; if (c.pit.t >= c.pit.need) this.endStop(c); }
+      for (const o of run) {                                    // queue behind whoever is in the same lane
+        if (o === c || !o.pit || (o.pit.phase === 'stop' && o.team !== c.team)) continue; const g = this.rel(o, c) - LEN;
+        if (g > -LEN && g < 40) res.lim = Math.min(res.lim, Math.max(0, o.v + (g - 1.5) * 1.2));
       }
-
-      // never drive into the car in front
-      for (let q = 1; q <= Math.min(5, run.length - 1); q++) {
-        const o = run[(i + q) % run.length]; if (!!o.pit !== !!c.pit) continue;
-        const g = (o.s - c.s + L) % L - LEN; if (g > 60) break;
-        if (c.pit && o.pit.phase === 'stop' && o.team !== c.team) continue;
-        const d = Math.abs(o.n - c.n), there = c.pit ? 0 : Math.abs(at(Q.n, (o.s + Math.max(0, g) * 0.6) / t.ds) - at(o.plan.n, (o.s + Math.max(0, g) * 0.6) / t.ds));
-        if (d > 1.95 && (g < 1 || there > 1.85)) continue;
-        if (g > 1 && there > 1.95 && (o.v - c.v) + g * 1.6 > 0) continue;       // already pulling out to pass
-        const gap = 0.7 + 0.022 * c.v;
-        lim = Math.min(lim, Math.max(0, o.v + (g - gap) * (g < gap ? 2.4 : 1.15)));
-      }
-      // three or more abreast into a corner: whoever is furthest back lifts. Touching: the rear car backs out.
-      if (!c.pit) for (const o of c.near) {
-        let d = ((o.D - c.D) % L + L) % L; if (d > L / 2) d -= L;
-        if (d < 0 || (d === 0 && o.id > c.id)) continue;
-        if (Math.abs(o.n - c.n) < 1.85 && d < LEN) lim = Math.min(lim, Math.max(4, o.v - 2.5));
-        else if (c.near.length > 1 && d > 1.2 && this.time - this.green > 5) lim = Math.min(lim, Math.max(4, o.v - 1.2));
-      }
-      if (this.time - this.green < c.react) lim = 0;
-
-      const old = c.v, o = this.o || (this.o = { drive: 0 }), acc = RM.driveAcc(k, old, kap, o);
-      let v = old + acc * dt; c.brk = 0; c.thr = 1;
-      if (v > lim) {
-        const max = RM.brakeAcc(k, old, kap) * 1.1; v = Math.max(lim, old - max * dt);
-        const drag = RM.HALF_RHO * PH.CdA * k.drag * old * old / k.mass, dec = (old - v) / dt;
-        c.brk = dec > drag + 1.2 ? clamp(dec / max, 0, 1) : 0; c.thr = c.brk ? 0 : clamp(1 - (acc - (v - old) / dt) / Math.max(1, o.drive), 0, 1);
-      }
-      c.v = v = Math.max(0, v); c.kap = kap; const ax = c.ax = (v - old) / dt; c.ay = v * v * kap;
-      // fuel and battery
-      const need = Math.max(0, Math.min(o.drive, ax + RM.HALF_RHO * PH.CdA * k.drag * old * old / k.mass + PH.roll * PH.G)), E = RM.ERS[c.ers];
-      if (c.fuel > 0) {
-        c.fuel -= (need * k.mass * old * Math.min(1, 1 / k.power) * PH.burnPerJ * t.fuelScale * RM.ENGINE[c.engine].burn + 0.004) * dt;
-        if (c.fuel <= 0) { c.fuel = 0; if (!this.flag) this.say(c.name + ' is out of fuel!', 'bad', c); }
-      }
-      if (E.kw > 0 && c.thr > 0.95 && old > 25) c.soc -= E.kw / 1e3 * dt; else c.soc += (c.brk > 0 ? 0.025 : c.thr > 0.9 ? E.store : E.store * 1.4) * dt;
-      if (c.soc <= 0) { c.soc = 0; if (c.ers === 2) { c.ers = 0; if (c.player) this.say(c.name + ': battery empty, recharging.', 'info', c); } } else if (c.soc > RM.BATTERY) c.soc = RM.BATTERY;
-      // tyres
-      const y = c.tyre, T = RM.TYRES[y.c], rate = RM.wearRate(v, c.ay, ax), work = rate / (t.ref.wear / t.ref.time);
-      y.wear += rate * dt / t.ref.wear * t.abrasion / T.life * RM.PACE[c.pace].wear * RM.tyreWearMul(y.c, this.wet) * (1.8 - 0.9 * c.steady) * c.tm.care * (1 + 0.12 * c.dirty);
-      const heatTo = clamp(0.62 + 0.36 * Math.min(work, 1.6) + (RM.PACE[c.pace].wear - 1) * 0.16 + 0.07 * c.dirty - 0.12 * this.wet * (T.wet ? 0 : 1), 0.3, 1.35);
-      y.heat += (heatTo - y.heat) * dt / 30 * T.warm; if (c.pit && c.pit.phase === 'stop') y.heat = Math.max(y.heat, 0.55);
-
-      c.trace[Math.floor(f) & (N - 1)] = v;
-      const D0 = c.D; c.D += (old + v) / 2 * dt / str;
-      if (c.pit) this.pitPath(c); else {
-        const want = at(Q.n, ((c.D % L) + L) % L / t.ds), max = (0.3 + 0.16 * Math.min(c.v, 45)) * dt, was = c.n; c.n += clamp(want - c.n, -max, max);
-        for (const o of c.near) {                               // keep a car's width between the wheels
-          const now = c.n - o.n; let d = Math.abs(((c.D - o.D) % L + L * 1.5) % L - L / 2); if (d > LEN) continue;
-          if (Math.abs(now) < 1.95) { const sg = Math.sign(was - o.n) || (c.id > o.id ? 1 : -1); c.n = clamp(o.n + sg * Math.min(1.95, Math.max(Math.abs(was - o.n), Math.abs(now)) + 1.6 * dt), -t.width / 2, t.width / 2); }
-        }
-      }
-      this.checkpoints(c, D0);
-      if (c.state !== 'race') return;
-      if (Math.floor(D0 / L + 0.22) < Math.floor(c.D / L + 0.22)) this.call(c);
-      if (c.fuel <= 0 && c.v < 9 && !c.pit) this.retire(c, 'runs dry and pulls off', false);
-      else if (!c.pit && this.r() < 1.0e-6 * c.tm.fail) this.retire(c, this.r.pick(['has a gearbox failure', 'loses hydraulic pressure', 'has an engine failure']), true);
+      return res;
     }
     pitPath(c) {
       const t = this.track, P = t.pit, x = this.x(c), edge = t.pitSign * (t.width / 2 - 1.6);
       if (x < P.a + P.blend) c.n = c.b0 + (P.lane - c.b0) * sm((x - P.a) / P.blend);
       else if (x > P.b - P.blend) c.n = P.lane + (edge - P.lane) * sm((x - P.b + P.blend) / P.blend);
       else { const bx = P.boxX(c.team), q = c.pit.phase === 'out' ? sm(1 - (x - bx) / 13) * (x >= bx - 1 ? 1 : 0) : sm(1 - (bx - x) / 13); c.n = P.lane + (P.box - P.lane) * q; }
-      if (x >= P.b && x < P.b + 100) { c.pit = null; c.think = 0; const i = this.node(c.D); for (let q = -1; q < 5; q++) c.plan.n[(i + q) & (N - 1)] = c.n; }
+      if (c.pit.phase === 'out' && x > P.b - 150) c.join = 9;       // about to come out: everyone on the track can see it
+      if (x >= P.b && x < P.b + 100) { c.pit = null; c.think = 0; c.join = 9; c.kc = 0; }
     }
     beginStop(c) {
       const o = c.order, target = Math.min(PH.tank, o.fuelLaps * this.track.burnLap), add = Math.max(0, target - c.fuel), r = this.r, q = r();
@@ -373,7 +206,6 @@
       if (c.laps >= this.laps && !this.flag) { this.flag = true; this.say(c.name + ' wins!', 'flag', c); }
       if (this.flag) { c.state = 'done'; c.finish = now; c.pit = null; c.drs = false; }
     }
-    cool(c, dt) { const t = this.track, i = this.node(c.D); c.v = Math.min(c.v + clamp(45 - c.v, -8 * dt, 3 * dt), t.ref.v[i] * 0.7); c.D += c.v * dt; c.n += clamp(t.line.n[i] - c.n, -2 * dt, 2 * dt); c.thr = 0; c.brk = 0; }
     rank() {
       const key = c => c.state === 'out' ? -1e9 + c.D : c.state === 'done' ? 1e9 + c.laps * 1e6 - c.finish : c.D;
       const L = this.track.L;

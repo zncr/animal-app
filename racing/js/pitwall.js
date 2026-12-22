@@ -2,7 +2,7 @@
  * qualifying session or a race and hands the result back; the season itself lives in ui.js. */
 (function () {
   'use strict';
-  const RM = window.RM, $ = id => document.getElementById(id), N = RM.N, SOUND = 'pitwall-sound', PRE = 7, POST = 4;      // seconds shown before and after a moment
+  const RM = window.RM, $ = id => document.getElementById(id), N = RM.N, PRE = 7, POST = 4;      // seconds shown before and after a moment
   const pace = RM.lapText = s => { if (s == null) return '–'; const m = Math.floor(s / 60); return m + ':' + (s - m * 60).toFixed(2).padStart(5, '0'); };
   const clock = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const ty = RM.tyreButton = (k, attrs, on) => `<button class="ty" style="--c:${RM.TYRES[k].col}" aria-pressed="${!!on}" aria-label="${RM.TYRES[k].name}" title="${RM.TYRES[k].name}" ${attrs}>${k}</button>`;
@@ -10,13 +10,13 @@
   const set = (el, v) => { if (el.textContent !== v) el.textContent = v; }, press = (el, v) => el.setAttribute('aria-pressed', !!v);
   const P = RM.pitwall = {}, ORDERS = ['free', 'hold', 'swap'], sound = new RM.Sound();
   let R = null, o = null, view, tape, speed = 1, acc = 0, focus = 0, uiT = 0, shown = 0, tab = 'car0', ahead = 0, play = null, skip = false, lit = 0, ended = false, saved = 0, reelN = -1;
-  let loud = true; try { loud = localStorage.getItem(SOUND) !== 'off'; } catch (e) { /* no storage: keep the default */ }
+  let loud = RM.settings.sound;
 
   // opts: { race, team, goal, done(race), save(race), tape }
   P.open = function (opts) {
     o = opts; R = opts.race; window.__race = R; tape = opts.tape || new RM.Tape(R); play = null; skip = ended = false; lit = 0; saved = R.time; reelN = -1; view = view || new RM.View($('view')); view.set(R); view.mode = 'follow'; view.zoom = innerWidth < 700 ? 5 : 8;
-    focus = o.team * 2; shown = R.msgs.length > 12 ? R.msgs.length - 12 : 0; acc = 0; $('msgs').innerHTML = ''; $('reel').hidden = $('replay').hidden = true; $('race').classList.remove('watching'); $('skip').hidden = !R.quali; $('tyres').hidden = !!R.quali; $('race').classList.toggle('qual', !!R.quali); calls = ''; slowed = 0; $('calls').innerHTML = ''; setSpeed(1); sound.toggle(loud); soundBtn();
-    R.cars.filter(c => c.player).forEach((c, k) => { c.want = c.want || { tyre: 'M', fuelLaps: 7 }; c.advT = -9; $('car' + k).dataset.id = c.id; R.quali ? qualiCard(k, c) : raceCard(k, c); });
+    focus = o.team * 2; shown = R.msgs.length > 12 ? R.msgs.length - 12 : 0; acc = 0; $('msgs').innerHTML = ''; $('reel').hidden = $('replay').hidden = true; $('race').classList.remove('watching'); $('skip').hidden = !R.quali; $('tyres').hidden = !!R.quali; $('race').classList.toggle('qual', !!R.quali); calls = ''; slowed = 0; $('calls').innerHTML = ''; setSpeed(RM.settings.speed); loud = RM.settings.sound; LAST = R.laps > 20 ? 16 : R.laps < 10 ? 6 : 10; sound.toggle(loud); soundBtn();
+    R.cars.filter(c => c.player).forEach((c, k) => { c.want = c.want || { tyre: 'M', fuelLaps: Math.round(7 * (R.track.span || 1)) }; c.advT = -9; $('car' + k).dataset.id = c.id; R.quali ? qualiCard(k, c) : raceCard(k, c); });
     $('rows').innerHTML = Array.from({ length: 20 }, () => '<li><button><u></u><s></s><span></span><q></q><i></i><em></em></button></li>').join(''); tabs(); mapBtn(); refresh();
   };
   P.close = () => { R = null; sound.toggle(false); };
@@ -26,7 +26,7 @@
   function setSpeed(v) { speed = v; $('speeds').innerHTML = [[0, 'Pause'], [1, '1×'], [2, '2×'], [4, '4×'], [8, '8×']].map(q => `<button data-v="${q[0]}" aria-pressed="${q[0] === v}">${q[1]}</button>`).join(''); }
   $('speeds').onclick = e => { if (e.target.dataset.v) { slowed = 0; setSpeed(+e.target.dataset.v); } };
   const soundBtn = () => { press($('snd'), loud); set($('snd'), loud ? 'Sound on' : 'Sound off'); };
-  $('snd').onclick = () => { loud = !loud; try { localStorage.setItem(SOUND, loud ? 'on' : 'off'); } catch (e) { /* fine */ } sound.toggle(loud); soundBtn(); };
+  $('snd').onclick = () => { loud = !loud; RM.choose('sound', loud); sound.toggle(loud); soundBtn(); };
   $('skip').onclick = () => { skip = true; R.cars.forEach(c => { if (c.player) c.auto = true; }); $('skip').disabled = true; refresh(); };
   const live = c => c.state === 'race';
   function header(c) { return `<header><i class="sw" style="background:${c.tm.col};height:26px;margin:0"></i><b data-t="pos"></b><h3>${c.name}</h3><button data-act="follow">Follow</button></header>`; }
@@ -42,15 +42,15 @@
   }
 
   /* How the tyre types compare on this circuit now. One line each, lost seconds a lap against laps run, with both of your cars on it. */
-  const LAST = 10; let cmp = null;
+  let LAST = 10, cmp = null;                                   // laps shown: tyres last longer in a longer race
   function compare(force) {
     const el = $('tyres'); if (!el.offsetParent || R.quali) return; const mine = R.cars.filter(c => c.player), key = Math.round(R.wet * 40) + '|' + mine.map(c => c.tyre.c + Math.round(c.tyre.wear * 50)).join('|') + el.clientWidth; if (!force && cmp && cmp.id === key && cmp.R === R) return;
     const L = RM.tyreCompare(R.track, R.wet, mine[0].tm.care, LAST), W = Math.max(150, $('tyC').clientWidth || 190), H = $('tyC').clientHeight || 88, wet = R.wet > 0.05, top = wet ? 16 : 8, X = k => 24 + (W - 42) * k / LAST, Y = s => 6 + (H - 24) * (1 - Math.min(top, s) / top); cmp = { id: key, R, L, X };
     const line = q => { let d = ''; for (let k = 0; k <= LAST; k++) { if (q.line[k] > top) { if (k) { const u = (top - q.line[k - 1]) / (q.line[k] - q.line[k - 1]); if (u > 0) d += `L${X(k - 1 + u).toFixed(1)} ${Y(top)}`; } break; } d += (k ? 'L' : 'M') + X(k).toFixed(1) + ' ' + Y(q.line[k]).toFixed(1); } return d; };
     const ends = L.map(q => { let k = LAST; while (k > 0 && q.line[k] > top) k--; const off = k < LAST; return { key: q.key, x: X(off ? k + (top - q.line[k]) / (q.line[k + 1] - q.line[k]) : k), y: Y(q.line[k]), off, none: q.line[0] > top }; }).filter(q => !q.none).sort((a, b) => a.y - b.y); ends.forEach((q, i) => { if (i && !q.off && !ends[i - 1].off && q.y - ends[i - 1].y < 12) q.y = ends[i - 1].y + 12; });
     const dots = mine.map(c => { const q = L.find(x => x.key === c.tyre.c); return q && c.state === 'race' ? { c, x: X(Math.min(LAST, c.tyre.wear / q.per)), y: Y(q.loss(c.tyre.wear)) } : null; }).filter(Boolean); if (dots.length === 2 && Math.abs(dots[0].x - dots[1].x) < 28 && Math.abs(dots[0].y - dots[1].y) < 13) dots[1].low = true; for (const d of dots) if (d.y < 24) d.low = !(dots.length === 2 && d === dots[1] && dots[0].low); // names go under a dot near the top, clear of the tyre letters
-    $('tyC').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${[0, top / 2, top].map(s => `<path class="gr" d="M24 ${Y(s)}H${W - 18}"/><text x="20" y="${Y(s) + 4}" text-anchor="end">${s ? '+' + s : 0}</text>`).join('')}${[0, 2, 4, 6, 8, 10].map(k => `<text x="${X(k)}" y="${H - 2}" text-anchor="middle">${k}</text>`).join('')}${L.map(q => `<path class="ln" stroke="${RM.TYRES[q.key].col}" d="${line(q)}"/>`).join('')}${ends.map(q => `<text class="nm" x="${q.off ? q.x + 5 : q.x + 4}" y="${q.off ? 13 : q.y + 4}">${q.key}</text>`).join('')}${dots.map(d => `<circle cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="4.5"/><text class="nm" x="${d.x.toFixed(1)}" y="${(d.y + (d.low ? 17 : -8)).toFixed(1)}" text-anchor="middle">${d.c.code}</text>`).join('')}</svg>`;
-    const sec = v => v < 0.05 ? 'Best' : '+' + v.toFixed(1); $('tyT').innerHTML = `<tr><th>Tyre</th><th>New</th><th>3 laps</th><th>6 laps</th></tr>${L.map(q => `<tr><td><i style="background:${RM.TYRES[q.key].col}"></i>${wet ? q.key : RM.TYRES[q.key].name}</td>${[0, 3, 6].map(k => `<td>${q.line[k] > 20 ? '20+' : k ? '+' + q.line[k].toFixed(1) : sec(q.line[k])}</td>`).join('')}</tr>`).join('')}`;
+    $('tyC').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${[0, top / 2, top].map(s => `<path class="gr" d="M24 ${Y(s)}H${W - 18}"/><text x="20" y="${Y(s) + 4}" text-anchor="end">${s ? '+' + s : 0}</text>`).join('')}${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => k * 2).filter(k => k <= LAST).map(k => `<text x="${X(k)}" y="${H - 2}" text-anchor="middle">${k}</text>`).join('')}${L.map(q => `<path class="ln" stroke="${RM.TYRES[q.key].col}" d="${line(q)}"/>`).join('')}${ends.map(q => `<text class="nm" x="${q.off ? q.x + 5 : q.x + 4}" y="${q.off ? 13 : q.y + 4}">${q.key}</text>`).join('')}${dots.map(d => `<circle cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="4.5"/><text class="nm" x="${d.x.toFixed(1)}" y="${(d.y + (d.low ? 17 : -8)).toFixed(1)}" text-anchor="middle">${d.c.code}</text>`).join('')}</svg>`;
+    const sec = v => v < 0.05 ? 'Best' : '+' + v.toFixed(1), mid = LAST === 10 ? 3 : LAST / 3 | 0; $('tyT').innerHTML = `<tr><th>Tyre</th><th>New</th><th>${mid} laps</th><th>${2 * mid} laps</th></tr>${L.map(q => `<tr><td><i style="background:${RM.TYRES[q.key].col}"></i>${wet ? q.key : RM.TYRES[q.key].name}</td>${[0, mid, 2 * mid].map(k => `<td>${q.line[k] > 20 ? '20+' : k ? '+' + q.line[k].toFixed(1) : sec(q.line[k])}</td>`).join('')}</tr>`).join('')}`;
   }
   $('tyC').addEventListener('pointermove', e => { if (!cmp) return; const b = $('tyC').getBoundingClientRect(), k = Math.round((e.clientX - b.left - 24) / (b.width - 42) * LAST), tip = $('tyTip'); if (k < 0 || k > LAST) { tip.hidden = true; return; } tip.hidden = false; tip.textContent = `After ${k} ${k === 1 ? 'lap' : 'laps'}: ` + cmp.L.map(q => `${q.key} +${Math.min(99, q.line[k]).toFixed(1)}`).join(', ') + ' s'; });
   $('tyC').addEventListener('pointerleave', () => { $('tyTip').hidden = true; });

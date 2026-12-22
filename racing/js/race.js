@@ -62,6 +62,7 @@
     // o: { track, lines, laps, seed, grid:[id...], weather, playerTeam, start:{carId:{tyre,fuelLaps}} }
     constructor(o) {
       Object.assign(this, { track: o.track, laps: o.laps, weather: o.weather, playerTeam: o.playerTeam });
+      this.often = 1 / (o.track.span || 1);                    // breakdowns and mistakes a lap, so that a race of any length loses about as many cars
       const t = this.track; this.r = RM.rng(o.seed); this.er = RM.rng(o.seed ^ 0x3e19); this.calls = []; this.stopLog = []; this.bestPass = null; this.time = 0; this.green = 5.2 + this.r() * 1.2; this.phase = 'grid'; this.passes = 0;
       this.vsc = null; this.sc = null; this.slow = null; this.drsD = t.L; this.cases = []; this.clashes = []; this.orders = {}; this.moments = []; this.pairs = {}; this.bumps = {}; this.contacts = 0; this.msgs = []; this.cpT = []; this.flag = false; this.fast = null;
       this.rain = this.weather.rain(0); this.wet = this.rain > 0.1 ? this.rain * 0.9 : 0;

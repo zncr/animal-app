@@ -14,13 +14,13 @@
   RM.Qualifying = class extends RM.Race {
     // o: { track, lines, seed, weather, playerTeam, raceLaps, plan: { carId: { tyre, fuelLaps } } }
     constructor(o) {
-      super(Object.assign({}, o, { laps: 999, rubber: 0, grid: RM.entrants().map(e => e.id), start: Object.fromEntries(RM.entrants().map(e => [e.id, { tyre: 'S', fuelLaps: 3 }])) }));
+      super(Object.assign({}, o, { track: RM.forQuali(o.track), laps: 999, rubber: 0, grid: RM.entrants().map(e => e.id), start: Object.fromEntries(RM.entrants().map(e => [e.id, { tyre: 'S', fuelLaps: 3 }])) }));
       const t = this.track, last = t.corners[t.corners.length - 1]; this.quali = true; this.phase = 'race'; this.green = -100; this.length = RM.QUALI; this.laps1 = 0; this.pole = null; this.ref = null;
       this.launch = (last.from - Math.round(60 / t.ds)) * t.ds / t.L;      // share of the lap after which an out lap turns into a run-up
       const outLap = t.lapTime * 1.32;
       this.cars.forEach(c => {
         Object.assign(c, { state: 'garage', run: null, sets: 3, push: 1, cruise: false, best: null, spoilt: false, cpl: new Float64Array(CP + 1), delta: null, tries: [], v: 0, kit: [], bestSet: null });
-        const p = (o.plan && o.plan[c.id]) || this.aiStart(t, o.raceLaps || 15); c.raceTyre = RM.TYRES[p.tyre].wet ? 'S' : p.tyre; c.raceFuel = Math.max(MIN_FUEL, Math.min(RM.maxFuelLaps(t), p.fuelLaps));
+        const p = (o.plan && o.plan[c.id]) || this.aiStart(o.track, o.raceLaps || RM.LAPS); c.raceTyre = RM.TYRES[p.tyre].wet ? 'S' : p.tyre; c.raceFuel = Math.max(MIN_FUEL, Math.min(RM.maxFuelLaps(t), p.fuelLaps));
         c.plans = [this.r.range(4, 210), this.length - outLap - this.r.range(6, 85)];
       });
       this.order = this.cars.slice().sort((a, b) => b.skill - a.skill); this.rank();

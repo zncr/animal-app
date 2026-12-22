@@ -205,7 +205,7 @@
       // A front wheel stops turning on the brakes: a puff of smoke and a flat spot. Likelier on cold or worn tyres, close behind someone, or on loose rubber.
       if (!c.pit && c.state === 'race' && !c.cruise && !this.slow && next.speed < 45 && this.time - this.green > 8 && r() < 0.0011 * RM.PACE[c.pace].risk * (2 - c.steady) * (1 + 6 * Math.max(0, 0.78 - y.heat) + 3 * Math.max(0, y.wear - 0.7)) * (c.move || c.near.length ? 2.2 : 1) * (1 + 1.5 * off) * (1 + this.wet)) this.lockUp(c, next.sign, r.range(0.08, 0.35));
       const p = (this.quali ? c.cruise ? 0 : 0.0012 : 0.00042) * RM.PACE[c.pace].risk * (2.1 - c.steady) * (1 + 7 * Math.max(0, c.tyre.wear - 0.75)) * (1 + 1.4 * this.wet) * (1 + 0.6 * c.dirty) * (1 + 2 * off) * (c.stance === 2 ? 1.3 : 1) * (c.near.length ? 1.5 : 1) * (1 + c.dmg);
-      if (this.slow || this.time - this.green < 12 || c.pit || c.state !== 'race' || r() > p) return;
+      if (this.slow || this.time - this.green < 12 || c.pit || c.state !== 'race' || r() > p * this.often) return;
       if (r() < 0.07) return this.retire(c, r() < 0.5 ? 'spins into the barrier' : 'slides off and is beached in the gravel', true);
       if ((y.wear > 1 || Math.max(...y.flat) > 0.8) && r() < 0.25) return this.puncture(c);
       if (r() < 0.12) this.hurt(c, r.range(0.3, 0.7));
@@ -371,7 +371,7 @@
       if (c.state !== 'race') return;
       if (Math.floor(s0 / L + 0.22) < Math.floor(c.D / L + 0.22)) this.call(c);
       if (c.fuel <= 0 && c.v < 9 && !c.pit) this.retire(c, 'runs dry and pulls off', false);
-      else if (!c.pit && this.r() < 1.0e-6 * c.tm.fail) this.retire(c, this.r.pick(['has a gearbox failure', 'loses hydraulic pressure', 'has an engine failure']), true);
+      else if (!c.pit && this.r() < 1.0e-6 * c.tm.fail * this.often) this.retire(c, this.r.pick(['has a gearbox failure', 'loses hydraulic pressure', 'has an engine failure']), true);
     },
     offRoad(c, dt) {                                           // run-off is slippery and slow
       const edge = this.track.half[this.node(c.D)] + 0.3, over = Math.abs(c.n) - edge; if (over > 0 && !c.wide && this.time - (c.wideT || -9) > 3) { c.wideT = this.time; this.strike(c); } c.wide = over > 0; if (!c.wide) return;

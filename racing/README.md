@@ -4,6 +4,7 @@ A top-down racing management game. You start your own two-car team in a series t
 
 | File | What it does |
 | --- | --- |
+| `js/menu.js` | The start screen: the career, settings and how to play. Loads first, so the chosen look is there at once |
 | `js/physics.js` | Car model: downforce, tyre load sensitivity, friction ellipse, drag, power; tyre compounds |
 | `js/track.js` | Random circuit generator, scaled to a lap of about 90 seconds; hills, DRS zones and pit lane |
 | `js/line.js` | How drivers find a racing line in practice, and re-plan the next 390 m live in the race |
@@ -25,6 +26,12 @@ A top-down racing management game. You start your own two-car team in a series t
 | `js/ui.js` | The season: home screen, briefing, results |
 
 Tests: `node --test racing/test/*.test.js` (under a minute). They check acceleration and braking against published F1 figures, run full races while watching for phantom braking, jerky pedals and overlapping cars, check that the field files through the first corners without surging, play whole seasons of development, build a dozen worlds and check their books add up, and cover the start rules, battery boost, tyre damage, the engineer, safety car, damage, penalties, team orders, qualifying, saving, contracts and awards.
+
+## Start screen and settings
+
+The page opens on the start screen: continue, start or reset the one career, change settings, or read how to play. A new career replaces the old one only when its team has been founded. Settings (sound, race length, game speed, light or dark) are stored apart from the career, so a reset keeps them.
+
+Races can be 8, 15 or 25 laps. Everything is tuned for 15; `RM.forRace` in `js/strategy.js` scales tyre wear and fuel burn for each lap so that a set of tyres and a full tank last the same share of the distance. Breakdowns and mistakes are scaled the same way. AI cars stop about 1.2, 1.8 and 2.9 times on average. The length is settled when qualifying has been run.
 
 ## The factory
 
@@ -50,6 +57,6 @@ Seasons saved before any of this keep their team and circuits, and are given a h
 
 ## Notes
 
-Fuel burn and tyre wear are raised to about three times real life so that a 15-lap race needs one to three stops.
+Fuel burn and tyre wear are raised to about three times real life so that a race needs one to three stops.
 
 The season is kept in the browser's local storage. A race in progress is saved every 20 seconds of racing and when the page is closed.

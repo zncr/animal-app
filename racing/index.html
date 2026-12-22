@@ -7,15 +7,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/menu.js"></script>
 </head>
 <body>
-<main id="home" class="screen">
+<main id="menu" class="screen" data-view="main" hidden>
+  <header><h1>Pit wall manager</h1></header>
+  <nav aria-label="Start"><button id="mGo" class="main" hidden></button><button id="mNew">New career</button><button id="mReset" hidden>Reset career</button><button id="mSet">Settings</button><button id="mHelp">How to play</button></nav>
+  <section id="mPane"></section>
+</main>
+
+<main id="home" class="screen" hidden>
   <section class="hero">
     <canvas id="demo" aria-hidden="true"></canvas>
     <div class="title">
       <h1>Pit wall manager</h1>
       <p id="heroText"></p>
-      <div class="row"><button id="go" class="main">Go to race 1</button><button id="again" class="ghost" hidden>Restart the weekend</button></div>
+      <div class="row"><button id="go" class="main">Go to race 1</button><button id="again" class="ghost" hidden>Restart the weekend</button><button id="toMenu" class="ghost">Start screen</button></div>
     </div>
   </section>
   <nav class="htabs" id="htabs" aria-label="Pages"><button data-page="season">Season</button><button data-page="factory">Factory</button><button data-page="drivers">Drivers</button><button data-page="book">Record book</button><p id="purse"></p></nav>
@@ -23,10 +30,9 @@
     <h2>Season calendar</h2>
     <div id="cal" class="cal"></div>
     <div class="cols">
-      <div><h2 id="teamH">Your team</h2><p class="note" id="teamNote"></p><div id="teams" class="teams"></div><p class="note" id="goal" hidden></p><p id="ownAsk" hidden><button id="ownTeam">Create your own team</button> <span class="note">Starts a new game, with your own name and colours.</span></p><section id="news" hidden></section></div>
+      <div><h2 id="teamH">Your team</h2><p class="note" id="teamNote"></p><div id="teams" class="teams"></div><p class="note" id="goal" hidden></p><p id="ownAsk" hidden><button id="ownTeam">Create your own team</button> <span class="note">Starts a new career, with your own name and colours.</span></p><section id="news" hidden></section></div>
       <div><h2>Championships</h2><div id="table"></div></div>
     </div>
-    <p class="foot"><button id="fresh">Start a new game</button><span id="freshAsk" hidden>This ends your current game, and a new world with its own history begins. <button id="freshYes">Start again</button> <button id="freshNo">Keep playing</button></span></p>
   </section>
   <section class="band page" id="pgFactory" hidden><section id="devel"></section><section id="works"></section></section>
   <section class="band page" id="pgDrivers" hidden><section id="drivers"><h2>Your drivers</h2><div id="squad" class="squad"></div><div id="market" hidden></div><div id="juniors"></div></section></section>
@@ -46,7 +52,7 @@
         <p id="fdWarn" class="warn" aria-live="polite"></p></div>
       <div><h2>Two drivers</h2><p id="fdMoney" aria-live="polite"></p><p id="fdYears" class="note"></p><div id="fdList" class="scroll tall big"></div></div>
     </div>
-    <p class="foot"><button id="fdGo" class="main"></button></p>
+    <p class="foot"><button id="fdGo" class="main"></button><button id="fdBack">Start screen</button></p>
   </section>
 </main>
 

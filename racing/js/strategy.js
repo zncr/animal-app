@@ -13,6 +13,16 @@
     const L = compoundsFor(wet > 0.05 ? 1 : 0).map(key => { const per = t.abrasion * care * RM.tyreWearMul(key, wet) / RM.TYRES[key].life; return { key, per, at: w => t.lapTime * Math.pow(RM.tyreGrip(key, w, wet), -t.kGrip) }; });
     const best = Math.min(...L.map(q => q.at(0))); for (const q of L) { q.loss = w => q.at(w) - best; q.line = Array.from({ length: laps + 1 }, (_, k) => q.loss(k * q.per)); } return L;
   };
+  /* Race length. Everything is tuned for 15 laps. In a shorter or longer race a lap uses up more or less
+   * tyre and fuel, so that a set of tyres and a full tank last the same share of the distance and the
+   * same number of stops makes sense. `span` is the length against 15 laps. The circuit itself is shared. */
+  RM.LAPS = 15;
+  RM.forRace = function (t, laps) {
+    const span = laps / RM.LAPS, all = t.lengths || (t.lengths = {}); if (span === 1) return t;
+    return all[laps] || (all[laps] = Object.assign({}, t, { span, abrasion: t.abrasion / span, burnLap: t.burnLap / span, fuelScale: t.fuelScale / span }));
+  };
+  // The same circuit for qualifying: the fuel is for the race, but a lap wears a tyre as it always does.
+  RM.forQuali = t => (t.span || 1) === 1 ? t : t.saturday || (t.saturday = Object.assign({}, t, { span: 1, abrasion: t.abrasion * t.span }));
   RM.maxFuelLaps = t => Math.floor(RM.PH.tank / t.burnLap * 10) / 10;
 
   const compoundsFor = wet => wet > 0.12 ? ['S', 'M', 'H', 'I', 'W'] : ['S', 'M', 'H'];
@@ -49,7 +59,7 @@
   /* The race starts on the tyres and with the fuel of the best qualifying lap. A run is an out lap, a
    * flying lap and a lap back in, which together wear a set about as much as two racing laps. */
   RM.QUALI_WEAR = 2;
-  const usedBy = (t, key, wet, wearMul) => RM.QUALI_WEAR * t.abrasion * wearMul * RM.tyreWearMul(key, wet) / RM.TYRES[key].life;
+  const usedBy = (t, key, wet, wearMul) => RM.QUALI_WEAR * t.abrasion * (t.span || 1) * wearMul * RM.tyreWearMul(key, wet) / RM.TYRES[key].life;
   // How much slower a qualifying lap is on this tyre with this much fuel than on new softs and fumes.
   RM.qualiCost = (t, key, fuelLaps) => t.kFuel * fuelLaps * t.burnLap + t.lapTime * (Math.pow(RM.TYRES[key].grip, -t.kGrip) - 1);
   const PLACES = 2.2;                      // race seconds that starting one second further back in qualifying time costs

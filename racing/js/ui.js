@@ -2,12 +2,11 @@
  * founding of a team and the record book are in office.js. */
 (function () {
   'use strict';
-  const RM = window.RM, $ = id => document.getElementById(id), LAPS = 15, ROUNDS = 8, KEY = 'pitwall-season-1', RACE = 'pitwall-race-1', LINES = 'pitwall-lines-1';
+  const RM = window.RM, $ = id => document.getElementById(id), ROUNDS = 8, KEY = 'pitwall-season-1', RACE = 'pitwall-race-1', LINES = 'pitwall-lines-1';
   const pace = RM.lapText, ty = RM.tyreButton, css = RM.css, m1 = v => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1) + 'm', pct = v => Math.round(v * 100) + '%', team = i => RM.TEAMS[i], sw = i => `<i class="sw" style="background:${team(i).col}"></i>`;
   RM.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let S, tracks = [], demo, cur = null, last = 0, acc = 0, screen = 'home', page = 'season', gen = 0, lastRace = null;
+  let S, tracks = [], demo, cur = null, last = 0, acc = 0, screen = 'home', page = 'season', gen = 0, lastRace = null, LAPS = RM.LAPS;      // LAPS: the length of this weekend's race
 
-  const HELP = [['Pace', 'Harder driving uses more of the grip. Flat out wears tyres almost twice as fast and invites mistakes.'], ['Engine', 'Rich adds power and burns 14% more fuel. Lean stretches a stint.'], ['Battery', 'Charge costs a little speed and stores energy. Boost spends it, but only works within a second of a car in front, so it is for attacking and never for defending. Leave it on Boost and it waits for its chance.'], ['Racing', 'Attack takes more risks to pass. Defend covers the inside before corners, which costs time.'], ['Team', 'Hold places stops your drivers fighting each other. Swap lets the one behind through, and the one in front will not enjoy it.'], ['DRS', 'Opens by itself within a second of the car ahead, from lap 2, in marked zones on a dry track.'], ['Safety car', 'Bunches the field up and makes a pit stop cost about half as much. Nobody may pass until the line at the restart.'], ['Damage', 'A broken front wing costs downforce until it is changed, which takes 8.5 seconds. Penalties are served at the next stop, or added at the flag.'], ['Tyres', 'You start on the set that did your best qualifying lap, as worn as it is. Pushing cold tyres tears them, overheating blisters them, and a locked wheel leaves a flat spot that stays until you change them. Off the racing line, loose rubber sticks to them and grip is lower.'], ['Engineer', 'Warns you when to stop, wait or attack, and says how sure they are. They can be wrong, so accept or ignore each call.'], ['Radar', 'Shows real showers moving with the wind. The forecast gets surer as rain gets closer.'], ['Pit stops', 'Fuel goes in at 9 kg a second while tyres are changed, so a big fuel load means a longer stop.']];
   /* ---------- saved state ---------- */
   const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; /* private window or full: play on without saving */ } };
   const fetchKey = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -28,7 +27,7 @@
     o.dev = RM.upgradeDev(o.dev); o.teams.forEach(t => { t.name = RM.cleanName(t.name) || 'Team'; }); if (!s.rounds) { o.rounds = s.round || s.locked ? 5 : ROUNDS; o.rules = o.year + 2; o.news = []; o.fitted = []; } return o; };
   const locked = () => S.locked || S.round > 0, over = () => S.round >= S.rounds, mine = () => S.dev[S.team], newRules = () => S.rules === S.year + 1;
   const savedRace = () => { const q = fetchKey(RACE); return q && q.seed === S.seed && q.round === S.round && q.f ? q : null; };
-  const show = id => { screen = id; for (const s of ['home', 'found', 'brief', 'race', 'result']) $(s).hidden = s !== id; window.scrollTo(0, 0); };
+  const show = id => { screen = id; for (const s of ['menu', 'home', 'found', 'brief', 'race', 'result']) $(s).hidden = s !== id; window.scrollTo(0, 0); };
 
   /* ---------- standings ---------- */
   function standings() {
@@ -46,7 +45,8 @@
     const st = mix(), th = mix(), more = a => { const b = mix(); if (b[0] === a[4]) b.push(b.shift()); return a.concat(b); }, ST = more(st), TH = more(th), themes = ['parkland', 'desert', 'coast', 'autumn', 'highland'];
     const now = Math.min(S.rounds - 1, S.round), order = [now]; for (let i = 0; i < S.rounds; i++) if (i !== now) order.push(i);
     const next = q => {
-      if (my !== gen) return; if (q === order.length) { if (!S.cal) { S.cal = tracks.map((t, k) => ({ n: t.name, s: t.seed, st: ST[k], th: TH[k], from: yr(), old: 1 })); save(); } if (screen === 'home') { develop(); if (page === 'book') O.book(); } return; } const i = order[q]; const c = S.cal && S.cal[i]; tracks[i] = c ? RM.makeTrack(c.s, RM.circuitOpts(c)) : RM.makeTrack((S.seed + i * 7919) >>> 0, { style: ST[i], theme: themes[TH[i]], old: true });
+      if (my !== gen) return; if (screen === 'menu' && q) return setTimeout(next, 200, q);      // the rest can wait until the start screen has been left
+      if (q === order.length) { if (!S.cal) { S.cal = tracks.map((t, k) => ({ n: t.name, s: t.seed, st: ST[k], th: TH[k], from: yr(), old: 1 })); save(); } if (screen === 'home') { develop(); if (page === 'book') O.book(); } return; } const i = order[q]; const c = S.cal && S.cal[i]; tracks[i] = c ? RM.makeTrack(c.s, RM.circuitOpts(c)) : RM.makeTrack((S.seed + i * 7919) >>> 0, { style: ST[i], theme: themes[TH[i]], old: true });
       const C = c && RM.circuitRecord(S.W, c); if (C && C.rec && !C.rec.t) C.rec.t = RM.lapRecord(C.rec, tracks[i]);
       if (!c) for (let k = 0; k < S.rounds; k++) if (k !== i && tracks[k] && tracks[k].name === tracks[i].name) tracks[i].name = tracks[i].name + ' Park';
       calendar(); if (!q) { setGoal(); if (screen === 'home') { develop(); offices(); startDemo(); } } setTimeout(next, 20, q + 1);
@@ -86,7 +86,7 @@
     $('goal').hidden = !S.goal; if (S.goal) $('goal').textContent = `Your title sponsor wants P${S.goal.n} or better in the teams' championship this season, and pays ${S.goal.pay}m for it.`;
   }
   function tables() {
-    if (!S.round) { $('table').innerHTML = `<p class="note">Points go to the top ten: ${RM.POINTS.join(', ')}. The tables fill in after race 1.</p><h2 class="gh">What your orders do</h2><dl class="help">${HELP.map(h => `<dt>${h[0]}</dt><dd>${h[1]}</dd>`).join('')}</dl>`; return; }
+    if (!S.round) { $('table').innerHTML = `<p class="note">Points go to the top ten: ${RM.POINTS.join(', ')}. The tables fill in after race 1.</p><p class="foot"><button data-help>How to play</button></p>`; return; }
     const T = standings(), row = (me, i, a, b, p) => `<tr class="${me ? 'me' : ''}"><td>${i + 1}. ${a}${b}</td><td class="n">${p}</td></tr>`;
     $('table').innerHTML = `<div class="two"><table><thead><tr><th>Driver</th><th class="n">Points</th></tr></thead><tbody>${T.drivers.slice(0, 12).map((q, i) => row(q.team === S.team && !q.gone, i, sw(q.team), nameOf(q.k), q.p)).join('')}</tbody></table>
       <table><thead><tr><th>Team</th><th class="n">Points</th></tr></thead><tbody>${T.teams.map((q, i) => row(q.i === S.team, i, sw(q.i), team(q.i).name, q.p)).join('')}</tbody></table></div>`;
@@ -146,16 +146,18 @@
   /* ---------- race weekend ---------- */
   const lineKey = i => [S.seed, i, S.P.seats.join()].join('|'), season = () => ({ round: S.round, rounds: S.rounds, rules: newRules(), track: tracks[Math.min(S.rounds - 1, S.round)] });
   function briefing(then) {
+    if (!S.grid && !then) S.laps = RM.settings.laps; LAPS = S.laps || RM.LAPS;      // settled once qualifying has been run; races saved before there was a choice were 15 laps
     if (!S.locked) { S.locked = true; if (!S.round) { RM.fitParts(S.dev); RM.rivalsPlan(S.dev, S.bank, S.team, RM.rng(S.seed ^ 0x51ed), season()); } }
-    RM.fitParts(S.dev); for (const k in S.P.people) S.P.people[k].rust = !!S.run && S.P.seats[S.team * 2 + S.run.seat] === k; RM.seat(S.P); const i = S.round, t = tracks[i], r = RM.rng(S.seed + i * 101 + 7), W = RM.makeWeather(r, LAPS, t.lapTime * 1.04), Q = RM.makeWeather(RM.rng(S.seed + i * 101 + 9), RM.QUALI / t.lapTime, t.lapTime);
+    RM.fitParts(S.dev); for (const k in S.P.people) S.P.people[k].rust = !!S.run && S.P.seats[S.team * 2 + S.run.seat] === k; RM.seat(S.P); const i = S.round, t = RM.forRace(tracks[i], LAPS), r = RM.rng(S.seed + i * 101 + 7), W = RM.makeWeather(r, LAPS, t.lapTime * 1.04), Q = RM.makeWeather(RM.rng(S.seed + i * 101 + 9), RM.QUALI / t.lapTime, t.lapTime);
     if (!S.deal || S.deal.round !== i) S.deal = { round: i, offers: RM.sponsorOffers(t, S.team, RM.rng(S.seed + i * 311 + 5)), pick: 0 }; save();
     cur = { t, W, Q, lines: [], setup: {}, wet0: W.rain(0) > 0.1 ? W.rain(0) * 0.9 : 0, grid: S.grid }; cur.plans = RM.planRace(t, LAPS, cur.wet0, RM.CARS[S.team].care, { carry: true }); if (then) return learn(then); show('brief');
     $('bName').textContent = `Race ${i + 1}: ${t.name}`;
     { const w = Math.min(760, $('bMap').clientWidth || 760); $('bMap').innerHTML = RM.mapSVG(t, { full: true, w, h: Math.round(w * 0.7), pad: w < 500 ? 24 : 34 }); } graphs();
     const stop = t.corners.slice().sort((a, b) => a.speed - b.speed)[0];
-    $('bFacts').innerHTML = [['Length', (t.L / 1000).toFixed(2) + ' km'], ['Turns', t.corners.length], ['Race', LAPS + ' laps'], ['Top speed', Math.round(t.ref.top * 3.6) + ' km/h'], ['Slowest', `T${stop.no}, ${Math.round(stop.speed * 3.6)} km/h`], ['Pit stop costs', 'about ' + Math.round(t.pit.loss + 5) + ' s'], ['Hills', `${Math.round(t.climb)} m, up to ${Math.round(Math.max(...t.sl) * 100)}%`], ['Tyre wear', t.abrasion > 1.07 ? 'High' : t.abrasion < 0.95 ? 'Low' : 'Medium'], ['Air', W.air + ' °C']].map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('');
+    $('bFacts').innerHTML = [['Length', (t.L / 1000).toFixed(2) + ' km'], ['Turns', t.corners.length], ['Race', LAPS + ' laps'], ['Top speed', Math.round(t.ref.top * 3.6) + ' km/h'], ['Slowest', `T${stop.no}, ${Math.round(stop.speed * 3.6)} km/h`], ['Pit stop costs', 'about ' + Math.round(t.pit.loss + 5) + ' s'], ['Hills', `${Math.round(t.climb)} m, up to ${Math.round(Math.max(...t.sl) * 100)}%`], ['Tyre wear', tracks[i].abrasion > 1.07 ? 'High' : tracks[i].abrasion < 0.95 ? 'Low' : 'Medium'], ['Air', W.air + ' °C']].map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('');
     const ch = Array.from({ length: LAPS }, (_, k) => W.chance(k * t.lapTime * 1.04)), hi = Math.max(...ch);
     { const C = circuitOf(i), w = C && C.w[C.w.length - 1], top = C && Object.entries(C.c).sort((a, b) => b[1] - a[1])[0]; $('bPast').textContent = w ? `Raced here since season ${C.from}. ${top[1] > 1 ? `${top[0]} won here most often, ${top[1]} times. ` : ''}The last winner was ${w[1]} for ${w[2]} in season ${w[0]}. Lap record: ${pace(RM.lapRecord(C.rec, t))} by ${C.rec.who}, season ${C.rec.y}.` : 'Nobody has raced here before.'; }
+    $('bWx').style.setProperty('--n', LAPS); $('bWx').classList.toggle('many', LAPS > 20); $('bWhen').max = LAPS - 1;
     $('bWx').innerHTML = ch.map((c, k) => `<div title="Lap ${k + 1}: ${Math.round(c * 100)}%"><i style="height:${Math.round(c * 52)}px"></i><span>${k + 1}</span></div>`).join('');
     $('bOut').textContent = RM.outlook(W, 0, t.lapTime * 1.04, LAPS * t.lapTime * 1.04); $('bWxN').textContent = hi < 0.03 ? 'Chance of rain on each lap: none.' : `Chance of rain on each lap, up to ${Math.round(hi * 100)}%.`;
     $('bQx').textContent = 'Qualifying: ' + RM.outlook(Q, 0, t.lapTime, RM.QUALI).replace(' before the finish', ' during the session').replace('to the finish', 'to the end');
@@ -293,13 +295,27 @@
     const b = e.target.closest('button'); if (!b || locked() || +b.dataset.team === S.team) return; const to = +b.dataset.team; S.bank[S.team] = S.money; S.money = S.bank[to];
     S.team = to; S.fitted = []; S.tried = []; S.goal = null; if (tracks[0]) setGoal(); save(); home();
   };
-  const app = { get S() { return S; }, tracks: () => tracks, standings, nameOf, over, save, redraw: () => { develop(); offices(); calendar(); if (page === 'book') O.book(); }, dropRace: () => store(RACE, null), start: () => { home(); setGoal(); offices(); if (tracks[0]) startDemo(); },
+  const app = { get S() { return S; }, tracks: () => tracks, standings, nameOf, over, save, redraw: () => { develop(); offices(); calendar(); if (page === 'book') O.book(); }, dropRace: () => store(RACE, null), start: () => { before = null; store(RACE, null); home(); setGoal(); offices(); if (tracks[0]) startDemo(); },
     pull: () => Math.max(1, rankOf(S.team) - Math.max(0, Math.round((S.rep - 50) / 15))) };      // a good name counts for a few places when drivers decide
-  const O = RM.office(app), begin = () => { RM.setTeams(S.teams); RM.fitParts(S.dev); RM.seat(S.P); page = 'season'; if (S.founded) home(); else { show('found'); O.found(); } makeTracks(); };
-  const restart = () => { S = newSeason(); store(RACE, null); save(); $('freshAsk').hidden = true; $('fresh').hidden = false; demo = null; tracks = []; begin(); };
-  $('fresh').onclick = () => { $('fresh').hidden = true; $('freshAsk').hidden = false; }; $('ownTeam').onclick = () => { $('fresh').onclick(); $('freshYes').scrollIntoView({ block: 'center' }); $('freshYes').focus({ preventScroll: true }); }; $('freshYes').onclick = restart; $('freshNo').onclick = () => { $('freshAsk').hidden = true; $('fresh').hidden = false; };
+  /* The start screen (menu.js). A new career is only saved once its team has been founded, so until then
+   * the old one, `before`, can still be gone back to. */
+  let before = null; const wake = () => { RM.setTeams(S.teams); RM.fitParts(S.dev); RM.seat(S.P); };
+  const O = RM.office(app), begin = () => { wake(); page = 'season'; if (S.founded) home(); else { show('found'); O.found(); } makeTracks(); };
+  const M = RM.menu({
+    show: () => show('menu'),
+    career() {
+      if (!S || !S.founded) return null; const t = team(S.team), q = !over() && savedRace(), i = Math.min(S.rounds - 1, S.round), c = S.cal && S.cal[i];
+      return { team: t.name, col: t.col, alt: t.alt, season: yr(), seasons: S.year, race: i + 1, races: S.rounds, over: over(), place: S.round ? rankOf(S.team) : 0, money: m1(S.money), at: c ? c.n : '', lap: q ? q.lap : 0, laps: S.laps || RM.LAPS, grid: !!S.grid, fixed: S.grid ? S.laps || RM.LAPS : 0 };
+    },
+    carryOn() { page = 'season'; home(); if (tracks[0] && !demo) startDemo(); },
+    begin() { if (S && S.founded) before = S; if (!S || S.founded) S = newSeason(); demo = cur = null; begin(); },
+    wipe() { gen++; S = demo = cur = before = null; tracks = []; for (const k of [KEY, RACE, LINES]) store(k, null); }
+  });
+  $('toMenu').onclick = () => M.open(); $('ownTeam').onclick = () => M.open('new'); $('table').onclick = e => { if (e.target.closest('[data-help]')) M.open('help'); };
+  $('fdBack').onclick = () => { if (before) { S = before; before = null; wake(); demo = null; makeTracks(); } M.open(); };
   addEventListener('resize', () => { if (screen === 'brief' && cur) { graphs(); bRadar(); } });
-  const boot = d => { S = (d && d.S && upgrade(d.S)) || load() || newSeason(); begin(); requestAnimationFrame(frame); };
+  // Opens on the start screen, except when a newer version of the page takes over from an open one.
+  const boot = d => { const on = d && d.S && d.S.founded; S = on ? upgrade(d.S) : load(); if (on) begin(); else { M.open(); if (S && S.founded) { wake(); makeTracks(); M.redraw(); } } requestAnimationFrame(frame); };
   const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ S }));
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
 })();

@@ -200,7 +200,8 @@
   function learn(then) {
     const i = S.round, me = cur, t = cur.t, key = lineKey(i), kept = fetchKey(LINES), done = () => { me.ready = true; if (then) return then(); $('prac').querySelector('p').textContent = 'Every driver has worked out their own line.' + (S.run && S.P.people[S.run.key] ? ` ${S.P.people[S.run.key].name} drove in place of ${S.P.people[S.P.seats[S.team * 2 + S.run.seat]].name}, who starts the weekend a little rusty.` : ''); $('pracP').hidden = true; stage(true); };
     if (kept && kept.key === key) { me.lines = RM.unpackLines(t, kept.lines); return done(); }
-    const road = tracks[i]; if (!early || early.t !== road) early = { t: road, lines: [] }; const A = early, all = practiceAll(road, S.seed + i, A);      // the line is the same whatever the length of the race let n = 0; $('pracP').hidden = false; $('pracP').value = 0; $('pracT').textContent = 'Drivers are heading out.';
+    const road = tracks[i];                                    // the line is the same whatever the length of the race
+    if (!early || early.t !== road) early = { t: road, lines: [] }; const A = early, all = practiceAll(road, S.seed + i, A); let n = 0; $('pracP').hidden = false; $('pracP').value = 0; $('pracT').textContent = 'Drivers are heading out.';
     const it = learning = (function* () { for (const id of all) { if (id !== undefined) { me.lines[id] = A.lines[id].line; n++; $('pracP').value = n; $('pracT').textContent = `${RM.entrants()[id].name} has found a line: ${pace(me.lines[id].time)}. ${20 - n} drivers still learning the circuit.`; } yield; } })();
     const stop = () => { if (learning === it) learning = null; }; slices(it, () => cur === me || stop(), () => { stop(); early = null; store(LINES, { key, lines: RM.packLines(me.lines) }); done(); });
   }

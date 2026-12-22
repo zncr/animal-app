@@ -67,7 +67,7 @@ DRS opens within a second of the car ahead, in marked zones; twisty circuits hav
 
 **Where you won and lost time.** After each race, each of your cars is compared with the winner, the car ahead or your other car, and the gap is split by cause: grid place, car, driver, tyres, fuel weight, orders, other cars, mistakes, pit stops, safety car and penalties. `js/gaps.js` compares every step of the race with a clean lap of the same piece of road, so the parts always add up to the real gap. Pit stops, safety cars, traffic and penalties are timed; the car, driver, tyres and fuel are worked out from the same formulas that drive the cars. About 2.5 s of a typical 40 s gap stays under "Everything else".
 
-**How the races come out**, over 120 simulated weekends: the quickest car wins 44% (48% in the dry, 33% in the wet), with about 65 passes, 2.5 touches and 1.2 retirements a race. A safety car comes out in about one race in four.
+**How the races come out**, over 80 simulated weekends, wet and dry: the quickest car wins 45% (50% in the dry, 39% in the wet), with about 70 passes and 3.7 touches a race. Two cars a race retire, 1.2 of them after a crash. A full safety car comes out in about one race in three.
 
 ## Backing up a career
 
@@ -77,7 +77,13 @@ DRS opens within a second of the car ahead, in marked zones; twisty circuits hav
 
 ## Following in a queue
 
-Passing from inside a queue of cars is rare: a faster car gets by 0.7 times a lap when the car ahead has clear road, and about 0.1 times when that car is itself stuck behind two others, because it then has the same slipstream and battery boost. Things tried and left out, each over 12 to 32 races: a longer or wider slipstream, a battery that runs down sooner, waiting to pull out, planning the move over more road, smaller gaps beside a car and earlier pit stops made no real difference. Bigger mistakes under pressure helped, and so did pulling out more boldly, but with clearly more crashes (from about 0.3 to 0.6 a race or more).
+A car stuck behind a queue has the same slipstream and battery boost as the car it wants to pass, so the two cancel out and nobody gets by. Four things in `js/drive.js` break that up. A line of cars tows the last one hardest (`WAKE`). A driver stuck behind a car that is itself stuck takes chances they would otherwise leave. A move is planned over the time it takes to catch the car, not just the next few metres. And a mistake made with cars both ahead and behind is a bigger one, so it costs a place more often.
+
+Over 32 dry races, before and after: a faster car stuck behind two or more others gets by 0.17 times a lap, up from 0.10, behind one other 0.32, up from 0.28, and with clear road ahead of the car it is chasing 0.78, up from 0.70. A race has about 94 passes instead of 84.
+
+Things tried that made no real difference: a battery that runs down sooner, waiting to pull out, and earlier pit stops.
+
+**Crashes.** Harder racing brings more of them, on purpose. A hard hit can bend the suspension of either car, likelier the harder it is (`contact` in `js/control.js`), and about one slide in ten ends in the barrier or the gravel. Over 80 weekends that is 1.2 crashes a race, where it used to be 0.5; Formula 1 has had roughly 1.4 a race since 2010.
 
 ## The world
 

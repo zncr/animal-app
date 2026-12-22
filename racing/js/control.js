@@ -84,7 +84,8 @@
         if (hit > 5 && r() < 0.3) this.puncture(o);
       } else if (r() < 0.10 * hit) { const q = r() < 0.5 ? c : o; if (r() < 0.35) this.puncture(q); else { this.hurt(q, 0, r.range(0.2, 0.6)); text += `. ${q.name} has floor damage`; } }
       this.say(text + '.', c.player || o.player ? 'bad' : 'warn', c.player ? c : o);
-      if (hit > 12 && r() < 0.45) return this.retire(c, 'has too much damage to go on', true);
+      // A proper hit bends the suspension: likelier the harder it is, and half as likely for the car that was hit.
+      const bad = clamp((hit - 3.5) / 11, 0, 0.65); if (r() < bad * 0.5) this.retire(o, 'has too much damage to go on', true); if (r() < bad) return this.retire(c, 'has too much damage to go on', true);
       if (along && hit > 3.5) this.cases.push({ at: this.time + r.range(18, 40), id: c.id, sec: hit > 9 ? 10 : 5, why: 'causing a collision with ' + o.name, sure: 0.75 });
     },
 

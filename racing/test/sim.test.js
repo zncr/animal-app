@@ -14,10 +14,16 @@ for (let i = 0; i < 5; i++) test('circuit style ' + RM.STYLES[i].key, () => {
     const t = RM.makeTrack(seed + i, { style: i });
     near(t.lapTime, 86, 95, 'lap time'); near(t.corners.length, 17, 27, 'turns'); near(t.L, 3800, 7800, 'length');
     assert.ok(t.lapTime < t.curveTime && t.curveTime < t.centreTime, 'practised line beats least-curvature beats road centre');
-    assert.ok(t.line.n.every(n => Math.abs(n) <= t.width / 2 - RM.EDGE + 1e-9), 'line stays on the road');
+    assert.ok(t.line.n.every((n, j) => Math.abs(n) <= t.half[j] - RM.EDGE + 1e-9), 'line stays on the road');
+    near(Math.max(...t.half) * 2 - t.width, 1, 3.5, 'extra metres of road where cars brake'); assert.ok(t.half[0] * 2 === t.width, 'the grid is the normal width');
+    const gap = (c, j) => ((c.from - t.corners[(j + t.corners.length - 1) % t.corners.length].to + RM.N) % RM.N) * t.ds; assert.ok(t.corners.filter((c, j) => { let top = 0; for (let q = 0; q < gap(c, j) / t.ds; q++) top = Math.max(top, t.ref.v[(c.from - q + RM.N) % RM.N]); return gap(c, j) > 300 && top - c.speed > 22; }).length >= 2, 'at least two good places to pass');
+    assert.ok(t.drs.length >= 2 && t.drs.length <= 4, 'DRS zones: ' + t.drs.length); near(t.load.reduce((a, b) => a + b), 3.99, 4.01, 'work shared by four tyres');
     const V = t.ref.v; for (let j = 0; j < RM.N; j++) assert.ok(V[j] * V[j] * Math.abs(t.line.k[j]) <= RM.peak(RM.refCar(), V[j], t.kv[j]) * 1.01, 'never exceeds cornering grip');
     assert.deepEqual(RM.makeTrack(seed + i, { style: i }).x, t.x, 'same seed, same circuit');
   }
+});
+test('seasons that began on the first circuits keep them', () => {
+  const t = RM.makeTrack(531, { style: 1, old: true }); near(t.lapTime, 93.0414, 93.0415, 'lap time as first drawn'); near(t.line.n[300], -4.6798, -4.6797, 'racing line as first drawn'); assert.ok(t.half.every(v => v === t.width / 2));
 });
 test('rain falls only when a radar cell is overhead, and the forecast is honest', () => {
   let likely = 0, right = 0, unlikely = 0, wrong = 0, wet = 0;

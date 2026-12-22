@@ -74,7 +74,7 @@
     return true;
   }
 
-  function growPolygon(r, st) {
+  function growPolygon(r, st, old) {
     const S = st.straight, rx = r.range(0.75, 1.15) * S, ry = r.range(480, 760);
     // P[0] -> P[1] is the pit straight, along +x. The rest arcs over it, anticlockwise.
     let P = [[-S / 2, 0], [S / 2, 0]];
@@ -95,9 +95,15 @@
       const Q = P.slice(0, i + 1).concat([at(m - w, 0), at(m - w - fan + lean, d), at(m + w + fan + lean, d * r.range(0.8, 1.1)), at(m + w, 0)], P.slice(i + 1));
       if (polyOK(Q, 75)) { P = Q; made++; }
     }
+    // A second place to pass: the longest side with a real corner at its end stays straight.
+    if (!old) {
+      let top = 400; const turn = i => { const m = P.length, a = P[(i + m - 1) % m], b = P[i % m], c = P[(i + 1) % m]; return Math.abs(Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]))); };
+      let k = -1; for (let i = 1; i < P.length - 1; i++) { const L = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) * (turn(i + 1) > 1.1 ? 1 : 0.6); if (L > top) { top = L; k = i; } }
+      if (k < 0) return null; P[k].keep = true; P[k + 1].stop = true;
+    }
     let guard = 0;
     while (P.length < st.turns && guard++ < 500) {
-      const lens = P.map((p, i) => { const q = P[(i + 1) % P.length]; return i === 0 ? 0 : Math.hypot(q[0] - p[0], q[1] - p[1]); });
+      const lens = P.map((p, i) => { const q = P[(i + 1) % P.length]; return i === 0 || p.keep ? 0 : Math.hypot(q[0] - p[0], q[1] - p[1]); });
       let pick = r() * lens.reduce((a, b) => a + b * b, 0), i = 0;
       while (i < lens.length - 1 && (pick -= lens[i] * lens[i]) > 0) i++;
       const L = lens[i]; if (L < 190) continue;
@@ -120,8 +126,9 @@
     return P.length >= st.turns ? P : null;
   }
 
-  function assignRadii(P, r, st) {
+  function assignRadii(P, r, st, old) {
     return P.map((p, i) => {
+      if (!old && (i === 1 || p.stop)) return r.range(18, 32);  // the two best places to pass end in a slow corner
       if (i < 2) return r.range(24, 60);                       // heavy stop at each end of the pit straight
       const q = r();
       return q < st.tight ? r.range(17, 42) : q < 1 - st.fast ? r.range(45, 110) : r.range(120, 300);
@@ -192,7 +199,8 @@
    * Minimise sum |p[i-1]-2p[i]+p[i+1]|^2 + lam*sum |p[i+1]-p[i]|^2 with p = centre + n*normal,
    * lo <= n <= hi. Each node has a closed-form best n given its neighbours; sweep coarse to fine. */
   function solveLine(t, lo, hi, lam) {
-    const n = new Float64Array(N).fill((lo + hi) / 2);
+    const n = new Float64Array(N), A = lo.length ? lo : new Float64Array(N).fill(lo), B = hi.length ? hi : new Float64Array(N).fill(hi);      // the limits may differ from place to place
+    for (let i = 0; i < N; i++) n[i] = (A[i] + B[i]) / 2;
     const px = new Float64Array(N), py = new Float64Array(N);
     for (const h of [16, 8, 4, 2, 1]) {
       for (let i = 0; i < N; i += h) { px[i] = t.x[i] + n[i] * t.nx[i]; py[i] = t.y[i] + n[i] * t.ny[i]; }
@@ -202,7 +210,7 @@
         const gx = ((4 + l) * (px[b] + px[c]) - px[a] - px[d]) / den - t.x[i];
         const gy = ((4 + l) * (py[b] + py[c]) - py[a] - py[d]) / den - t.y[i];
         let v = n[i] + 1.55 * (gx * t.nx[i] + gy * t.ny[i] - n[i]);
-        v = v < lo ? lo : v > hi ? hi : v;
+        v = v < A[i] ? A[i] : v > B[i] ? B[i] : v;
         n[i] = v; px[i] = t.x[i] + v * t.nx[i]; py[i] = t.y[i] + v * t.ny[i];
       }
       if (h > 1) for (let i = 0; i < N; i += h) n[i + h / 2] = (n[i] + n[(i + h) % N]) / 2;
@@ -232,6 +240,19 @@
     t.z = new Float64Array(N); t.kv = new Float64Array(N); t.sl = new Float64Array(N);
     return t;
   }
+  /* The road is up to 3.4 m wider where cars brake hardest, so there is room to go in side by side.
+   * t.half is half the width of the road at each node and t.lim is how far out a car's centre may go. */
+  function widen(t, old) {
+    const w = t.width / 2, X = new Float64Array(N); t.half = new Float64Array(N).fill(w); t.lim = new Float64Array(N).fill(w - EDGE); t.minus = t.lim.map(v => -v); if (old) return;
+    const v = RM.lapSim(t, finishLine(t, X), RM.refCar()).v, clear = Math.min(t.straight / 2, 235) + 130, W = new Float64Array(N);
+    for (let i = 0; i < N; i++) {
+      if (!(v[i] >= v[(i + N - 1) % N] && v[i] > v[(i + 1) % N])) continue; let e = i; while (v[(e + 1) % N] < v[e % N] && e - i < 90) e++; const drop = v[i] - v[e % N]; if (drop < 20) continue;
+      for (let q = i - Math.round(70 / t.ds); q <= e + Math.round(12 / t.ds); q++) { const j = (q + N) % N, x = j * t.ds > t.L / 2 ? t.L - j * t.ds : j * t.ds; if (x > clear) W[j] = Math.max(W[j], 1.7 * Math.min(1, 0.35 + drop / 60)); }
+    }
+    const s = smooth(W, Math.round(2 * Math.pow(16 / t.ds, 2))); for (let i = 0; i < N; i++) { t.half[i] = w + s[i]; t.lim[i] = w + s[i] - EDGE; t.minus[i] = -t.lim[i]; }
+  }
+  // Long straights that end in heavy braking.
+  function places(t, v, corners) { let k = 0; corners.forEach((c, j) => { const b = corners[(j + corners.length - 1) % corners.length], len = ((c.from - b.to + N) % N) * t.ds; let lo = 1e9, hi = 0; for (let i = c.from; i <= c.to; i++) lo = Math.min(lo, v[i]); for (let q = 0; q < len / t.ds; q++) hi = Math.max(hi, v[(c.from - q + N) % N]); if (len > 310 && hi - lo > 30) k++; }); return k; }
   function clear(t) {                                                 // no two parts of the lap too close
     const gap = Math.ceil(130 / t.ds);
     for (let i = 0; i < N; i += 3) for (let j = i + gap; j < N; j += 3) {
@@ -256,16 +277,16 @@
     opts = opts || {};
     const r = RM.rng(seed), st = STYLES[(opts.style ?? Math.floor(r() * STYLES.length)) % STYLES.length];
     const theme = opts.theme || r.pick(THEMES), target = r.range(88, 93);
-    const width = st.width, lim = width / 2 - EDGE;
+    const width = st.width, old = !!opts.old;                        // old: a circuit exactly as first drawn, for seasons that began on it
     for (let tries = 0; tries < 400; tries++) {
-      const P = growPolygon(r, st); if (!P) continue;
-      const R = assignRadii(P, r, st);
-      let f = 1, t, lap = 0, gain = 0.89;                             // gain: practised lap / least-curvature lap
+      const P = growPolygon(r, st, old); if (!P) continue;
+      const R = assignRadii(P, r, st, old);
+      let f = 1, t, v, lap = 0, gain = 0.89;                             // gain: practised lap / least-curvature lap
       for (let k = 0; k < 9; k++) {
         t = buildCentre(P, R, f, width); if (!t) break;
-        const l = solveLine(t, -lim, lim, 1), raw = RM.lapSim(t, l, RM.refCar()).time; lap = raw * gain;
+        widen(t, old); const l = solveLine(t, t.minus, t.lim, 1), raw = RM.lapSim(t, l, RM.refCar()).time; lap = raw * gain;
         if (Math.abs(lap - target) < 0.5) {
-          const real = RM.practice(t, l.n, RM.refCar(), { rounds: 5 }).time;
+          const p = RM.practice(t, l.n, RM.refCar(), { rounds: 5 }), real = p.time; v = p.v;
           lap = real; if (Math.abs(real - target) < 0.9) break;
           gain = real / raw;
         }
@@ -274,6 +295,7 @@
       if (!t || Math.abs(lap - target) > 1 || t.straight < 620 || !clear(t)) continue;
       const corners = findCorners(t);
       if (corners.length < 17 || corners.length > 27) continue;
+      if (!old && v && places(t, v, corners) < 2) continue;
       if (r() < 0.5) {                                                // mirror half of them
         for (let i = 0; i < N; i++) { t.y[i] *= -1; const a = t.nx[i]; t.nx[i] = -a; t.k[i] *= -1; }
         corners.forEach(c => { c.sign *= -1; }); t.pitSign = 1;
@@ -283,7 +305,7 @@
         [t.x[i], t.y[i]] = [t.x[i] * c - t.y[i] * s, t.x[i] * s + t.y[i] * c];
         [t.nx[i], t.ny[i]] = [t.nx[i] * c - t.ny[i] * s, t.nx[i] * s + t.ny[i] * c];
       }
-      hills(t, seed, theme); finalise(t, corners, st, r, lim);
+      hills(t, seed, theme); finalise(t, corners, st, r, old);
       Object.assign(t, { seed, theme, style: st, name: opts.name || r.pick(NAMES[theme]) });
       return t;
     }
@@ -307,19 +329,21 @@
     const lo = Math.min(...t.z); t.z = t.z.map(v => v - lo); t.climb = Math.max(...t.z); t.land = (x, y) => raw(x, y) * lift * k;
   }
 
-  function finalise(t, corners, st, r, lim) {
+  function finalise(t, corners, st, r, old) {
     // how fast the road itself turns between nodes, for cars steering relative to it
     t.kr = new Float64Array(N); for (let i = 0; i < N; i++) { const j = (i + 1) % N, a = Math.atan2(t.nx[i] * t.ny[j] - t.ny[i] * t.nx[j], t.nx[i] * t.nx[j] + t.ny[i] * t.ny[j]); t.kr[i] += a / t.ds / 2; t.kr[j] += a / t.ds / 2; }
     t.corners = corners; t.abrasion = st.abrasion * r.range(0.95, 1.06);
     const ref = RM.refCar(); let best = null;
     for (const lam of [0.3, 1, 2.5, 5]) {
-      const l = solveLine(t, -lim, lim, lam), q = RM.lapSim(t, l, ref);
+      const l = solveLine(t, t.minus, t.lim, lam), q = RM.lapSim(t, l, ref);
       if (!best || q.time < best.q.time) best = { l, q };
     }
     t.curveTime = best.q.time; t.seedLine = best.l;                   // least-curvature line, before anyone practises
     const l = RM.practice(t, best.l.n, ref, { rounds: 5 }); best = { l, q: RM.lapSim(t, l, ref) };
     t.line = best.l; t.ref = best.q; t.centreTime = RM.lapSim(t, finishLine(t, new Float64Array(N)), ref).time;
     t.lapTime = best.q.time;
+    // which tyre this circuit works hardest: share of the wear on each corner of the car, 1 is average
+    { const V = best.q.v, W = [0, 0, 0, 0], s = [0, 0, 0, 0]; for (let i = 0; i < N; i++) { const j = (i + 1) % N, d = best.l.ds[i], ax = (V[j] * V[j] - V[i] * V[i]) / (2 * d), ay = V[i] * V[i] * best.l.k[i], w = RM.wearRate(V[i], ay, ax) * d / V[i]; RM.tyreShare(ay, ax, s); for (let q = 0; q < 4; q++) W[q] += w * s[q]; } const m = W.reduce((a, b) => a + b) / 4; t.load = W.map(v => v / m); t.skew = 0.6 + 0.4 * Math.max(...t.load); }
     corners.forEach(c => {
       let v = 1e9; for (let i = c.from; i <= c.to; i++) v = Math.min(v, best.q.v[i]);
       c.speed = v;
@@ -336,8 +360,9 @@
     P.loss = v - race + 3.6;                                          // + slowing, stopping and pulling away
     // DRS zones: the longest gaps between corners, from shortly after the exit to the braking point
     const gaps = corners.map((c, i) => { const d = corners[(i + 1) % corners.length]; return { from: c.to, len: (d.from - c.to + N) % N }; })
-      .filter(g => g.len * t.ds > 330).sort((a, b) => b.len - a.len).slice(0, 3);
-    t.drs = gaps.map(g => ({ from: (g.from + Math.round(60 / t.ds)) % N, to: (g.from + g.len) % N }));
+      .sort((a, b) => b.len - a.len), long = gaps.filter(g => g.len * t.ds > 330).slice(0, 3), few = !old && (long.length < 3 || st.key === 'technical');
+    // Where passing is hard there are up to four zones, on shorter straights and starting sooner.
+    t.drs = (few ? gaps.filter(g => g.len * t.ds > 200).slice(0, 4) : long).map(g => ({ from: (g.from + Math.round((few ? 30 : 60) / t.ds)) % N, to: (g.from + g.len) % N }));
     t.inDrs = new Int8Array(N).fill(-1);
     t.drs.forEach((z, q) => { for (let i = z.from; i !== z.to; i = (i + 1) % N) t.inDrs[i] = q; });
     // strategy coefficients, measured by re-running the lap simulation

@@ -18,7 +18,7 @@
   };
 
   RM.practice = function (t, n0, car, opts) {
-    const o = Object.assign({ rounds: 5, lim: t.width / 2 - RM.EDGE }, opts), lim = o.lim;
+    const o = Object.assign({ rounds: 5, shy: 0 }, opts), lim = t.lim.map(v => v - o.shy);      // shy: how far this driver stays from the edge of the road
     const n = Float64Array.from(n0), x = new Float64Array(N), y = new Float64Array(N), k = new Float64Array(N), ds = new Float64Array(N);
     const E = new Float64Array(N), F = new Float64Array(N), C = new Float64Array(N), V = t.kv, Z = t.sl;
     const put = i => { x[i] = t.x[i] + n[i] * t.nx[i]; y[i] = t.y[i] + n[i] * t.ny[i]; };
@@ -46,7 +46,7 @@
       const undo = () => { for (let q = lo - 1; q <= hi + 1; q++) { const j = q & M; for (const [src, dst] of save) src[j] = dst[j]; } };
       for (let q = lo - 1; q <= hi + 1; q++) keep(q);
       let old = 0, now = 0, moved = false;
-      for (let q = a + 1; q < b; q++) { const j = q & M, c = Math.cos((q - i) / h * Math.PI / 2), v = Math.max(-lim, Math.min(lim, n[j] + d * c * c)); if (v !== n[j]) { n[j] = v; put(j); moved = true; } }
+      for (let q = a + 1; q < b; q++) { const j = q & M, c = Math.cos((q - i) / h * Math.PI / 2), v = Math.max(-lim[j], Math.min(lim[j], n[j] + d * c * c)); if (v !== n[j]) { n[j] = v; put(j); moved = true; } }
       if (!moved) return 0;
       for (let q = a - 1; q <= b; q++) { const j = q & M; geo(j); C[j] = RM.cornerSpeed(car, k[j], V[j]); }
       for (let q = b; ; q--) {
@@ -93,11 +93,10 @@
       this.n = Float64Array.from(home.n); this.k = Float64Array.from(home.k); this.str = Float64Array.from(home.ds, d => d / t.ds);
       this.env = Float64Array.from(home.env); this.at = new Float64Array(N);
       this.lo = new Float64Array(H + 4); this.hi = new Float64Array(H + 4); this.tmp = new Float64Array(H + 4);
-      this.lim = t.width / 2 - RM.EDGE;
       this.hx = new Float64Array(N); this.hy = new Float64Array(N);     // bending of the home line
       for (let i = 0; i < N; i++) { const a = (i - 1) & M, b = (i + 1) & M; this.hx[i] = home.x[a] - 2 * home.x[i] + home.x[b]; this.hy[i] = home.y[a] - 2 * home.y[i] + home.y[b]; }
     }
-    open() { this.lo.fill(-this.lim); this.hi.fill(this.lim); }
+    open(i0) { const W = this.t.lim; for (let q = 0; q < H + 4; q++) { const w = W[(i0 + q) & M]; this.lo[q] = -w; this.hi[q] = w; } }
 
     /* Smoothest path from the car's current position and direction, inside lo..hi, that rejoins the
      * home line. Minimises bending relative to the home line (or absolute bending when squeezed)
@@ -144,7 +143,7 @@
         for (let p = 2; p < H; p++) { const a = out[p] > hi[p] + 0.02 ? 1 : out[p] < lo[p] - 0.02 ? -1 : act[p] && Math.abs(out[p] - (act[p] > 0 ? hi[p] : lo[p])) < 0.02 ? act[p] : 0; if (a !== act[p]) { act[p] = a; ch = 1; } }
         if (!ch) break;
       }
-      for (let p = 2; p < H; p++) { const L = Math.max(this.lim + 0.25, Math.abs(n0) - 0.02 * p * p); if (out[p] > L) out[p] = L; else if (out[p] < -L) out[p] = -L; }
+      for (let p = 2; p < H; p++) { const L = Math.max(t.lim[(i0 + p) & M] + 0.25, Math.abs(n0) - 0.02 * p * p); if (out[p] > L) out[p] = L; else if (out[p] < -L) out[p] = -L; }
       return out;
     }
 
@@ -156,9 +155,9 @@
       for (let q = 0; q < H; q++) { const j = (i0 + q) & M; X[q] = t.x[j] + path[q] * t.nx[j]; Y[q] = t.y[j] + path[q] * t.ny[j]; }
       for (let q = 0; q < H - 1; q++) S[q] = Math.hypot(X[q + 1] - X[q], Y[q + 1] - Y[q]); S[H - 1] = t.ds;
       for (let q = 1; q < H - 1; q++) K[q] = kink(X, Y, q - 1, q, q + 1); K[0] = K[1]; K[H - 1] = this.home.k[(i0 + H - 1) & M];
-      const g = cond.grip, plan = g * 0.982;                     // drivers aim just inside the limit, so there is something left to correct with
+      const g = cond.grip, loose = cond.loose, plan = g * 0.982;                     // drivers aim just inside the limit, so there is something left to correct with
       for (let q = H - 1; q >= 0; q--) {
-        const off = Math.abs(path[q] - h[(i0 + q) & M]); cond.grip = plan * (1 - 0.010 * Math.min(1, off / 3.5));     // less rubber off line
+        const off = Math.abs(path[q] - h[(i0 + q) & M]); cond.grip = plan * (1 - (loose ? 0.004 + 0.016 * loose[((i0 + q) & M) >> 3] : 0.010) * Math.min(1, off / 3.5));     // less grip off line, and less still where loose rubber has gathered
         const ks = q > 0 && q < H - 1 ? (K[q - 1] + 2 * K[q] + K[q + 1]) / 4 : K[q];
         const j = (i0 + q) & M, j1 = (j + 1) & M; let c = RM.cornerSpeed(cond, ks, t.kv[j]);
         if (q === H - 1) c = Math.min(c, this.home.env[(i0 + q) & M]);

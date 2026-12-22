@@ -18,17 +18,21 @@
     const near = (x, y) => { let d = 1e9; for (let i = 0; i < N; i += 4) { const a = t.x[i] - x, b = t.y[i] - y, q = a * a + b * b; if (q < d) d = q; } return Math.sqrt(d); };
     const edge = (i, off) => { i = (i + N) % N; return [t.x[i] + t.nx[i] * off, t.y[i] + t.ny[i] * off]; };
     const path = (pts, close) => { const p = new Path2D(); pts.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); if (close) p.closePath(); return p; };
-    const span = (a, b, off) => { const o = []; for (let i = a; i <= b; i++) o.push(edge(i, typeof off === 'function' ? off((i - a) / Math.max(1, b - a)) : off)); return o; };
+    const span = (a, b, off) => { const o = []; for (let i = a; i <= b; i++) o.push(edge(i, typeof off === 'function' ? off((i - a) / Math.max(1, b - a), t.half[(i + N) % N]) : off)); return o; };
     const w = t.width / 2, all = Array.from({ length: N }, (_, i) => i);
+    // the road itself, as the space between its two edges: it widens where cars brake
+    const ring = d => { const p = new Path2D(); for (const s of [1, -1]) p.addPath(path(all.map(i => edge(i, s * (t.half[i] + d))), true)); return p; }; S.edge = ring(0.25); S.tar = ring(-0.15);
+    // where loose rubber gathers: scattered specks either side of the racing line, eight nodes to a group
+    S.marb = Array.from({ length: N / 8 }, (_, k) => Array.from({ length: 34 }, () => { const i = k * 8 + Math.floor(r() * 8), s = r() < 0.5 ? -1 : 1, n = t.line.n[i] + s * (2.1 + Math.abs(r.gauss()) * 1.5); if (Math.abs(n) > t.half[i] - 0.2) return null; const p = edge(i, n), u = r() * t.ds; return [p[0] - t.ny[i] * -u, p[1] + t.nx[i] * -u, r.range(0.10, 0.24)]; }).filter(Boolean));
     S.centre = path(all.map(i => [t.x[i], t.y[i]]), true); S.line = path(all.map(i => [t.line.x[i], t.line.y[i]]), true);
     // run-off outside each corner, fanning out where a car would leave the road
     S.runoff = new Path2D(); S.kerb = new Path2D();
     for (const c of t.corners) {
       const out = -c.sign, ext = Math.round(clamp(c.speed * 0.9, 18, 70) / t.ds), a = c.from - 3, b = c.to + ext, wide = clamp(c.speed * 0.42, 8, 20);
-      S.runoff.addPath(path(span(a, b, out * w).concat(span(a, b, u => out * (w + wide * Math.sin(Math.PI * Math.min(1, u * 1.08)) + 0.5)).reverse()), true));
+      S.runoff.addPath(path(span(a, b, (u, h) => out * h).concat(span(a, b, (u, h) => out * (h + wide * Math.sin(Math.PI * Math.min(1, u * 1.08)) + 0.5)).reverse()), true));
       const ka = c.apex - Math.round(16 / t.ds) - 1, kb = c.apex + Math.round(16 / t.ds) + 1;
-      S.kerb.addPath(path(span(Math.max(c.from - 2, ka), Math.min(c.to + 2, kb), c.sign * (w + 0.35))));
-      S.kerb.addPath(path(span(c.to - 1, c.to + Math.round(34 / t.ds), out * (w + 0.35))));
+      S.kerb.addPath(path(span(Math.max(c.from - 2, ka), Math.min(c.to + 2, kb), (u, h) => c.sign * (h + 0.35))));
+      S.kerb.addPath(path(span(c.to - 1, c.to + Math.round(34 / t.ds), (u, h) => out * (h + 0.35))));
     }
     // pit lane
     const P = t.pit, at = (x, off) => { const f = ((x % t.L) + t.L) % t.L / t.ds, i = Math.floor(f) % N, j = (i + 1) % N, u = f - Math.floor(f); return [(t.x[i] + t.nx[i] * off) * (1 - u) + (t.x[j] + t.nx[j] * off) * u, (t.y[i] + t.ny[i] * off) * (1 - u) + (t.y[j] + t.ny[j] * off) * u]; };
@@ -47,8 +51,8 @@
     t.corners.slice().sort((a, b) => a.speed - b.speed).slice(0, 5).forEach(c => { const i = c.apex, c0 = edge(i, -c.sign * (w + 40)); if (near(c0[0], c0[1]) < w + 32) return; stand(c0[0], c0[1], Math.atan2(t.ny[i], t.nx[i]) - Math.PI / 2 + (c.sign > 0 ? Math.PI : 0), 52, 14); });
     // braking boards
     S.boards = []; const V = t.ref.v;
-    for (const c of t.corners) { let top = c.from; while (V[(top - 1 + N) % N] > V[top % N] && c.from - top < 60) top = (top - 1 + N) % N; if (V[top] - c.speed < 32) continue; for (const d of [150, 100, 50]) { const p = edge(c.from - Math.round(d / t.ds), -c.sign * (w + 3)); S.boards.push({ x: p[0], y: p[1], d }); } }
-    S.drs = t.drs.map(z => path(span(z.from, z.from + ((z.to - z.from + N) % N), w + 1.4)));
+    for (const c of t.corners) { let top = c.from; while (V[(top - 1 + N) % N] > V[top % N] && c.from - top < 60) top = (top - 1 + N) % N; if (V[top] - c.speed < 32) continue; for (const d of [150, 100, 50]) { const j = c.from - Math.round(d / t.ds), p = edge(j, -c.sign * (t.half[(j + N) % N] + 3)); S.boards.push({ x: p[0], y: p[1], d }); } }
+    S.drs = t.drs.map(z => path(span(z.from, z.from + ((z.to - z.from + N) % N), (u, h) => h + 1.4)));
     // water on one side of a coastal circuit, patches of ground, trees
     const pad = 420, W = bx[2] - bx[0], Hh = bx[3] - bx[1];
     if (th.water) { const pts = [], side = t.pitSign; const y0 = i => { const x = bx[0] - pad + (W + 2 * pad) * i / 40; let e = side > 0 ? bx[1] : bx[3]; for (let k = 0; k < N; k += 8) if (Math.abs(t.x[k] - x) < 90) e = side > 0 ? e : e; return [x, (side > 0 ? bx[1] - 62 : bx[3] + 62) + Math.sin(i * 0.9 + t.seed) * 16 + Math.sin(i * 0.37) * 14]; }; for (let i = 0; i <= 40; i++) pts.push(y0(i)); const far = side > 0 ? bx[1] - 1500 : bx[3] + 1500; S.water = path(pts.concat([[bx[2] + pad + 900, pts[40][1]], [bx[2] + pad + 900, far], [bx[0] - pad - 900, far], [bx[0] - pad - 900, pts[0][1]]]), true); S.seaY = side > 0 ? y => y < bx[1] - 40 : y => y > bx[3] + 40; }
@@ -133,11 +137,12 @@
       if (S.water) { g.strokeStyle = th.shore; g.lineWidth = 26; g.stroke(S.water); g.fillStyle = th.water; g.fill(S.water); }
       // road
       g.fillStyle = th.run; g.fill(S.runoff);
-      g.strokeStyle = '#eceae4'; g.lineWidth = Math.max(w + 0.5, 3.4 / z); g.stroke(S.centre);
+      g.strokeStyle = '#eceae4'; g.lineWidth = Math.max(w + 0.5, 3.4 / z); g.stroke(S.centre); g.fillStyle = '#eceae4'; g.fill(S.edge, 'evenodd');
       g.strokeStyle = '#8c8c8a'; g.lineWidth = 6.6; g.stroke(S.pit); g.fillStyle = '#8c8c8a'; g.fill(S.apron);
-      g.strokeStyle = shade(th.road, -R.wet * 0.28); g.lineWidth = Math.max(w - 0.3, 2.2 / z); g.stroke(S.centre);
+      g.strokeStyle = shade(th.road, -R.wet * 0.28); g.lineWidth = Math.max(w - 0.3, 2.2 / z); g.stroke(S.centre); g.fillStyle = g.strokeStyle; g.fill(S.tar, 'evenodd');
       if (z > 0.8) {
-        g.strokeStyle = R.wet > 0.15 ? 'rgba(170,190,205,.10)' : 'rgba(18,18,20,.20)'; g.lineWidth = 4.6; g.stroke(S.line); g.lineWidth = 2.4; g.stroke(S.line);
+        g.strokeStyle = R.wet > 0.15 ? 'rgba(170,190,205,.10)' : `rgba(18,18,20,${0.09 + 0.17 * (R.laid ?? 0.5)})`; g.lineWidth = 4.6; g.stroke(S.line); g.lineWidth = 2.4; g.stroke(S.line);      // the line darkens as rubber goes down
+        if (z > 2.4 && R.marb) { g.fillStyle = 'rgba(16,16,18,.75)'; S.marb.forEach((M, k) => { const n = Math.round(Math.min(1, R.marb[k] * 1.5) * M.length); if (n && seen(t.x[k * 8], t.y[k * 8], 40)) for (let i = 0; i < n; i++) g.fillRect(M[i][0], M[i][1], M[i][2], M[i][2]); }); }
         g.strokeStyle = '#f2f0ea'; g.lineWidth = 1.1; g.stroke(S.kerb); g.strokeStyle = '#cf2230'; g.setLineDash([2, 2]); g.stroke(S.kerb); g.setLineDash([]);
         g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 0.16; if (z > 1.6) S.slots.forEach(p => g.stroke(p));
         g.strokeStyle = '#35c06b'; g.lineWidth = 0.7; g.setLineDash([5, 4]); S.drs.forEach(p => g.stroke(p)); g.setLineDash([]);
@@ -158,7 +163,7 @@
       for (const q of S.trees) if (seen(q.x, q.y, 12)) { g.fillStyle = 'rgba(20,30,20,.22)'; g.beginPath(); g.arc(q.x + q.s * 0.35, q.y + q.s * 0.4, q.s, 0, TAU); g.fill(); g.fillStyle = th.tree[q.c]; g.beginPath(); g.arc(q.x, q.y, q.s, 0, TAU); g.fill(); if (z > 0.9) { g.fillStyle = th.hi; g.globalAlpha = 0.55; g.beginPath(); g.arc(q.x - q.s * 0.28, q.y - q.s * 0.3, q.s * 0.52, 0, TAU); g.fill(); g.globalAlpha = 1; } }
       // screen-space labels
       g.setTransform(this.d, 0, 0, this.d, 0, 0); const sx = x => (x - X0) * z, sy = y => (y - Y0) * z;
-      if (z < 0.9 || z > 1.8) { g.font = '600 13px "Barlow Condensed", Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const c of t.corners) { const off = -c.sign * (z < 0.9 ? w / 2 + 15 / z : w / 2 + 9), x = sx(t.x[c.apex] + t.nx[c.apex] * off), y = sy(t.y[c.apex] + t.ny[c.apex] * off); if (x < -20 || y < -20 || x > this.w + 20 || y > this.h + 20) continue; g.fillStyle = 'rgba(20,22,24,.62)'; g.fillText(z < 0.9 ? c.no : 'Turn ' + c.no, x, y); } }
+      if (z < 0.9 || z > 1.8) { g.font = '600 13px "Barlow Condensed", Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const c of t.corners) { const off = -c.sign * (t.half[c.apex] + (z < 0.9 ? 15 / z : 9)), x = sx(t.x[c.apex] + t.nx[c.apex] * off), y = sy(t.y[c.apex] + t.ny[c.apex] * off); if (x < -20 || y < -20 || x > this.w + 20 || y > this.h + 20) continue; g.fillStyle = 'rgba(20,22,24,.62)'; g.fillText(z < 0.9 ? c.no : 'Turn ' + c.no, x, y); } }
       if (S1) { const x = sx(S1.x), y = sy(S1.y); if (!big) { g.fillStyle = Math.sin(R.time * 14) > 0 ? '#ffab1a' : '#fff'; g.strokeStyle = '#111'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 7, 0, TAU); g.fill(); g.stroke(); } tag(g, 'Safety car', x, y - (big ? Math.max(24, z * 3.2) : 19), '#ffab1a', '#141618'); }
       for (const c of order) {
         const p = pos.get(c.id), x = sx(p.x), y = sy(p.y); if (x < -30 || y < -30 || x > this.w + 30 || y > this.h + 30) continue; const mine = c.player || c.id === focus;
@@ -173,7 +178,7 @@
       g.lineCap = 'butt';
     }
     fx(g, cars, pos, dt, big, R) {
-      if (big && !RM.calm) for (const c of cars) { const p = pos.get(c.id); if (c.v < 8 || c.state !== 'race') continue; if (R.wet > 0.15 && Math.random() < 0.8) this.puffs.push({ x: p.x - Math.cos(p.h) * 3, y: p.y - Math.sin(p.h) * 3, vx: Math.cos(p.h) * c.v * 0.35, vy: Math.sin(p.h) * c.v * 0.35, a: 0, l: 0.7, s: 1.1, c: '225,232,238', o: 0.32 * Math.min(1, R.wet * 2) }); if (c.slipT > 0 && Math.random() < 0.7) this.puffs.push({ x: p.x, y: p.y, vx: Math.cos(p.h) * 6, vy: Math.sin(p.h) * 6, a: 0, l: 1.1, s: 1.2, c: '240,240,240', o: 0.6 }); }
+      if (big && !RM.calm) for (const c of cars) { const p = pos.get(c.id); if (c.v < 8 || c.state !== 'race') continue; if (R.wet > 0.15 && Math.random() < 0.8) this.puffs.push({ x: p.x - Math.cos(p.h) * 3, y: p.y - Math.sin(p.h) * 3, vx: Math.cos(p.h) * c.v * 0.35, vy: Math.sin(p.h) * c.v * 0.35, a: 0, l: 0.7, s: 1.1, c: '225,232,238', o: 0.32 * Math.min(1, R.wet * 2) }); if ((c.slipT > 0 || c.lock > 0) && Math.random() < 0.7) this.puffs.push({ x: p.x, y: p.y, vx: Math.cos(p.h) * 6, vy: Math.sin(p.h) * 6, a: 0, l: 1.1, s: 1.2, c: '240,240,240', o: 0.6 }); }
       if (this.puffs.length > 420) this.puffs.splice(0, this.puffs.length - 420);
       for (const q of this.puffs) { q.a += dt; q.x += q.vx * dt; q.y += q.vy * dt; const u = q.a / q.l; if (u < 1 && big) { g.fillStyle = `rgba(${q.c},${q.o * (1 - u)})`; g.beginPath(); g.arc(q.x, q.y, q.s * (1 + 2.2 * u), 0, TAU); g.fill(); } }
       this.puffs = this.puffs.filter(q => q.a < q.l);

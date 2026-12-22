@@ -11,12 +11,13 @@
   'use strict';
   const RM = root.RM, N = RM.N, M = N - 1, PH = RM.PH, H = RM.H;
   const LEN = RM.CAR_LEN = 5.4, WID = RM.CAR_WID = 1.9;
-  const ZONE = LEN + 1.0, CLEAR = LEN + 3.5;                   // closer than ZONE along the road counts as alongside; a pair stays a pair until CLEAR
+  const ZONE = LEN + 2.5, CLEAR = LEN + 3.5;                   // closer than ZONE along the road counts as alongside, so both start leaving room before they overlap; a pair stays a pair until CLEAR
   const ROOM = 1.38;                                           // from a car's centre to the line dividing it from its neighbour
-  const HEADWAY = 0.27, STEER = 0.07;                          // s: closest anyone follows on a straight; steering delay
-  const DRS_DRAG = RM.DRS_DRAG = 0.70, TOW = RM.TOW, RUNUP = 0.15, DROP = 0.88, DIVE = 4.4, HOT = 0.4, ELL = 0.42, GAIN = 1.3, CAP = 0.7, LOOK = 0.5, CLOSE = 1.8, WIDE = 0.5, SHARE = 3.2;
+  const HEADWAY = 0.24, STEER = 0.07;                          // s: closest anyone follows on a straight; steering delay
+  const DRS_DRAG = RM.DRS_DRAG = 0.70, TOW = RM.TOW, RUNUP = 0.15, DROP = 0.88, DIVE = 7, HOT = 0.4, ELL = 0.42, GAIN = 1.3, CAP = 0.7, LOOK = 0.5, CLOSE = 1.8, WIDE = 0.5, SHARE = 3.2;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const at = (A, f) => { const q = Math.floor(f), u = f - q, a = q & M; return A[a] + (A[(a + 1) & M] - A[a]) * u; };
+  const SHARES = [0, 0, 0, 0];
   const pairKey = (a, b) => a.id < b.id ? a.id * 32 + b.id : b.id * 32 + a.id;
 
   // World position and heading of a car from its place on the road.
@@ -48,6 +49,8 @@
       for (let q = 1; q < Math.min(9, m); q++) { const o = run[(i + q) % m], g = (o.s - c.s + L) % L; if (g > 190) break; if (o.pit && !(o.join > 0)) continue; c.fwd.push(o); if (o.pit) continue; if (g < ZONE || (g < CLEAR && this.pairs[pairKey(c, o)])) c.near.push(o); if (!c.ahead && (g > ZONE || Math.abs(o.n - c.n) < 1.7)) { c.ahead = o; c.aGap = g - LEN; } }
       for (let q = 1; q < Math.min(6, m); q++) { const o = run[(i - q + m) % m], g = (c.s - o.s + L) % L; if (g > 120) break; if (o.pit) continue; if (g < ZONE || (g < CLEAR && this.pairs[pairKey(c, o)])) c.near.push(o); else if (!c.behind) { c.behind = o; c.bGap = g - LEN; } }
       if (c.ahead) { const line = clamp(1.3 - Math.abs(c.ahead.n - c.n) / 2.2, 0, 1); tow = clamp(1 - c.aGap / 70, 0, 1) * line; dirty = clamp(1 - c.aGap / 38, 0, 1) * line; }
+      // battery boost: only while chasing, within a second of a car ahead or level with one not yet passed
+      c.canBoost = !this.quali && !this.slow && this.time > this.green + 3 && ((!!c.ahead && c.aGap < c.v) || c.near.some(o => this.rel(o, c) > -LEN * 0.7));
       const k = Math.min(1, dt * 5); c.tow += (tow - c.tow) * k; c.dirty += (dirty - c.dirty) * k;
       if (t.nextCorner[idx] !== c.cornerIdx) this.newCorner(c, t.nextCorner[idx]);
       // DRS: within a second of the car ahead at the start of the zone, dry track, from lap 2
@@ -65,7 +68,9 @@
       for (const c of run) if (!c.pit) for (const o of c.near) {
         if (o.pit) continue; const k = pairKey(c, o); if (seen[k]) continue; seen[k] = 1;
         let p = this.pairs[k];
-        if (!p) { if (Math.abs(c.n - o.n) < 1.75) continue; const left = c.n > o.n ? c : o; p = this.pairs[k] = { l: left.id, r: (left === c ? o : c).id, t: 0, corner: -1, yields: -1, wide: this.time - this.green < 12 && this.r() < WIDE }; }
+        if (!p) { if (Math.abs(c.n - o.n) < 1.75) continue;
+          const back = this.rel(o, c) > 0 ? c : o, front = back === c ? o : c; if (this.rel(front, back) > LEN + 0.6 && Math.abs(at(back.plan.n, front.s / this.track.ds) - front.n) < 1.75) continue;      // one follows the other through a bend, not side by side
+          const left = c.n > o.n ? c : o; p = this.pairs[k] = { l: left.id, r: (left === c ? o : c).id, t: 0, corner: -1, yields: -1, wide: this.time - this.green < 12 && this.r() < WIDE }; }
         p.t += dt; p.gone = 0;
       }
       for (const k in this.pairs) {
@@ -76,8 +81,8 @@
         else if (z.d * this.track.ds < (early ? 1.5 : 0.7) * Math.max(l.v, 20) && p.corner !== id && this.time - this.green > 1.5) {
           p.corner = id; const inn = z.sign > 0 ? l : r, out = inn === l ? r : l;
           const lead = this.rel(inn, out) + (inn.v - out.v) * Math.min(2, z.d * this.track.ds / Math.max(20, inn.v));
-          const bold = p.wide && this.track.ref.v[(this.node(l.D) + z.apex) & M] < 64 ? lead < 5 && lead > -5 : this.r() < 0.16 + 0.22 * (out.stance - 1) + 0.6 * (out.skill - 0.85) && lead < 1.6 && lead > -1.6 && p.t < 5;
-          p.yields = lead > -3 ? (bold ? -1 : out.id) : inn.id;
+          const bold = p.wide && this.track.ref.v[(this.node(l.D) + z.apex) & M] < 64 ? lead < 5 && lead > -5 : this.r() < 0.30 + 0.25 * (out.stance - 1) + 0.6 * (out.skill - 0.85) && lead < 1.6 && lead > -1.6 && p.t < 5;
+          p.yields = lead > -3.5 ? (bold ? -1 : out.id) : inn.id;
           if (this.yieldTo(l, r)) p.yields = this.yieldTo(l, r) === l ? l.id : r.id;
         } else if (p.t > 7 && p.yields < 0) p.yields = this.rel(l, r) > 0 ? r.id : l.id;
         const w = p.yields; if (w >= 0 && this.rel(this.cars[w], w === l.id ? r : l) > LEN * 0.8 && !this.yieldTo(l, r)) p.yields = w === l.id ? r.id : l.id;      // it got clear ahead after all
@@ -109,8 +114,8 @@
 
     /* Plan the next ~390 m from where the car really is and the way it is really pointing. */
     decide(c) {
-      const t = this.track, P = c.plan, ds = t.ds, lim = P.lim, f = c.s / ds, i0 = Math.floor(f) & M, u = f - Math.floor(f), h = P.home.n;
-      this.condition(c); P.open();
+      const t = this.track, P = c.plan, ds = t.ds, f = c.s / ds, i0 = Math.floor(f) & M, TL = t.lim, lim = TL[i0], edge = t.width / 2 - RM.EDGE, u = f - Math.floor(f), h = P.home.n;
+      this.condition(c); P.open(i0);
       const zone = this.brakingZone(c, i0), slope = Math.tan(clamp(c.psi, -0.6, 0.6)) * (1 - c.n * at(t.kr, f)), bend = clamp(c.kc - at(t.kr, f), -0.05, 0.05), young = this.time - this.green;
       const v = Math.max(8, c.v), hold = 0.25 * v, init = q => { const x = q * ds, z = Math.min(x, hold); return c.n + slope * x + bend * (z * x - z * z / 2); };   // where it goes if the driver changes nothing
       let busy = young < 6 && c.D < 500;
@@ -121,24 +126,27 @@
       for (const [p, o] of PR) {
         busy = true; const mine = p.l === c.id, group = [c, ...c.near], left = mine ? c : o, right = mine ? o : c;
         const nl = group.filter(x => x === left || (x !== right && x.n > left.n)).length, nr = group.filter(x => x === right || (x !== left && x.n < right.n)).length;
-        const mid = clamp((c.n + o.n) / 2, -lim + ROOM * 0.8, lim - ROOM * 0.8), oh = o.plan.home.n, lo = -lim + 2 * ROOM * nr - ROOM, hi = lim - 2 * ROOM * nl + ROOM;
+        const mid = clamp((c.n + o.n) / 2, -lim + ROOM * 0.8, lim - ROOM * 0.8), oh = o.plan.home.n;
         const lean = x => Math.tan(clamp(x.psi, -0.5, 0.5)) * (1 - x.n * at(t.kr, x.s / ds)), drift = (lean(c) + lean(o)) / 2, carry = 0.7 * v;      // the line between them is already moving across the road with them
-        const clearing = p.yields >= 0 ? 1.0 + Math.max(0, LEN + 1.5 - Math.abs(this.rel(c, o))) / 5 : 6;
+        const slot = p.yields === o.id ? o : c, clearing = p.yields >= 0 ? 1.0 + Math.max(0, LEN + 1.5 - Math.abs(this.rel(c, o))) / 5 + 0.2 * Math.max(0, slot.v - (slot === c ? o : c).v) : 6;
         for (let q = 2; q < H - 4 && (q * ds / v < clearing); q++) {
-          const j = (i0 + q) & M, want = lo > hi ? (lo + hi) / 2 : clamp((h[j] + oh[j]) / 2 * Math.min(1, (hi - lo) / 2 / lim), lo, hi), x = q * ds, go = mid + drift * (x < carry ? x : carry), d = clamp(go + clamp(want - go, -reach(q, SHARE), reach(q, SHARE)), Math.min(lo, mid), Math.max(hi, mid));
+          const j = (i0 + q) & M, W = TL[j], lo = -W + 2 * ROOM * nr - ROOM, hi = W - 2 * ROOM * nl + ROOM, want = lo > hi ? (lo + hi) / 2 : clamp((h[j] + oh[j]) / 2 * Math.min(1, (hi - lo) / 2 / W), lo, hi), x = q * ds, go = mid + drift * (x < carry ? x : carry), d = clamp(go + clamp(want - go, -reach(q, SHARE), reach(q, SHARE)), Math.min(lo, mid), Math.max(hi, mid));
           if (mine) P.lo[q] = Math.max(P.lo[q], d + ROOM); else P.hi[q] = Math.min(P.hi[q], d - ROOM);
         }
       }
       // leaving the pits: stay by the pit wall until the first corner approaches; everyone else gives that lane room
       if (c.join <= 0 || zone.d <= 2) c.lane = false;             // once it has, for good: the next zone found is the second corner's
-      if (c.lane) { busy = true; for (let q = 2; q < Math.min(zone.d, 60); q++) if (t.pitSign > 0) P.lo[q] = Math.max(P.lo[q], lim - 1.0); else P.hi[q] = Math.min(P.hi[q], -lim + 1.0); }
-      for (const o of c.fwd) if (o.join > 0 && !(c.join > 0)) { busy = true; const g = Math.max(2, Math.floor((this.rel(o, c) - 20) / ds)); for (let q = g; q < Math.min(H - 4, g + 60); q++) if (t.pitSign > 0) P.hi[q] = Math.min(P.hi[q], lim - 4.2); else P.lo[q] = Math.max(P.lo[q], -lim + 4.2); }
-      { const S = this.sc; if (S && S.phase === 'lead' && (!S.caught || S.free.includes(c.id))) { const g = this.rel(S, c); if (g > -LEN && g < 200) { busy = true; for (let q = Math.max(2, Math.floor((g - 30) / ds)); q < Math.min(H - 4, (g + 40) / ds); q++) if (t.pitSign > 0) P.hi[q] = Math.min(P.hi[q], lim - 3.6); else P.lo[q] = Math.max(P.lo[q], -lim + 3.6); } } }      // pass the safety car on the side it leaves free
+      if (c.lane) { busy = true; for (let q = 2; q < Math.min(zone.d, 60); q++) if (t.pitSign > 0) P.lo[q] = Math.max(P.lo[q], edge - 1.0); else P.hi[q] = Math.min(P.hi[q], -edge + 1.0); }
+      for (const o of c.fwd) if (o.join > 0 && !(c.join > 0)) { busy = true; const g = Math.max(2, Math.floor((this.rel(o, c) - 20) / ds)); for (let q = g; q < Math.min(H - 4, g + 60); q++) if (t.pitSign > 0) P.hi[q] = Math.min(P.hi[q], edge - 4.2); else P.lo[q] = Math.max(P.lo[q], -edge + 4.2); }
+      { const S = this.sc; if (S && S.phase === 'lead' && (!S.caught || S.free.includes(c.id))) { const g = this.rel(S, c); if (g > -LEN && g < 200) { busy = true; for (let q = Math.max(2, Math.floor((g - 30) / ds)); q < Math.min(H - 4, (g + 40) / ds); q++) if (t.pitSign > 0) P.hi[q] = Math.min(P.hi[q], edge - 3.6); else P.lo[q] = Math.max(P.lo[q], -edge + 3.6); } } }      // pass the safety car on the side it leaves free
       // off the line: keep to your own side until up to speed
       if (young < 3 && !PR.length) { busy = true; for (let q = 2; q < 60; q++) { const w = 0.35 + 0.08 * Math.max(0, q - 14); P.lo[q] = Math.max(P.lo[q], c.gn - w); P.hi[q] = Math.min(P.hi[q], c.gn + w); } }
       // holding someone up: one move to cover the inside before the braking zone
       const b = c.behind, was = c.guard, left = zone.d * ds / v; c.guard = false;
-      if (b && !PR.length && !this.slow && ((c.stance === 0 && (c.wary || (c.player && !c.auto))) || c.block === b.id) && c.bGap < 0.38 * c.v && left > 0.3 && left < 3.2 && (was || (left > 1.2 && c.bGap > 7)) && c.a > -4 && this.yieldTo(c, b) !== c) {
+      // someone is already coming past: hold your line and leave them a car's width, all the way to the corner
+      const rush = b && b.move && b.move.of === c.id && !PR.length && c.bGap < 6 + 1.6 * Math.max(0, b.v - c.v);
+      if (rush) { busy = true; for (let q = 2; q < Math.min(H - 4, zone.turn); q++) { const w = TL[(i0 + q) & M] - 2 * ROOM; if (b.move.side > 0) P.hi[q] = Math.min(P.hi[q], w); else P.lo[q] = Math.max(P.lo[q], -w); } }
+      if (b && !rush && !PR.length && !this.slow && ((c.stance === 0 && (c.wary || (c.player && !c.auto))) || c.block === b.id) && c.bGap < 0.38 * c.v && left > 0.3 && left < 3.2 && (was || (left > 1.2 && c.bGap > 7)) && c.a > -4 && this.yieldTo(c, b) !== c) {
         busy = c.guard = true; for (let q = 6; q < zone.d + 3; q++) { const s = zone.sign * lim * 0.12; if (zone.sign > 0) P.lo[q] = Math.max(P.lo[q], s); else P.hi[q] = Math.min(P.hi[q], s); }
       }
       // letting someone go: off line on the straight, and off the throttle
@@ -158,13 +166,13 @@
         const free = this.yieldTo(a, c) === a || a.v < 0.72 * c.v, now = this.rel(a, c), tau = now / v, brave = c.brave, run = this.straightLeft(i0) * ds / v, on = c.move && c.move.of === a.id;   // run: seconds left before braking
         const bent = Math.max(Math.abs(c.kc), Math.abs(P.home.k[(i0 + 7) & M])) * v * v > 14 && !free;      // busy with a corner: finish it first
         if (c.move && !on) c.move = null;
-        if (free ? tau < 1.6 : on || (!bent && run > 0.5 && tau < c.hw + 0.14 + 0.035 * Math.max(0, c.v - a.v))) {
+        if (free ? tau < 1.6 : on || (!bent && run > 0.3 && (now < LEN + 10 + 1.5 * Math.max(0, c.v - a.v) || (run < 1.8 && now < LEN + 18)))) {
           const k = clamp(Math.min(this.straightLeft(i0), H - 8), 4, H - 8), more = this.straightLeft(i0) - k;
           for (const sg of on ? [c.move.side, -c.move.side] : [zone.sign, -zone.sign]) {
-            if (on && go) break;                                                                        // only switch sides if this one has closed
+            if (on && (go || (sg !== c.move.side && now - LEN < 3 + 1.3 * Math.max(0, c.v - a.v)))) break;                                                                        // only switch sides if this one has closed, and never at the last moment
             P.lo.set(lo0); P.hi.set(hi0);
             const from = Math.max(3, Math.round(Math.max(6, Math.min(now - LEN - 1, c.v * 0.55)) / ds)), must = Math.min(zone.turn, from + Math.round((on ? 0.8 : 1.6) * c.v / ds)), till = Math.min(H - 4, zone.d * ds / v < 2.5 ? zone.turn + 2 : from + Math.round(2.6 * c.v / ds)); let fits = true, shut = false;
-            for (let q = from; q < till; q++) { const w = a.plan.n[(i0 + q) & M]; if (PR.length && (sg > 0 ? w + 2 * ROOM > hi0[q] + 0.25 : w - 2 * ROOM < lo0[q] - 0.25)) shut = true; if (sg > 0) { if (w + 2 * ROOM > lim + 0.2 && q < must) fits = false; P.lo[q] = Math.max(P.lo[q], Math.min(w + 2 * ROOM, lim - 0.1)); } else { if (w - 2 * ROOM < -lim - 0.2 && q < must) fits = false; P.hi[q] = Math.min(P.hi[q], Math.max(w - 2 * ROOM, -lim + 0.1)); } }
+            for (let q = from; q < till; q++) { const j = (i0 + q) & M, w = a.plan.n[j], W = TL[j]; if (PR.length && (sg > 0 ? w + 2 * ROOM > hi0[q] + 0.25 : w - 2 * ROOM < lo0[q] - 0.25)) shut = true; if (sg > 0) { if (w + 2 * ROOM > W + 0.2 && q < must) fits = false; P.lo[q] = Math.max(P.lo[q], Math.min(w + 2 * ROOM, W - 0.1)); } else { if (w - 2 * ROOM < -W - 0.2 && q < must) fits = false; P.hi[q] = Math.min(P.hi[q], Math.max(w - 2 * ROOM, -W + 0.1)); } }
             if (shut || (!fits && !free)) continue;                                                      // no room, or someone is already there
             settle(); const p = path(), keep = c.cond.drag; c.cond.drag = c.tm.drag * (1 - TOW * c.tow * 0.4) * (c.drs ? DRS_DRAG : 1);
             const T = P.pace(i0, p, c.cond, c.v, this.time, false), V = P.V[k]; c.cond.drag = keep;
@@ -191,15 +199,23 @@
       c.cornerIdx = idx; const r = this.r;
       c.form = clamp(1 + (c.form - 1) * 0.9 + r.gauss() * 0.0009 * (1.7 - c.steady), 0.99, 1.006);
       const foe = c.rival >= 0 && [c.ahead, c.behind].some(o => o && o.id === c.rival) ? 1 : 0;      // old scores to settle
-      c.brave = (c.skill - 0.85) * 2 + (c.stance - 1) * 0.7 + c.mood * 0.3 + foe * 0.6 + r.gauss() * 0.5;
-      c.wary = r() < 0.35 + c.mood * 0.1 + foe * 0.35; if (!c.player || c.auto || this.quali) this.useBattery(c);
-      const p = (this.quali ? c.cruise ? 0 : 0.0012 : 0.00042) * RM.PACE[c.pace].risk * (2.1 - c.steady) * (1 + 7 * Math.max(0, c.tyre.wear - 0.75)) * (1 + 1.4 * this.wet) * (1 + 0.8 * c.dirty) * (c.stance === 2 ? 1.3 : 1) * (c.near.length ? 1.5 : 1) * (1 + c.dmg);
+      c.brave = (c.skill - 0.85) * 2 + (c.stance - 1) * 0.7 + c.mood * 0.3 + foe * 0.6 + r.gauss() * 0.5 + 0.4;
+      c.wary = r() < 0.25 + c.mood * 0.1 + foe * 0.35; if (!c.player || c.auto || this.quali) this.useBattery(c);
+      const y = c.tyre, next = this.track.corners[idx], off = Math.abs(c.n - c.plan.home.n[this.node(c.D)]) > 1.5 ? this.marb[this.node(c.D) >> 3] : 0;
+      // A front wheel stops turning on the brakes: a puff of smoke and a flat spot. Likelier on cold or worn tyres, close behind someone, or on loose rubber.
+      if (!c.pit && c.state === 'race' && !c.cruise && !this.slow && next.speed < 45 && this.time - this.green > 8 && r() < 0.0011 * RM.PACE[c.pace].risk * (2 - c.steady) * (1 + 6 * Math.max(0, 0.78 - y.heat) + 3 * Math.max(0, y.wear - 0.7)) * (c.move || c.near.length ? 2.2 : 1) * (1 + 1.5 * off) * (1 + this.wet)) this.lockUp(c, next.sign, r.range(0.08, 0.35));
+      const p = (this.quali ? c.cruise ? 0 : 0.0012 : 0.00042) * RM.PACE[c.pace].risk * (2.1 - c.steady) * (1 + 7 * Math.max(0, c.tyre.wear - 0.75)) * (1 + 1.4 * this.wet) * (1 + 0.6 * c.dirty) * (1 + 2 * off) * (c.stance === 2 ? 1.3 : 1) * (c.near.length ? 1.5 : 1) * (1 + c.dmg);
       if (this.slow || this.time - this.green < 12 || c.pit || c.state !== 'race' || r() > p) return;
       if (r() < 0.07) return this.retire(c, r() < 0.5 ? 'spins into the barrier' : 'slides off and is beached in the gravel', true);
-      if (c.tyre.wear > 1 && r() < 0.25) return this.puncture(c);
+      if ((y.wear > 1 || Math.max(...y.flat) > 0.8) && r() < 0.25) return this.puncture(c);
       if (r() < 0.12) this.hurt(c, r.range(0.3, 0.7));
-      c.slipT = r.range(0.7, 1.5); c.slip = r.range(0.80, 0.9); c.tyre.wear += 0.03;          // brakes too late: arrives too fast for the grip there is, and runs wide
-      if (c.player || r() < 0.4) this.say(c.name + (r() < 0.5 ? ' locks up and runs wide.' : ' has a slide and loses time.') + (c.wing > 0.25 ? ' The front wing is damaged.' : ''), 'warn', c);
+      c.slipT = r.range(0.7, 1.5); c.slip = r.range(0.80, 0.9); for (let q = 0; q < 4; q++) y.w[q] += 0.03;          // brakes too late: arrives too fast for the grip there is, and runs wide
+      const lock = r() < 0.5; if (lock) this.lockUp(c, next.sign, r.range(0.2, 0.55), true);
+      if (c.player || r() < 0.4) this.say(c.name + (lock ? ` locks up, flat-spots the ${RM.CORNERS[next.sign > 0 ? 0 : 1]} tyre and runs wide.` : ' has a slide and loses time.') + (c.wing > 0.25 ? ' The front wing is damaged.' : ''), 'warn', c);
+    },
+
+    lockUp(c, sign, much, told) {                              // the inside front has the least weight on it, so that is the one that locks
+      const q = sign > 0 ? 0 : 1, F = c.tyre.flat; F[q] = Math.min(1, F[q] + much); c.lock = 0.7; if (!told && c.player && !this.quali && F[q] > 0.15) this.say(`${c.name} locks a wheel. Flat spot on the ${RM.CORNERS[q]} tyre.`, 'warn', c);
     },
 
     /* How fast the traffic lets this car go at a point just ahead. Following is judged in time, not
@@ -218,12 +234,12 @@
       for (const o of c.fwd) {
         const g = this.rel(o, c) * (this.rel(o, c) < 25 ? squeeze : 1); if (g <= 0) continue; if (g > Math.max(40, c.v * 1.5) || ++k > 4) break;
         const pr = this.pairs[pairKey(c, o)], sep = Math.abs(o.n - c.n), then = Math.abs(at(c.plan.n, (o.s + Math.max(0, g - LEN) * 0.7) / ds) - at(o.plan.n, (o.s + Math.max(0, g - LEN) * 0.7) / ds));
-        const beside = sep > WID + 0.12, clear = beside && (then > WID + 0.1 || g < LEN + 2), going = c.move && c.move.of === o.id;
+        const beside = sep > WID + 0.3, clear = beside && (then > WID + 0.1 || g < LEN + 2), going = c.move && c.move.of === o.id;
         if (!(pr && pr.yields === c.id)) {
           if (pr && beside) continue;
           if (o.join > 0 && (beside || o.pit)) continue;
           if (beside && then > WID + 0.3 && this.time - this.green < 6 && c.D < 400) continue;             // off the line: only the car in your own row matters
-          if (going && then > WID) { const need = WID + 0.3 - sep; if (need > 0) { const w = o.v + (g - LEN - 0.8) / (0.12 + Math.sqrt(need / 3)); if (w < lim) lim = w; } continue; }   // pulling out: be clear before arriving
+          if (going && then > WID) { const need = WID + 0.55 - sep; if (need > 0) { const w = o.v + (g - LEN - 1.4) / (0.2 + Math.sqrt(need / 2)); if (w < lim) lim = w; } continue; }   // pulling out: be clear before arriving
           if (clear && o.v > c.v * 0.8 && g < LEN + 2) continue;
         } else if (this.bunched && beside && then > WID + 0.1) {               // giving way with clear road ahead of you: drop back over the time there is, there is no need to brake for it
           const z = this.brakingZone(c, i), w = o.v - clamp((LEN + 2.5 - g) / Math.max(0.7, z.d * ds / v + 0.4), 0, 7); if (w < lim) { lim = w; c.held = o.id; } continue;
@@ -331,13 +347,22 @@
         c.fuel -= (need * k.mass * old * Math.min(1, 1 / k.power) * PH.burnPerJ * t.fuelScale * RM.ENGINE[c.engine].burn + 0.004) * dt;
         if (c.fuel <= 0) { c.fuel = 0; if (!this.flag) this.say(c.name + ' is out of fuel!', 'bad', c); }
       }
-      if (E.kw > 0 && c.thr > 0.95 && old > 25) c.soc -= E.kw / 1e3 * dt; else c.soc += (c.brk > 0 ? 0.10 : c.thr > 0.9 ? E.store : E.store * 1.4) * dt;
+      if (E.kw > 0 && !c.canBoost) c.soc += c.brk > 0 ? 0.20 * dt : 0; else if (E.kw > 0 && c.thr > 0.95 && old > 25) c.soc -= E.kw / 1e3 * dt; else c.soc += (c.brk > 0 ? 0.20 : c.thr > 0.9 ? E.store : E.store * 1.4) * dt;
       if (c.soc <= 0) { c.soc = 0; if (c.ers === 2) { c.ers = 0; if (c.player && racing) this.say(c.name + ': battery empty, recharging.', 'info', c); } } else if (c.soc > RM.BATTERY) c.soc = RM.BATTERY;
       // tyres
       const y = c.tyre, T = RM.TYRES[y.c], rate = RM.wearRate(v, c.ay, c.ax), work = rate / (t.ref.wear / t.ref.time);
-      y.wear += rate * dt / t.ref.wear * t.abrasion / T.life * RM.PACE[c.pace].wear * RM.tyreWearMul(y.c, this.wet) * (1.8 - 0.9 * c.steady) * c.tm.care * (1 + 0.12 * c.dirty);
-      const heatTo = clamp(0.62 + 0.36 * Math.min(work, 1.6) + (RM.PACE[c.pace].wear - 1) * 0.16 + 0.07 * c.dirty - 0.12 * this.wet * (T.wet ? 0 : 1), 0.3, 1.35);
-      y.heat += (heatTo - y.heat) * dt / 30 * T.warm; if (c.pit && c.pit.phase === 'stop') y.heat = Math.max(y.heat, 0.55);
+      const dw = rate * dt / t.ref.wear * t.abrasion / T.life * RM.PACE[c.pace].wear * RM.tyreWearMul(y.c, this.wet) * (1.8 - 0.9 * c.steady) * c.tm.care * (1 + 0.08 * c.dirty);
+      const warm = 0.62 + (RM.PACE[c.pace].wear - 1) * 0.16 + 0.05 * c.dirty - 0.12 * this.wet * (T.wet ? 0 : 1), W = y.w, Y = y.h, share = RM.tyreShare(c.ay, c.ax, SHARES), box = c.pit && c.pit.phase === 'stop';
+      let most = 0, all = 0, heat = 0, hottest = 0;
+      for (let q = 0; q < 4; q++) {                            // too hot and the surface blisters, which never heals; a flat spot wears faster
+        W[q] += dw * share[q] * (1 + 0.5 * y.flat[q]) + (Y[q] > 1.03 ? (Y[q] - 1.03) * 0.009 * dt : 0); all += W[q]; if (W[q] > most) most = W[q];
+        Y[q] += (clamp(warm + 0.36 * Math.min(work * (0.55 + 0.45 * share[q]), 2.4), 0.3, 1.4) - Y[q]) * dt / 30 * T.warm; if (box && Y[q] < 0.55) Y[q] = 0.55; heat += Y[q]; if (Y[q] > hottest) hottest = Y[q];
+      }
+      y.wear = (0.6 * all / 4 + 0.4 * most) / t.skew; y.heat = heat / 4;
+      if (!T.wet && racing) { if (c.pace >= 2 && y.heat < 0.76 && !c.pit && !c.cruise && !this.slow) y.grain = Math.min(1, y.grain + (0.80 - y.heat) * 0.16 * dt); else if (y.grain > 0 && y.heat > 0.8) y.grain = Math.max(0, y.grain - (c.pace < 2 ? 0.006 : 0.003) * dt); }
+      // the road under it: rubber goes down on the line and rolls off to the side
+      if (!c.pit) { const g = (Math.floor(f) & M) >> 3, off = Math.abs(c.n - at(Q.home.n, f)); if (off < 1.4) { const dry = 1 - this.wet; this.rub[g] += 0.0042 * (1 - this.rub[g]) * dry * dt; this.marb[g] += 0.0036 * Math.min(2, work) * (1 - this.marb[g]) * dry * dt; if (y.pick > 0) y.pick = Math.max(0, y.pick - 0.05 * dt); } else if (off > 1.8 && this.marb[g] > 0.01) { y.pick = Math.min(1, y.pick + 0.35 * this.marb[g] * dt); this.marb[g] *= 1 - 0.3 * dt; } }
+      if (c.lock > 0) c.lock -= dt;
       // leave a trace of when and how fast the car passed each point, for whoever is behind
       { const f0 = s0 / ds, f1 = c.D / ds; for (let q = Math.floor(f0) + 1; q <= f1; q++) { const u = (q - f0) / Math.max(1e-6, f1 - f0), j = ((q % N) + N) & M; c.tT[j] = this.time - dt * (1 - u); c.tV[j] = c.pit ? 0 : old + (v - old) * u; if (c.pit) c.tT[j] = 0; } }
       c.trace[Math.floor(f) & M] = v;
@@ -349,7 +374,7 @@
       else if (!c.pit && this.r() < 1.0e-6 * c.tm.fail) this.retire(c, this.r.pick(['has a gearbox failure', 'loses hydraulic pressure', 'has an engine failure']), true);
     },
     offRoad(c, dt) {                                           // run-off is slippery and slow
-      const edge = this.track.width / 2 + 0.3, over = Math.abs(c.n) - edge; if (over > 0 && !c.wide && this.time - (c.wideT || -9) > 3) { c.wideT = this.time; this.strike(c); } c.wide = over > 0; if (!c.wide) return;
+      const edge = this.track.half[this.node(c.D)] + 0.3, over = Math.abs(c.n) - edge; if (over > 0 && !c.wide && this.time - (c.wideT || -9) > 3) { c.wideT = this.time; this.strike(c); } c.wide = over > 0; if (!c.wide) return;
       c.v = Math.max(9, c.v - (3 + 5 * Math.min(1, over / 2)) * dt); if (over > 5) { c.n = Math.sign(c.n) * (edge + 5); c.psi *= 0.7; }
     },
 

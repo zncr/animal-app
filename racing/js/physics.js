@@ -87,12 +87,25 @@
   /* ---------- tyres ---------- */
   RM.TYRES = {
     S: { name: 'Soft', grip: 1.0, life: 7, warm: 1.5, col: '#e0243a', wet: 0 },
-    M: { name: 'Medium', grip: 0.987, life: 10, warm: 1.1, col: '#f2c200', wet: 0 },
-    H: { name: 'Hard', grip: 0.974, life: 14, warm: 0.8, col: '#e9e9e4', wet: 0 },
+    M: { name: 'Medium', grip: 0.985, life: 10, warm: 1.1, col: '#f2c200', wet: 0 },
+    H: { name: 'Hard', grip: 0.971, life: 14, warm: 0.8, col: '#e9e9e4', wet: 0 },
     I: { name: 'Intermediate', grip: 0.90, life: 11, warm: 1.4, col: '#2fa84f', wet: 1 },
     W: { name: 'Wet', grip: 0.835, life: 13, warm: 1.4, col: '#2b78d6', wet: 2 }
   };
-  RM.DEG = 0.12;                          // grip lost by the time a tyre is worn out, before the cliff
+  RM.DEG = 0.16;                          // grip lost by the time a tyre is worn out, before the cliff
+  /* The four tyres, in the order front left, front right, rear left, rear right. Each has its own wear,
+   * temperature (1 is about 100 C) and flat spot. `wear` and `heat` on the set itself are what the whole
+   * car feels. `grain` is rubber torn up by pushing on cold tyres and `pick` is loose rubber stuck to them. */
+  RM.CORNERS = ['front left', 'front right', 'rear left', 'rear right'];
+  RM.newTyre = (c, heat, used) => used && used.w ? { c, wear: used.wear, heat: heat, age: used.age, w: used.w.slice(), h: [heat, heat, heat, heat], flat: used.flat.slice(), grain: used.grain || 0, pick: 0 }
+    : { c, wear: used ? used.wear || 0 : 0, heat, age: used ? used.age || 0 : 0, w: [0, 0, 0, 0].fill(used ? used.wear || 0 : 0), h: [heat, heat, heat, heat], flat: [0, 0, 0, 0], grain: 0, pick: 0 };
+  const two = v => Math.round(v * 1e3) / 1e3;
+  RM.packTyre = y => ({ c: y.c, age: y.age, wear: two(y.wear), w: y.w.map(two), flat: y.flat.map(two), grain: two(y.grain) });
+  // How the work is shared between them: the outside pair in a corner, the fronts on the brakes, the rears on the throttle. Adds up to 4.
+  RM.tyreShare = (ay, ax, out) => {
+    const lat = ay * ay, lon = 0.6 * ax * ax + 1e-6, f = (lat * 0.52 + lon * (ax < 0 ? 0.62 : 0.06)) / (lat + lon), r = 0.5 + Math.max(-0.3, Math.min(0.3, ay / 110));
+    out[0] = 4 * f * (1 - r); out[1] = 4 * f * r; out[2] = 4 * (1 - f) * (1 - r); out[3] = 4 * (1 - f) * r; return out;
+  };
   // Grip multiplier for a compound at a wear level (0 new, 1 worn out) and track wetness (0..1).
   RM.tyreGrip = function (key, wear, wet) {
     const T = RM.TYRES[key], over = Math.max(0, wear - 0.65);

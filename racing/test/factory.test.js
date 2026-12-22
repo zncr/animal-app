@@ -5,7 +5,7 @@ const plan = (dev, bank, own, r, round, rules) => RM.rivalsPlan(dev, bank, own, 
 function season(dev, bank, own, r, rules, mine) { RM.fitParts(dev); plan(dev, bank, own, r, 0, rules); for (let q = 1; q <= 8; q++) { if (mine) mine(dev[own], q); RM.rivalsWork(dev, bank, own, r, { round: q, rounds: 8, rules }); dev.forEach((_, i) => { bank[i] += RM.income(10, i + 1); }); if (q < 8) plan(dev, bank, own, r, q, rules); } RM.fitParts(dev); }
 
 test('parts: each helps, and each suits some circuits more than others', () => {
-  const car = RM.CARS[4]; RM.PARTS.forEach((p, k) => { const w = T.map(t => RM.partWorth(t, car, k, 1)), hi = Math.max(...w), lo = Math.min(...w); if (p.key !== 'wheels') { near(lo, 0.03, 0.3, p.name + ' seconds a lap'); assert.ok(hi / lo > 1.1, p.name + ' depends on the circuit'); } assert.ok(!/undefined|NaN/.test(RM.partExtra(k, 1) + RM.partExtra(k, -0.5))); });
+  const car = RM.CARS[4]; RM.PARTS.forEach((p, k) => { const w = T.map(t => RM.partWorth(t, car, k, 1)), hi = Math.max(...w), lo = Math.min(...w); if (p.key !== 'wheels') { near(lo, 0.02, 0.3, p.name + ' seconds a lap'); assert.ok(hi / lo > 1.1, p.name + ' depends on the circuit'); } assert.ok(!/undefined|NaN/.test(RM.partExtra(k, 1) + RM.partExtra(k, -0.5))); });
   const best = k => T.map(t => RM.partWorth(t, car, k, 1)).reduce((a, w, i, A) => w > A[a] ? i : a, 0); assert.notEqual(best(RM.PARTS.findIndex(p => p.key === 'rear')), best(RM.PARTS.findIndex(p => p.key === 'gearbox')));
 });
 test('projects: engineers buy speed and certainty, tests buy certainty with time', () => {

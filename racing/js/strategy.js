@@ -7,6 +7,12 @@
   const MARGIN = 0.35;                     // spare laps of fuel carried at each stop
   RM.TYRE_CHANGE = 2.7;
   RM.serviceTime = kg => Math.max(RM.TYRE_CHANGE, kg > 0 ? 1.5 + kg / RM.PH.rig : 0);
+  /* How the tyres compare on this circuit right now: for each one, seconds a lap lost to the quickest new
+   * tyre after 0, 1, 2... laps on it. `per` is how much of a set's life one lap uses. */
+  RM.tyreCompare = function (t, wet, care, laps) {
+    const L = compoundsFor(wet > 0.05 ? 1 : 0).map(key => { const per = t.abrasion * care * RM.tyreWearMul(key, wet) / RM.TYRES[key].life; return { key, per, at: w => t.lapTime * Math.pow(RM.tyreGrip(key, w, wet), -t.kGrip) }; });
+    const best = Math.min(...L.map(q => q.at(0))); for (const q of L) { q.loss = w => q.at(w) - best; q.line = Array.from({ length: laps + 1 }, (_, k) => q.loss(k * q.per)); } return L;
+  };
   RM.maxFuelLaps = t => Math.floor(RM.PH.tank / t.burnLap * 10) / 10;
 
   const compoundsFor = wet => wet > 0.12 ? ['S', 'M', 'H', 'I', 'W'] : ['S', 'M', 'H'];
@@ -40,23 +46,42 @@
     };
   };
 
-  // Full-race plans for one, two and three stops, cheapest first.
-  RM.planRace = function (t, laps, wet, wearMul) {
-    const B = best(t, wet || 0, wearMul || 1), out = [];
+  /* The race starts on the tyres and with the fuel of the best qualifying lap. A run is an out lap, a
+   * flying lap and a lap back in, which together wear a set about as much as two racing laps. */
+  RM.QUALI_WEAR = 2;
+  const usedBy = (t, key, wet, wearMul) => RM.QUALI_WEAR * t.abrasion * wearMul * RM.tyreWearMul(key, wet) / RM.TYRES[key].life;
+  // How much slower a qualifying lap is on this tyre with this much fuel than on new softs and fumes.
+  RM.qualiCost = (t, key, fuelLaps) => t.kFuel * fuelLaps * t.burnLap + t.lapTime * (Math.pow(RM.TYRES[key].grip, -t.kGrip) - 1);
+  const PLACES = 2.2;                      // race seconds that starting one second further back in qualifying time costs
+
+  /* Full-race plans for one, two and three stops, cheapest first. `o` says how the race begins:
+   * { carry: true } before qualifying, weighing a light car and soft tyres on Saturday against a longer first stint;
+   * { tyre, wear, fuelLaps } once the start tyres and fuel are settled; nothing for new tyres and any fuel. */
+  RM.planRace = function (t, laps, wet, wearMul, o) {
+    o = o || {}; const B = best(t, wet || 0, wearMul || 1), out = [];
     for (let n = 0; n <= 3; n++) {
       // B counts a service for the first stint too; remove it since cars start fuelled.
       let r = null;
       const max = Math.floor(RM.PH.tank / t.burnLap - MARGIN);
-      for (const k of compoundsFor(wet || 0)) for (let l = 2; l <= Math.min(max, laps); l++) {
+      for (const k of o.tyre ? [o.tyre] : compoundsFor(wet || 0)) for (let l = o.fuelLaps ? 1 : 2; l <= Math.min(o.fuelLaps ? Math.max(1, Math.floor(o.fuelLaps - 0.12)) : max, laps); l++) {
         if ((l === laps) !== (n === 0)) continue;
         const rest = l < laps ? B(n - 1, laps - l, true) : { cost: 0, stints: [] };
         if (!rest) continue;
-        const c = stint(t, k, l, 0, MARGIN * t.burnLap, wet || 0, wearMul || 1) + rest.cost + (l < laps ? t.pit.loss : 0);
+        const w0 = o.tyre ? o.wear || 0 : o.carry && !RM.TYRES[k].wet ? usedBy(t, k, wet || 0, wearMul || 1) : 0, spare = o.fuelLaps ? o.fuelLaps - l : MARGIN;
+        const c = stint(t, k, l, w0, spare * t.burnLap, wet || 0, wearMul || 1) + rest.cost + (l < laps ? t.pit.loss : 0) + (o.carry ? PLACES * RM.qualiCost(t, RM.TYRES[k].wet ? 'S' : k, l + MARGIN) : 0);
         if (!r || c < r.cost) r = { cost: c, stints: [{ tyre: k, laps: l }].concat(rest.stints), stops: n };
       }
       if (r && r.stints.length === n + 1) out.push(r);
     }
     return out.sort((a, b) => a.cost - b.cost);
+  };
+
+  /* What a car starts the race with, from its line on the grid: its best-lap tyres and its qualifying fuel.
+   * In the wet, or without a set to start on, any tyre is allowed. Grids saved before this rule have no fuel. */
+  RM.startFree = (q, wet) => !q.set || wet > 0.12;
+  RM.startOn = function (t, laps, q, wet, care) {
+    if (!RM.startFree(q, wet)) return { tyre: q.set.c, set: q.set, fuelLaps: q.fuel };
+    const s = RM.planRace(t, laps, wet, care || 1, q.fuel ? { fuelLaps: q.fuel } : null)[0].stints[0]; return { tyre: s.tyre, fuelLaps: q.fuel || Math.min(RM.maxFuelLaps(t), s.laps + 0.4) };
   };
 
   /* Mid-race call. `left` = laps still to run after the current one; wear and fuel are
@@ -76,7 +101,7 @@
       if (k === 0) now = c;
       if (!r || c.cost < r.cost) r = c;
     }
-    if (r && now) r.nowCost = now.cost - r.cost;
+    if (r && now) { r.nowCost = now.cost - r.cost; r.nowNext = now.next; }      // what stopping at the end of this lap would cost, and what to fit
     return r;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

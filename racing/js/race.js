@@ -115,7 +115,7 @@
       run.sort((a, b) => a.s - b.s);
       if (this.phase !== 'grid') {
         for (let i = 0; i < run.length; i++) this.sense(run, i, dt);
-        this.pairUp(run, dt);
+        this.pairUp(run, dt); this.fileIn(run);
         for (const c of run) { c.think -= dt; if (!c.pit && c.think <= 0) { this.decide(c); c.think = c.near.length || c.aGap < 40 ? 0.1 : 0.2; } }
         for (let i = 0; i < run.length; i++) this.drive(run, i, dt);
         this.touch(run);

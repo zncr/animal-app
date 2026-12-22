@@ -38,10 +38,12 @@
       const S = this.sc, t = this.track, L = t.L, P = t.pit; S.pD = S.D; S.pn = S.n; S.pp = S.psi;
       const lead = this.order.find(c => c.state === 'race' && !c.pit), u = S.phase === 'leave' ? 1 - (this.time - S.green) / 2 : clamp((this.time - S.t0) / 5, 0, 1);
       this.slow = u > 0 ? { k: 1 - 0.17 * u, top: 95 - 23 * u, gap: 0.5 } : null;
-      if (!lead || this.flag) { if (S.phase !== 'leave') { S.phase = 'leave'; S.green = this.time; } if (this.time > S.green + 3) this.sc = this.slow = null; return; }
+      if (S.phase === 'wait' && !S.off && this.time - S.t0 > 130) { S.off = true; this.restart = this.time; this.say('The track is clear and the safety car is not needed. Green flag!', 'flag'); }
+      if (!lead || this.flag || S.off) { if (S.phase !== 'leave') { S.phase = 'leave'; S.green = this.time; } if (this.time > S.green + 3) this.sc = this.slow = null; return; }
       if (S.phase === 'wait') {
-        const d = ((P.b - lead.D) % L + L) % L; if (d > 330 || d < 120) return;
-        S.phase = 'lead'; S.D = S.pD = lead.D + d - 40; S.end = lead.D + d - P.b + P.a + L; return;
+        const gap = c => ((P.b - c.D) % L + L) % L, here = c => gap(c) <= 330 && gap(c) >= 120;
+        const first = here(lead) ? lead : this.time - S.t0 > 75 && this.order.find(c => c.state === 'race' && !c.pit && here(c)); if (!first) return;      // the leader may be in the pits as it goes by, so it does not wait for ever
+        const d = gap(first); S.phase = 'lead'; S.D = S.pD = first.D + d - 40; S.end = first.D + d - P.b + P.a + L; return;
       }
       if (!S.caught && this.rel(S, lead) < 190) { S.caught = true; S.free = this.cars.filter(c => c.state === 'race' && !c.pit && this.rel(c, lead) > 0 && this.rel(S, c) > 0).map(c => c.id); }      // anyone between it and the leader is waved past
       S.free = S.free.filter(id => this.rel(S, this.cars[id]) > -LEN && this.cars[id].state === 'race');
@@ -54,7 +56,7 @@
         const q = this.queue(), loose = q.filter((c, i) => i && this.rel(q[i - 1], c) > 1.6 * Math.max(20, c.v) + 20).length;
         if (loose > 6 && !S.extra && this.laps - this.leadLap() > 5) { S.extra = true; S.end += L; } else { S.phase = 'in'; this.say('Safety car in this lap. Get ready for the restart.', 'flag'); }
       }
-      if (S.phase === 'in' && S.D >= S.end) { S.phase = 'leave'; S.green = this.time; this.drsD = lead.D - this.x(lead) + L; this.say('Safety car is in. Green flag! No passing before the line.', 'flag'); }
+      if (S.phase === 'in' && S.D >= S.end) { S.phase = 'leave'; S.green = this.restart = this.time; this.drsD = lead.D - this.x(lead) + L; this.say('Safety car is in. Green flag! No passing before the line.', 'flag'); }
       if (S.phase === 'leave' && this.time > S.green + 14) this.sc = null;
     },
     queue() { const S = this.sc, L = this.track.L; return this.cars.filter(c => c.state === 'race' && !c.pit).sort((a, b) => ((S.D - a.D) % L + L) % L - ((S.D - b.D) % L + L) % L); },

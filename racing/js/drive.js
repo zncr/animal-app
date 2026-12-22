@@ -14,7 +14,7 @@
   const ZONE = LEN + 1.0, CLEAR = LEN + 3.5;                   // closer than ZONE along the road counts as alongside; a pair stays a pair until CLEAR
   const ROOM = 1.38;                                           // from a car's centre to the line dividing it from its neighbour
   const HEADWAY = 0.27, STEER = 0.07;                          // s: closest anyone follows on a straight; steering delay
-  const DRS_DRAG = RM.DRS_DRAG = 0.70, TOW = RM.TOW, RUNUP = 0.15, DROP = 0.88, DIVE = 4.4, HOT = 0.4, ELL = 0.42, GAIN = 1.3, CAP = 0.7, LOOK = 0.5;
+  const DRS_DRAG = RM.DRS_DRAG = 0.70, TOW = RM.TOW, RUNUP = 0.15, DROP = 0.88, DIVE = 4.4, HOT = 0.4, ELL = 0.42, GAIN = 1.3, CAP = 0.7, LOOK = 0.5, CLOSE = 1.8, WIDE = 0.5, SHARE = 3.2;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const at = (A, f) => { const q = Math.floor(f), u = f - q, a = q & M; return A[a] + (A[(a + 1) & M] - A[a]) * u; };
   const pairKey = (a, b) => a.id < b.id ? a.id * 32 + b.id : b.id * 32 + a.id;
@@ -38,7 +38,7 @@
     return best;
   };
 
-  Object.assign(RM.Race.prototype, {
+  Object.defineProperties(RM.Race.prototype, Object.getOwnPropertyDescriptors({
     rel(a, b) { const L = this.track.L; let d = (a.D - b.D) % L; if (d > L / 2) d -= L; else if (d < -L / 2) d += L; return d; },   // metres a is ahead of b on the road
 
     sense(run, i, dt) {
@@ -65,16 +65,18 @@
       for (const c of run) if (!c.pit) for (const o of c.near) {
         if (o.pit) continue; const k = pairKey(c, o); if (seen[k]) continue; seen[k] = 1;
         let p = this.pairs[k];
-        if (!p) { if (Math.abs(c.n - o.n) < 1.75) continue; const left = c.n > o.n ? c : o; p = this.pairs[k] = { l: left.id, r: (left === c ? o : c).id, t: 0, corner: -1, yields: -1 }; }
+        if (!p) { if (Math.abs(c.n - o.n) < 1.75) continue; const left = c.n > o.n ? c : o; p = this.pairs[k] = { l: left.id, r: (left === c ? o : c).id, t: 0, corner: -1, yields: -1, wide: this.time - this.green < 12 && this.r() < WIDE }; }
         p.t += dt; p.gone = 0;
       }
       for (const k in this.pairs) {
         const p = this.pairs[k]; if (!seen[k]) { p.gone = (p.gone || 0) + dt; if (p.gone > 0.12) { delete this.pairs[k]; } continue; }
         const l = this.cars[p.l], r = this.cars[p.r], z = this.brakingZone(l, this.node(l.D)), id = z.corner;
-        if (z.d * this.track.ds < 0.7 * Math.max(l.v, 20) && p.corner !== id && this.time - this.green > 1.5) {
+        const early = this.time - this.green < 15, roomy = this.bunched && z.corner >= 0 && 0.7 * this.track.ref.v[(this.node(l.D) + z.apex) & M] > Math.max(l.v, r.v);      // slow enough already to go round side by side
+        if (roomy) { p.yields = this.yieldTo(l, r) ? p.yields : -1; }
+        else if (z.d * this.track.ds < (early ? 1.5 : 0.7) * Math.max(l.v, 20) && p.corner !== id && this.time - this.green > 1.5) {
           p.corner = id; const inn = z.sign > 0 ? l : r, out = inn === l ? r : l;
           const lead = this.rel(inn, out) + (inn.v - out.v) * Math.min(2, z.d * this.track.ds / Math.max(20, inn.v));
-          const bold = this.r() < 0.16 + 0.22 * (out.stance - 1) + 0.6 * (out.skill - 0.85) && lead < 1.6 && lead > -1.6 && p.t < 5;
+          const bold = p.wide && this.track.ref.v[(this.node(l.D) + z.apex) & M] < 64 ? lead < 5 && lead > -5 : this.r() < 0.16 + 0.22 * (out.stance - 1) + 0.6 * (out.skill - 0.85) && lead < 1.6 && lead > -1.6 && p.t < 5;
           p.yields = lead > -3 ? (bold ? -1 : out.id) : inn.id;
           if (this.yieldTo(l, r)) p.yields = this.yieldTo(l, r) === l ? l.id : r.id;
         } else if (p.t > 7 && p.yields < 0) p.yields = this.rel(l, r) > 0 ? r.id : l.id;
@@ -120,9 +122,10 @@
         busy = true; const mine = p.l === c.id, group = [c, ...c.near], left = mine ? c : o, right = mine ? o : c;
         const nl = group.filter(x => x === left || (x !== right && x.n > left.n)).length, nr = group.filter(x => x === right || (x !== left && x.n < right.n)).length;
         const mid = clamp((c.n + o.n) / 2, -lim + ROOM * 0.8, lim - ROOM * 0.8), oh = o.plan.home.n, lo = -lim + 2 * ROOM * nr - ROOM, hi = lim - 2 * ROOM * nl + ROOM;
+        const lean = x => Math.tan(clamp(x.psi, -0.5, 0.5)) * (1 - x.n * at(t.kr, x.s / ds)), drift = (lean(c) + lean(o)) / 2, carry = 0.7 * v;      // the line between them is already moving across the road with them
         const clearing = p.yields >= 0 ? 1.0 + Math.max(0, LEN + 1.5 - Math.abs(this.rel(c, o))) / 5 : 6;
         for (let q = 2; q < H - 4 && (q * ds / v < clearing); q++) {
-          const j = (i0 + q) & M, want = lo > hi ? (lo + hi) / 2 : clamp((h[j] + oh[j]) / 2, lo, hi), d = mid + clamp(want - mid, -reach(q, 2.4), reach(q, 2.4));
+          const j = (i0 + q) & M, want = lo > hi ? (lo + hi) / 2 : clamp((h[j] + oh[j]) / 2 * Math.min(1, (hi - lo) / 2 / lim), lo, hi), x = q * ds, go = mid + drift * (x < carry ? x : carry), d = clamp(go + clamp(want - go, -reach(q, SHARE), reach(q, SHARE)), Math.min(lo, mid), Math.max(hi, mid));
           if (mine) P.lo[q] = Math.max(P.lo[q], d + ROOM); else P.hi[q] = Math.min(P.hi[q], d - ROOM);
         }
       }
@@ -159,9 +162,9 @@
           for (const sg of on ? [c.move.side, -c.move.side] : [zone.sign, -zone.sign]) {
             if (on && go) break;                                                                        // only switch sides if this one has closed
             P.lo.set(lo0); P.hi.set(hi0);
-            const from = Math.max(3, Math.round(Math.max(6, Math.min(now - LEN - 1, c.v * 0.55)) / ds)), must = Math.min(zone.turn, from + Math.round((on ? 0.8 : 1.6) * c.v / ds)), till = Math.min(H - 4, zone.d * ds / v < 2.5 ? zone.turn + 2 : from + Math.round(2.6 * c.v / ds)); let fits = true;
-            for (let q = from; q < till; q++) { const w = a.plan.n[(i0 + q) & M]; if (sg > 0) { if (w + 2 * ROOM > lim + 0.2 && q < must) fits = false; P.lo[q] = Math.max(P.lo[q], Math.min(w + 2 * ROOM, lim - 0.1)); } else { if (w - 2 * ROOM < -lim - 0.2 && q < must) fits = false; P.hi[q] = Math.min(P.hi[q], Math.max(w - 2 * ROOM, -lim + 0.1)); } }
-            if (!fits && !free) continue;
+            const from = Math.max(3, Math.round(Math.max(6, Math.min(now - LEN - 1, c.v * 0.55)) / ds)), must = Math.min(zone.turn, from + Math.round((on ? 0.8 : 1.6) * c.v / ds)), till = Math.min(H - 4, zone.d * ds / v < 2.5 ? zone.turn + 2 : from + Math.round(2.6 * c.v / ds)); let fits = true, shut = false;
+            for (let q = from; q < till; q++) { const w = a.plan.n[(i0 + q) & M]; if (PR.length && (sg > 0 ? w + 2 * ROOM > hi0[q] + 0.25 : w - 2 * ROOM < lo0[q] - 0.25)) shut = true; if (sg > 0) { if (w + 2 * ROOM > lim + 0.2 && q < must) fits = false; P.lo[q] = Math.max(P.lo[q], Math.min(w + 2 * ROOM, lim - 0.1)); } else { if (w - 2 * ROOM < -lim - 0.2 && q < must) fits = false; P.hi[q] = Math.min(P.hi[q], Math.max(w - 2 * ROOM, -lim + 0.1)); } }
+            if (shut || (!fits && !free)) continue;                                                      // no room, or someone is already there
             settle(); const p = path(), keep = c.cond.drag; c.cond.drag = (1 - TOW * c.tow * 0.4) * (c.drs ? DRS_DRAG : 1);
             const T = P.pace(i0, p, c.cond, c.v, this.time, false), V = P.V[k]; c.cond.drag = keep;
             let back = (T[k] - a.plan.at[(i0 + k) & M]) * V; const inside = sg === zone.sign;                 // metres behind when the braking starts
@@ -204,7 +207,7 @@
     traffic(c, f, look, dt) {
       const t = this.track, ds = t.ds; let lim = 200; c.held = 0;
       // the gap that leaves daylight at the slowest point coming up, opened gradually on the way there
-      const E = c.plan.env, B = c.fwd.length && this.rel(c.fwd[0], c) < c.v * 1.2 ? c.fwd[0].plan.env : E, i = Math.floor(f), v = Math.max(8, c.v), n = Math.min(76, Math.ceil(v * 5 / ds)); let hw = c.eager && Math.abs(c.kc) < 1 / 600 && this.straightLeft(i) * ds > 60 ? RUNUP : HEADWAY;      // lining up a pass: use the slipstream to close right up
+      const E = c.plan.env, B = c.fwd.length && this.rel(c.fwd[0], c) < c.v * 1.2 ? c.fwd[0].plan.env : E, i = Math.floor(f), v = Math.max(8, c.v), n = Math.min(76, Math.ceil(v * 5 / ds)); let hw = c.eager && Math.abs(c.kc) < 1 / 600 && this.straightLeft(i) * ds > 60 ? RUNUP : c.cap > 0 || this.time - this.green < 8 ? 0.12 : HEADWAY;      // lining up a pass: use the slipstream to close right up
       for (let q = 0; q < n; q += 2) { const j = (i + q) & M, e = Math.min(E[j], B[j], v + 3 + q * ds * 0.3), need = (LEN + 3.8) / Math.max(5, e) - 0.055 * Math.max(0, q * ds / v - 1.3); if (need > hw) hw = need; }
       if (this.slow) hw = Math.max(hw, this.slow.gap); if (c.state === 'done') hw *= 2; c.hw = hw;
       const squeeze = 1 - c.n * at(t.kr, f);                     // the inside of a bend is shorter than the middle of the road
@@ -220,20 +223,55 @@
           if (beside && then > WID + 0.3 && this.time - this.green < 6 && c.D < 400) continue;             // off the line: only the car in your own row matters
           if (going && then > WID) { const need = WID + 0.3 - sep; if (need > 0) { const w = o.v + (g - LEN - 0.8) / (0.12 + Math.sqrt(need / 3)); if (w < lim) lim = w; } continue; }   // pulling out: be clear before arriving
           if (clear && o.v > c.v * 0.8 && g < LEN + 2) continue;
+        } else if (this.bunched && beside && then > WID + 0.1) {               // giving way with clear road ahead of you: drop back over the time there is, there is no need to brake for it
+          const z = this.brakingZone(c, i), w = o.v - clamp((LEN + 2.5 - g) / Math.max(0.7, z.d * ds / v + 0.4), 0, 7); if (w < lim) { lim = w; c.held = o.id; } continue;
         }
         const a = Math.floor(f + look) & M, T0 = at(o.tT, f), part = f + look - Math.floor(f + look), gone = clamp((o.s / ds - a + N) % N, 0.25, 1);
         const v0 = o.tV[(a + 1) & M] > 0 ? at(o.tV, f + look) : o.tV[a] + (o.v - o.tV[a]) * Math.min(1.5, part / gone);      // where it has not been yet, go by its last lap, or on the first lap by its speed right now
         const fresh = o.tT[a] > 0 && this.time - o.tT[a] < 6 && this.time - T0 < 6 && T0 > 0;
         let w;
-        if (fresh && g > 0.5) { const tau = this.time - T0; w = v0 * clamp(1 + (tau - hw) / (tau < hw ? 0.75 : 0.7), DROP, 3); }
-        else w = Math.max(0, o.v + (g - LEN - 1.6 - hw * c.v) * 0.9);
+        if (fresh && g > 0.5) { const tau = this.time - T0; w = v0 * clamp(1 + (tau - hw) / (tau < hw ? 0.75 : c.move || c.eager || !this.bunched ? 0.7 : CLOSE), DROP, 3); }      // a gap is closed over a couple of seconds, not with a burst of speed
+        else { const want = Math.max(LEN + 1.6, hw * o.v); w = Math.max(g < LEN + 1.6 ? 0 : o.v * DROP, o.v + (g - want) * 0.9); }      // so close that it has not passed the point ahead yet: the same gap, judged in metres
         if (pr && pr.yields === c.id && g < LEN + 1.5) w = Math.min(w, o.v - 1.5);
         w = Math.min(w, o.v + Math.sqrt(2 * grab * Math.max(0, g - LEN - 1.1)) - Math.max(0, LEN + 1.1 - g) * 2);   // never closer than the brakes can cope with
-        if (o.a < -2 && o.v < c.v + 3) { const T = Math.min(LOOK, o.v / -o.a), e = o.v + o.a * T, d = g - LEN - 1.1 + (o.v + e) / 2 * T - 0.12 * e; w = Math.min(w, Math.sqrt(e * e + 2 * grab * Math.max(0, d))); }   // it is still slowing: be ready for where it will be
+        if (o.a < -2 && o.v < c.v + 3) { const T = Math.min(LOOK, o.v / -o.a, Math.max(0, o.v - this.floor(o)) / -o.a), e = o.v + o.a * T, d = g - LEN - 1.1 + (o.v + e) / 2 * T - 0.12 * e; w = Math.min(w, Math.sqrt(e * e + 2 * grab * Math.max(0, d))); }   // it is still slowing: be ready for where it will be
         if (w < lim) { lim = w; c.held = o.id; }
       }
-      for (const o of c.near) { const p = this.pairs[pairKey(c, o)]; if (p && p.yields === c.id && this.rel(o, c) <= 0) lim = Math.min(lim, Math.max(o.v * 0.95, 0.8 * at(E, f + look))); }
+      for (const o of c.near) { const p = this.pairs[pairKey(c, o)], g = this.rel(o, c); if (p && p.yields === c.id && g <= 0) lim = Math.min(lim, Math.max(!this.bunched ? o.v * 0.95 : o.v - clamp((LEN + 2.5 - g) / Math.max(0.7, this.brakingZone(c, i).d * ds / v + 0.4), 1, 7), 0.8 * at(E, f + look))); }
       return lim;
+    },
+
+    // The speed a braking car is braking for: its corner, or the slowest car just ahead of it.
+    floor(o) { const E = o.plan.env, i = this.node(o.D); let v = E[i]; for (let q = 2; q < 14; q += 2) v = Math.min(v, E[(i + q) & M]); for (let q = 0; q < 2 && q < o.fwd.length; q++) if (this.rel(o.fwd[q], o) < 30) v = Math.min(v, o.fwd[q].v); return v; },
+
+    // The first lap, and half a minute after a safety car.
+    get bunched() { const t = this.time - this.green; return !this.quali && (t < 75 || (this.restart > 0 && this.time - this.restart < 30)); },
+
+    /* A corner only takes so many cars a second. When the field arrives in one bunch, as it does at
+     * the start, everyone can see that. Each driver works out when there will be room for them at the
+     * corner and picks one steady speed for the straight that gets them there at that moment, instead
+     * of racing up to the queue and standing on the brakes. c.cap is that speed. */
+    fileIn(run) {
+      const t = this.track, ds = t.ds, m = run.length; for (const c of run) { c.cap = 0; c.late = 0; } if (this.slow || m < 2 || !this.bunched) return;
+      let from = 0, most = 0; for (let i = 0; i < m; i++) { const g = ((run[(i + 1) % m].s - run[i].s) + t.L) % t.L; if (g > most) { most = g; from = i; } }      // start with a car that has clear road ahead
+      let goal = -1, there = 0;                                // the corner the group is heading for, and when the last car so far gets there
+      for (let k = 0; k < m; k++) {
+        const c = run[(from - k + m) % m], o = k ? run[(from - k + 1 + m) % m] : null; if (c.pit || c.state !== 'race') { goal = -1; continue; }
+        const i0 = this.node(c.D), z = this.brakingZone(c, i0); let far = z.apex; if (z.corner < 0) { far = this.straightLeft(i0) + 14; if (far > 130) { goal = -1; continue; } }
+        const at = (i0 + far) & M, chain = o && goal >= 0 && Math.abs(((at - goal + N + 512) & M) - 512) < 6 && this.rel(o, c) < 90, end = chain ? (goal - i0 + N) & M : far; if (!chain) goal = at;
+        let T = this.runTo(c, i0, end, 200);
+        if (chain) {
+          const p = this.pairs[pairKey(c, o)], slot = there + (p && p.wide && t.ref.v[goal] < 64 && this.rel(o, c) < 4.6 ? 0.09 : (LEN + 4.6) / Math.max(12, t.ref.v[goal]));
+          c.late = slot - T; if (c.late > 0.04 && far * ds > 30) { let lo = 12, hi = 95; for (let q = 0; q < 7; q++) { const x = (lo + hi) / 2; if (this.runTo(c, i0, end, x) > slot) lo = x; else hi = x; } c.cap = hi; T = slot; } else T = Math.max(T, slot);
+        }
+        there = T;
+      }
+    },
+    // Seconds from here to a point ahead without going faster than `cap`.
+    runTo(c, i0, n, cap) {
+      const V = this.track.ref.v, ds = this.track.ds; let v = Math.max(6, c.v), T = 0;
+      for (let q = 1; q <= n; q += 2) { const top = Math.min(V[(i0 + q) & M], cap), a = v > top ? -(top < cap ? 45 : 5) : Math.min(13, 950 / v) - 0.0016 * v * v, w = v * v + 4 * a * ds; v = a < 0 && top < cap ? Math.max(top, Math.sqrt(Math.max(36, w))) : a < 0 ? Math.max(cap, Math.sqrt(Math.max(36, w))) : Math.min(top, Math.sqrt(Math.max(36, w))); T += 2 * ds / v; }
+      return T;
     },
 
     drive(run, i, dt) {
@@ -250,6 +288,7 @@
         if (c.lets >= 0 && !this.slow) { const g = this.rel(c, this.cars[c.lets]); if (g > 0.8 * c.v) lim *= 0.9; }      // told to let a team-mate by: ease off until they arrive
         if (c.cruise) lim = this.cruiseLimit(c, lim);
         if (c.flat) { c.flatV = Math.max(48, c.flatV - 7 * dt); lim = Math.min(lim, c.flatV); }                // backs off gently: others are close behind
+        if (c.cap > 0 && c.cap < lim) lim = Math.min(lim, Math.sqrt(Math.max(1, old * old + 2 * (ahead + old * 0.05) * clamp((c.cap - old) / 0.6, -5, 14))));      // a lift, never a stamp on the brakes
         lim = this.behindSafetyCar(c, Math.min(lim, this.traffic(c, f, look, dt)));
       }
       const pit = this.pitDrive(c, run, lim, dt); lim = pit.lim; stop = pit.stop;
@@ -327,5 +366,5 @@
         }
       }
     }
-  });
+  }));
 })(typeof window !== 'undefined' ? window : globalThis);

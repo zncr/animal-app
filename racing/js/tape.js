@@ -27,7 +27,7 @@
 
   /* ---------- saving a race in progress ---------- */
   const SKIP = new Set(['tm', 'plan', 'cond', 'ahead', 'behind', 'near', 'fwd', 'tT', 'tV', 'trace', 'lastTrace', 'cpl', 'name', 'code']);
-  const RACE = ['time', 'green', 'phase', 'passes', 'contacts', 'vsc', 'slow', 'drsD', 'cases', 'clashes', 'orders', 'flag', 'fast', 'rain', 'wet', 'bumps', 'pairs', 'won', 'scUsed'];
+  const RACE = ['time', 'green', 'phase', 'passes', 'contacts', 'vsc', 'slow', 'drsD', 'cases', 'clashes', 'orders', 'flag', 'fast', 'rain', 'wet', 'bumps', 'pairs', 'won', 'scUsed', 'restart'];
   const neat = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1e6) / 1e6 : v;
   RM.packLines = lines => lines.map(l => Array.from(l.n, v => Math.round(v * 1e4)));
   RM.unpackLines = (track, packed) => { const E = RM.entrants(); return packed.map((n, i) => RM.lineFrom(track, Float64Array.from(n, v => v / 1e4), E[i])); };

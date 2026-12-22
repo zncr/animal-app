@@ -1,0 +1,66 @@
+# Pit wall manager
+
+A top-down racing management game. You start your own two-car team in a series that already has 99 seasons of history, and run it over seasons of ten randomly generated circuits: qualifying, tyres, fuel, pit stops, pace, engine, battery, racecraft and team orders on race day; the factory, pit crew, buildings, drivers, juniors and sponsors in between. No build step and no dependencies: open `index.html`, or serve this folder.
+
+| File | What it does |
+| --- | --- |
+| `js/menu.js` | The start screen: the career, settings and how to play. Loads first, so the chosen look is there at once |
+| `js/physics.js` | Car model: downforce, tyre load sensitivity, friction ellipse, drag, power; tyre compounds |
+| `js/track.js` | Random circuit generator, scaled to a lap of about 90 seconds; hills, DRS zones and pit lane |
+| `js/line.js` | How drivers find a racing line in practice, and re-plan the next 390 m live in the race |
+| `js/drive.js` | The driver: steering, pedals, following, passing and running side by side |
+| `js/strategy.js` | Pit strategy solver used by AI teams and the player's engineer |
+| `js/race.js` | The race: starts, laps, DRS, battery, weather, pit stops, the AI pit walls |
+| `js/engineer.js` | The race engineer's strategy calls, which can be wrong |
+| `js/control.js` | Safety car, virtual safety car, contact, damage, punctures, penalties, team orders |
+| `js/quali.js` | The qualifying session |
+| `js/weather.js` | Rain cells drifting on the wind, the forecast and the radar picture |
+| `js/develop.js` | The factory: people and the six areas they work in, special parts and copying them, the cost cap, next year's car, rule changes, pit crew and buildings, for the player and rival teams |
+| `js/people.js` | Drivers: names, form, morale and rivalries, contracts and wages, the market, juniors, sponsor targets, and the winter between seasons |
+| `js/world.js` | The 99 seasons before yours, the calendar and returning circuits, season awards and the record book |
+| `js/tape.js` | Replays, and saving a race in progress |
+| `js/sound.js` | Engine, tyre, wind and rain sound, made in the browser |
+| `js/render.js` | Drawing the circuit and cars |
+| `js/pitwall.js` | The live screen, shared by qualifying, races and replays |
+| `js/office.js` | Screens for founding a team, drivers, pit crew, buildings and the record book |
+| `js/ui.js` | The season: home screen, briefing, results |
+
+Tests: `node --test racing/test/*.test.js` (under a minute). They check acceleration and braking against published F1 figures, run full races while watching for phantom braking, jerky pedals and overlapping cars, check that the field files through the first corners without surging, play whole seasons of development, build a dozen worlds and check their books add up, and cover the start rules, battery boost, tyre damage, the engineer, safety car, damage, penalties, team orders, qualifying, saving, contracts and awards.
+
+## Start screen and settings
+
+The page opens on the start screen: continue, start or reset the one career, change settings, or read how to play. A new career replaces the old one only when its team has been founded. Settings (sound, race length, game speed, light or dark) are stored apart from the career, so a reset keeps them.
+
+Races can be 8, 15 or 25 laps. Everything is tuned for 15; `RM.forRace` in `js/strategy.js` scales tyre wear and fuel burn for each lap so that a set of tyres and a full tank last the same share of the distance. Breakdowns and mistakes are scaled the same way. AI cars stop about 1.2, 1.8 and 2.9 times on average. The length is settled when qualifying has been run.
+
+## The factory
+
+You hire people and share them out, by number or with a slider, over six areas: aerodynamics, engine, grip and brakes, reliability and tyres, pit crew, and next year's car. Upgrades arrive by themselves. The page says in about how many races the next one is due and how likely it is to work; more people make it sooner and likelier. An upgrade that fails is left off the car. A team that is behind in an area gains up to about three and a half times as much from an upgrade as the leader does.
+
+Everyone costs 0.06m a race, parts included, and that counts towards a cost cap of 45m a season. Hiring costs 0.25m a head, outside the cap, as do drivers and buildings. Going over the cap risks a fine, lost points and fewer people next season. Rivals follow the same rules and are caught too.
+
+**Special parts.** Each set of rules has three gaps in it, drawn from twelve parts that gave a real team a step ahead, such as the double diffuser and the F-duct. They are worth about 0.35 to 0.5 s a lap. Over the winter a team may find one, and work on next year's car makes that likelier: about half a team a season under old rules, two or three teams when the rules are new. Everyone else can put people on copying it, which always works and takes about five races.
+
+**Winter.** Most of what a team has found carries over. The rules change in season 3 and every third season after it. Then almost nothing carries over, special parts are forbidden, and work already done on next year's car counts about twice as much.
+
+`RM.income`, `RM.catchUp`, `RM.specialOdds` and `RM.nextGain` in `js/develop.js` set the balance. In simulated careers a well-run new team wins its first race by season 2 about half the time and its first title most often in seasons 4 and 5; one that never touches the factory stays last.
+
+## Race weekends
+
+Race fuel is chosen before qualifying and carried in it. The race starts on the exact set of tyres that did the best qualifying lap, with the wear it has, and with that fuel. If it rains at the start, everyone may choose any tyre.
+
+Each corner of the car has its own tyre with its own wear and temperature. Lock-ups leave flat spots, pushing cold tyres tears them and overheating blisters them. Rubber builds up on the racing line, loose rubber gathers beside it, and rain washes both away.
+
+DRS opens within a second of the car ahead, in marked zones; twisty circuits have more of them. Battery boost works only within a second of a car ahead, so it is for attacking and never for defending.
+
+## The world
+
+A new game simulates 99 seasons on paper: teams come and go, drivers are born, improve, win and retire, and circuits build up lap records and winners. The weakest team then closes and the player's takes its place. Drivers sign for one to three seasons and are paid every race; when a contract ends, better teams choose first. Three or four circuits from earlier seasons return each year.
+
+Seasons saved before any of this keep their team and circuits, and are given a history that leads up to them.
+
+## Notes
+
+Fuel burn and tyre wear are raised to about three times real life so that a race needs one to three stops.
+
+The season is kept in the browser's local storage. A race in progress is saved every 20 seconds of racing and when the page is closed.

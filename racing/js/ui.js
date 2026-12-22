@@ -306,7 +306,7 @@
     show: () => show('menu'),
     career() {
       if (!S || !S.founded) return null; const t = team(S.team), q = !over() && savedRace(), i = Math.min(S.rounds - 1, S.round), c = S.cal && S.cal[i];
-      return { team: t.name, col: t.col, alt: t.alt, season: yr(), seasons: S.year, race: i + 1, races: S.rounds, over: over(), place: S.round ? rankOf(S.team) : 0, money: m1(S.money), at: c ? c.n : '', lap: q ? q.lap : 0, laps: S.laps || RM.LAPS, grid: !!S.grid, fixed: S.grid ? S.laps || RM.LAPS : 0 };
+      return { team: t.name, col: t.col, alt: t.alt, season: yr(), seasons: S.year, race: i + 1, races: S.rounds, over: over(), place: S.round ? rankOf(S.team) : 0, money: m1(Math.abs(S.money)), debt: S.money < -0.05, at: c ? c.n : '', lap: q ? q.lap : 0, laps: S.laps || RM.LAPS, grid: !!S.grid, fixed: S.grid ? S.laps || RM.LAPS : 0 };
     },
     carryOn() { page = 'season'; home(); if (tracks[0] && !demo) startDemo(); },
     begin() { if (S && S.founded) before = S; if (!S || S.founded) S = newSeason(); demo = cur = null; begin(); },

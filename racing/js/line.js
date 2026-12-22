@@ -10,7 +10,7 @@
 (function (root) {
   'use strict';
   const RM = root.RM = root.RM || {};
-  const N = RM.N, M = N - 1, VCAP = 112, RCH = 0.85;
+  const N = RM.N, M = N - 1, VCAP = 105, RCH = 0.85;
 
   const kink = (x, y, a, i, b) => {
     const ax = x[i] - x[a], ay = y[i] - y[a], bx = x[b] - x[i], by = y[b] - y[i], cx = ax + bx, cy = ay + by;
@@ -21,34 +21,36 @@
     const o = Object.assign({ rounds: 5, shy: 0 }, opts), lim = t.lim.map(v => v - o.shy);      // shy: how far this driver stays from the edge of the road
     const n = Float64Array.from(n0), x = new Float64Array(N), y = new Float64Array(N), k = new Float64Array(N), ds = new Float64Array(N);
     const E = new Float64Array(N), F = new Float64Array(N), C = new Float64Array(N), V = t.kv, Z = t.sl;
-    const put = i => { x[i] = t.x[i] + n[i] * t.nx[i]; y[i] = t.y[i] + n[i] * t.ny[i]; };
-    const geo = i => { const b = (i + 1) & M; k[i] = kink(x, y, (i - 1) & M, i, b); ds[i] = Math.hypot(x[b] - x[i], y[b] - y[i]); };
-    const back = i => { const j = (i + 1) & M; if (C[i] <= E[j]) return C[i]; const w = Math.sqrt(E[j] * E[j] + 2 * RM.brakeAcc(car, E[j], k[j], V[j], Z[j]) * ds[i]); return w < C[i] ? w : C[i]; };
-    const fwd = i => { const w = Math.sqrt(Math.max(9, F[i] * F[i] + 2 * RM.driveAcc(car, F[i], k[i], null, V[i], Z[i]) * ds[i])), j = (i + 1) & M; return w < E[j] ? w : E[j]; };
+    const tx = t.x, ty = t.y, tnx = t.nx, tny = t.ny, corner = RM.cornerSpeed, brake = RM.brakeAcc, drive = RM.driveAcc;
+    const put = i => { x[i] = tx[i] + n[i] * tnx[i]; y[i] = ty[i] + n[i] * tny[i]; };
+    const geo = i => { const b = (i + 1) & M, dx = x[b] - x[i], dy = y[b] - y[i]; k[i] = kink(x, y, (i - 1) & M, i, b); ds[i] = Math.sqrt(dx * dx + dy * dy); };
+    const back = i => { const j = (i + 1) & M; if (C[i] <= E[j]) return C[i]; const w = Math.sqrt(E[j] * E[j] + 2 * brake(car, E[j], k[j], V[j], Z[j]) * ds[i]); return w < C[i] ? w : C[i]; };
+    const fwd = i => { const w = Math.sqrt(Math.max(9, F[i] * F[i] + 2 * drive(car, F[i], k[i], null, V[i], Z[i]) * ds[i])), j = (i + 1) & M; return w < E[j] ? w : E[j]; };
     // time over one step, plus a small charge for snapping the steering from one lock to the other
     const cost = i => { const j = (i + 1) & M, v = (F[i] + F[j]) / 2, jerk = v * v * (k[j] - k[i]) / 25; return ds[i] / v + jerk * jerk * 0.06; };
     const full = () => {
       for (let i = 0; i < N; i++) put(i);
       for (let i = 0; i < N; i++) geo(i);
-      for (let i = 0; i < N; i++) { C[i] = RM.cornerSpeed(car, k[i], V[i]); E[i] = C[i]; }
+      for (let i = 0; i < N; i++) { C[i] = corner(car, k[i], V[i]); E[i] = C[i]; }
       for (let q = 2 * N - 1; q >= 0; q--) E[q & M] = back(q & M);
       F.set(E); for (let q = 0; q < 2 * N; q++) F[(q + 1) & M] = fwd(q & M);
       let s = 0; for (let i = 0; i < N; i++) s += cost(i); return s;
     };
     let total = full();
-    const save = [n, x, y, k, ds, E, F, C].map(a => [a, new Float64Array(N)]);
-    const step = {};
+    // the last accepted line, copied node by node: eight plain arrays, because this runs a million times
+    const nS = new Float64Array(N), xS = new Float64Array(N), yS = new Float64Array(N), kS = new Float64Array(N), dS = new Float64Array(N), ES = new Float64Array(N), FS = new Float64Array(N), CS = new Float64Array(N);
+    const keep = q => { q &= M; nS[q] = n[q]; xS[q] = x[q]; yS[q] = y[q]; kS[q] = k[q]; dS[q] = ds[q]; ES[q] = E[q]; FS[q] = F[q]; CS[q] = C[q]; };
+    const undo = (a, b) => { for (let i = a; i <= b; i++) { const q = i & M; n[q] = nS[q]; x[q] = xS[q]; y[q] = yS[q]; k[q] = kS[q]; ds[q] = dS[q]; E[q] = ES[q]; F[q] = FS[q]; C[q] = CS[q]; } };
+    const step = {}, bump = {};
     /* Try moving a bump of half-width h centred on node i by d metres. Only the affected stretch is
      * re-simulated: back to where braking is unchanged, forward to where speed has converged. */
     const attempt = (i, h, d) => {
-      const a = i - h, b = i + h; let lo = a - 1, hi = b + 1;
-      const keep = (q) => { q &= M; for (const [src, dst] of save) dst[q] = src[q]; };
-      const undo = () => { for (let q = lo - 1; q <= hi + 1; q++) { const j = q & M; for (const [src, dst] of save) src[j] = dst[j]; } };
+      const a = i - h, b = i + h, B = bump[h] || (bump[h] = Float64Array.from({ length: 2 * h + 1 }, (_, q) => { const c = Math.cos((q - h) / h * Math.PI / 2); return c; })); let lo = a - 1, hi = b + 1;
       for (let q = lo - 1; q <= hi + 1; q++) keep(q);
       let old = 0, now = 0, moved = false;
-      for (let q = a + 1; q < b; q++) { const j = q & M, c = Math.cos((q - i) / h * Math.PI / 2), v = Math.max(-lim[j], Math.min(lim[j], n[j] + d * c * c)); if (v !== n[j]) { n[j] = v; put(j); moved = true; } }
+      for (let q = a + 1; q < b; q++) { const j = q & M, c = B[q - a], w = lim[j], u = n[j] + d * c * c, v = u > w ? w : u < -w ? -w : u; if (v !== n[j]) { n[j] = v; put(j); moved = true; } }
       if (!moved) return 0;
-      for (let q = a - 1; q <= b; q++) { const j = q & M; geo(j); C[j] = RM.cornerSpeed(car, k[j], V[j]); }
+      for (let q = a - 1; q <= b; q++) { const j = q & M; geo(j); C[j] = corner(car, k[j], V[j]); }
       for (let q = b; ; q--) {
         const j = q & M; if (q < lo) { lo = q; keep(q - 1); }
         const e = back(j), same = q < a - 1 && Math.abs(e - E[j]) < 1e-6; E[j] = e; if (same || b - q > 300) break;
@@ -58,10 +60,9 @@
         const f = fwd(q & M), same = q > b && Math.abs(f - F[j]) < 1e-5; F[j] = f; if (same || q - lo > 700) break;
       }
       for (let q = lo; q < hi; q++) now += cost(q & M);
-      const Fs = save[6][1], ks = save[3][1], dss = save[4][1];
-      for (let q = lo; q < hi; q++) { const u = q & M, w = (q + 1) & M, v = (Fs[u] + Fs[w]) / 2, jerk = v * v * (ks[w] - ks[u]) / 25; old += dss[u] / v + jerk * jerk * 0.06; }
+      for (let q = lo; q < hi; q++) { const u = q & M, w = (q + 1) & M, v = (FS[u] + FS[w]) / 2, jerk = v * v * (kS[w] - kS[u]) / 25; old += dS[u] / v + jerk * jerk * 0.06; }
       if (now < old - 1e-6) return old - now;
-      undo(); return 0;
+      undo(lo - 1, hi + 1); return 0;
     };
     const run = round => {
       for (const h of o.bumps || [18, 10, 6, 4]) {
@@ -112,18 +113,17 @@
       out[0] = n0; out[1] = n1;                                // where the car is and where it points
       d0.fill(0); d1.fill(0); d2.fill(0); rhs.fill(0);
       // unknowns are q = 2..H-1; q < 2 and q >= H are fixed
-      const fixed = q => q < 2 ? (q < 0 ? m1 : out[q]) : q >= H ? h[(i0 + q) & M] : null;
+      const tx = t.x, ty = t.y, tnx = t.nx, tny = t.ny, hx = this.hx, hy = this.hy;
       for (let c = 1; c <= H; c++) {
-        const j = (i0 + c) & M, a = (j - 1) & M, b = (j + 1) & M;
-        let rx = t.x[a] - 2 * t.x[j] + t.x[b] - beta * this.hx[j], ry = t.y[a] - 2 * t.y[j] + t.y[b] - beta * this.hy[j];
-        const gx = [t.nx[a], -2 * t.nx[j], t.nx[b]], gy = [t.ny[a], -2 * t.ny[j], t.ny[b]];
-        for (let u = 0; u < 3; u++) { const f = fixed(c - 1 + u); if (f !== null) { rx += f * gx[u]; ry += f * gy[u]; } }
-        for (let u = 0; u < 3; u++) {
-          const p = c - 1 + u; if (p < 2 || p >= H) continue;
-          rhs[p] -= rx * gx[u] + ry * gy[u]; d0[p] += gx[u] * gx[u] + gy[u] * gy[u];
-          if (u < 2 && p + 1 < H) d1[p] += gx[u] * gx[u + 1] + gy[u] * gy[u + 1];
-          if (u < 1 && p + 2 < H) d2[p] += gx[u] * gx[u + 2] + gy[u] * gy[u + 2];
-        }
+        const j = (i0 + c) & M, a = (j - 1) & M, b = (j + 1) & M, x0 = tnx[a], x1 = -2 * tnx[j], x2 = tnx[b], y0 = tny[a], y1 = -2 * tny[j], y2 = tny[b];
+        let rx = tx[a] - 2 * tx[j] + tx[b] - beta * hx[j], ry = ty[a] - 2 * ty[j] + ty[b] - beta * hy[j];
+        const p = c - 1, q = c, r = c + 1, fp = p < 2 || p >= H, fq = q < 2 || q >= H, fr = r >= H;
+        if (fp) { const f = p < 2 ? out[p] : h[(i0 + p) & M]; rx += f * x0; ry += f * y0; }
+        if (fq) { const f = q < 2 ? out[q] : h[(i0 + q) & M]; rx += f * x1; ry += f * y1; }
+        if (fr) { const f = h[(i0 + r) & M]; rx += f * x2; ry += f * y2; }
+        if (!fp) { rhs[p] -= rx * x0 + ry * y0; d0[p] += x0 * x0 + y0 * y0; if (!fq) d1[p] += x0 * x1 + y0 * y1; if (!fr) d2[p] += x0 * x2 + y0 * y2; }
+        if (!fq) { rhs[q] -= rx * x1 + ry * y1; d0[q] += x1 * x1 + y1 * y1; if (!fr) d1[q] += x1 * x2 + y1 * y2; }
+        if (!fr) { rhs[r] -= rx * x2 + ry * y2; d0[r] += x2 * x2 + y2 * y2; }
       }
       for (let p = 2; p < H; p++) { const w = mu * (beta < 1 ? 0.15 : 1); d0[p] += w; rhs[p] += w * h[(i0 + p) & M]; }
       const act = this.act || (this.act = new Int8Array(H + 4)); act.fill(0);
@@ -152,23 +152,27 @@
     pace(i0, path, cond, v, now, write) {
       const t = this.t, h = this.home.n, X = this.X || (this.X = new Float64Array(H + 4)), Y = this.Y || (this.Y = new Float64Array(H + 4));
       const K = this.K || (this.K = new Float64Array(H + 4)), S = this.S || (this.S = new Float64Array(H + 4)), E = this.E || (this.E = new Float64Array(H + 4)), T = this.T || (this.T = new Float64Array(H + 4)), V = this.V || (this.V = new Float64Array(H + 4));
-      for (let q = 0; q < H; q++) { const j = (i0 + q) & M; X[q] = t.x[j] + path[q] * t.nx[j]; Y[q] = t.y[j] + path[q] * t.ny[j]; }
-      for (let q = 0; q < H - 1; q++) S[q] = Math.hypot(X[q + 1] - X[q], Y[q + 1] - Y[q]); S[H - 1] = t.ds;
+      const tx = t.x, ty = t.y, tnx = t.nx, tny = t.ny, kv = t.kv, sl = t.sl, env = this.home.env, PH = RM.PH, G = PH.G;
+      for (let q = 0; q < H; q++) { const j = (i0 + q) & M; X[q] = tx[j] + path[q] * tnx[j]; Y[q] = ty[j] + path[q] * tny[j]; }
+      for (let q = 0; q < H - 1; q++) { const dx = X[q + 1] - X[q], dy = Y[q + 1] - Y[q]; S[q] = Math.sqrt(dx * dx + dy * dy); } S[H - 1] = t.ds;
       for (let q = 1; q < H - 1; q++) K[q] = kink(X, Y, q - 1, q, q + 1); K[0] = K[1]; K[H - 1] = this.home.k[(i0 + H - 1) & M];
-      const g = cond.grip, loose = cond.loose, plan = g * 0.982;                     // drivers aim just inside the limit, so there is something left to correct with
+      // cornerSpeed, brakeAcc and driveAcc of physics.js, written out: this is where a race spends its time
+      const g = cond.grip, loose = cond.loose, plan = g * 0.982, m = cond.mass, A = m * G, dn = RM.HALF_RHO * PH.ClA * cond.aero, dr = RM.HALF_RHO * PH.CdA * cond.drag, ls = PH.loadSens, bs = PH.brakeShare * cond.brake, ts = PH.tractionShare * cond.trac, pw = PH.power * cond.power, a0 = 1 + ls - ls * A / 7350, least = 0.35 * m * G, roll = PH.roll * G;      // drivers aim just inside the limit, so there is something left to correct with
       for (let q = H - 1; q >= 0; q--) {
-        const off = Math.abs(path[q] - h[(i0 + q) & M]); cond.grip = plan * (1 - (loose ? 0.004 + 0.016 * loose[((i0 + q) & M) >> 3] : 0.010) * Math.min(1, off / 3.5));     // less grip off line, and less still where loose rubber has gathered
-        const ks = q > 0 && q < H - 1 ? (K[q - 1] + 2 * K[q] + K[q + 1]) / 4 : K[q];
-        const j = (i0 + q) & M, j1 = (j + 1) & M; let c = RM.cornerSpeed(cond, ks, t.kv[j]);
-        if (q === H - 1) c = Math.min(c, this.home.env[(i0 + q) & M]);
-        else if (c > E[q + 1]) c = Math.min(c, Math.sqrt(E[q + 1] * E[q + 1] + 2 * RM.brakeAcc(cond, E[q + 1], K[q + 1], t.kv[j1], t.sl[j1]) * S[q]));
+        const j = (i0 + q) & M, off = Math.abs(path[q] - h[j]), grip = plan * (1 - (loose ? 0.004 + 0.016 * loose[j >> 3] : 0.010) * Math.min(1, off / 3.5));     // less grip off line, and less still where loose rubber has gathered
+        const ks = Math.abs(q > 0 && q < H - 1 ? (K[q - 1] + 2 * K[q] + K[q + 1]) / 4 : K[q]); let c = VCAP; const m0 = PH.mu * grip;
+        if (ks >= 1e-4) { const B = dn + m * kv[j], b = ls * B / 7350, qa = m0 * B * b, qb = m * ks - m0 * (B * a0 - A * b), qc = -m0 * A * a0, x = Math.abs(qa) < 1e-12 ? -qc / qb : 2 * -qc / (qb + Math.sqrt(Math.max(0, qb * qb - 4 * qa * qc))); c = !(x > 0) || x > VCAP * VCAP ? VCAP : Math.sqrt(x); }
+        if (q === H - 1) c = Math.min(c, env[j]);
+        else if (c > E[q + 1]) {
+          const j1 = (j + 1) & M, v = E[q + 1], load = Math.max(least, A + (dn + m * kv[j1]) * v * v), p = m0 * (1 - ls * (load / 7350 - 1)) * load / m, u = Math.min(1, v * v * Math.abs(K[q + 1]) / p);
+          c = Math.min(c, Math.sqrt(v * v + 2 * (bs * p * Math.sqrt(1 - u * u) + dr * v * v / m + G * sl[j1]) * S[q]));
+        }
         E[q] = c;
       }
-      cond.grip = g;
-      T[0] = now; V[0] = Math.max(4, v);
+      const mg = PH.mu * g; T[0] = now; V[0] = Math.max(4, v);
       for (let q = 0; q < H - 1; q++) {
-        const w = Math.sqrt(Math.max(16, V[q] * V[q] + 2 * RM.driveAcc(cond, V[q], K[q], null, t.kv[(i0 + q) & M], t.sl[(i0 + q) & M]) * S[q]));
-        V[q + 1] = Math.max(4, Math.min(w, Math.max(E[q + 1], V[q] - 3))); T[q + 1] = T[q] + 2 * S[q] / (V[q] + V[q + 1]);
+        const j = (i0 + q) & M, w = V[q], load = Math.max(least, A + (dn + m * kv[j]) * w * w), p = mg * (1 - ls * (load / 7350 - 1)) * load / m, u = Math.min(1, w * w * Math.abs(K[q]) / p), a = Math.min(ts * p * Math.sqrt(1 - u * u), pw / Math.max(w, 8) / m) - dr * w * w / m - roll - G * sl[j];
+        V[q + 1] = Math.max(4, Math.min(Math.sqrt(Math.max(16, w * w + 2 * a * S[q])), Math.max(E[q + 1], w - 3))); T[q + 1] = T[q] + 2 * S[q] / (w + V[q + 1]);
       }
       if (write) for (let q = 0; q < H; q++) { const j = (i0 + q) & M; this.n[j] = path[q]; if (q) this.k[j] = q < H - 1 ? (K[q - 1] + 2 * K[q] + K[q + 1]) / 4 : K[q]; this.str[j] = S[q] / t.ds; this.env[j] = E[q]; this.at[j] = T[q]; }
       if (write) for (let q = 0; q < 6; q++) { const j = (i0 + H + q) & M; this.n[j] = h[j]; }

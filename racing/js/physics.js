@@ -15,7 +15,9 @@
     burnPerJ: 1.62e-7,        // kg of fuel per joule: raised about 3x so a 15-lap race needs refuelling
     tank: 74, rig: 9.0        // kg, kg/s (12 L/s at 0.75 kg/L, the 1994-2009 FIA rig rate)
   };
-  RM.refCar = () => ({ mass: PH.dry + 30, grip: 0.985, power: 1, aero: 1, drag: 1 });
+  RM.refCar = () => ({ mass: PH.dry + 30, grip: 0.985, power: 1, aero: 1, drag: 1, brake: 1, trac: 1 });
+  // A team's car as the model wants it: `mass` over the dry weight, `grip` from driver, tyres and road, `boost` on engine power.
+  RM.carSpec = (tm, mass, grip, boost) => ({ mass: PH.dry + mass, grip: tm.grip * grip, power: tm.power * (boost || 1), aero: tm.aero, drag: tm.drag, brake: tm.brake, trac: tm.trac });
 
   /* `kv` is how sharply the road curves up (+, a dip) or down (-, a crest) in 1/m, and `sl` is the
    * gradient (+ uphill). A dip presses the car into the road, a crest unloads it. */
@@ -36,12 +38,12 @@
   }
   const brakeAcc = (c, v, k, kv, sl) => {
     const p = peak(c, v, kv), u = Math.min(1, v * v * Math.abs(k) / p);
-    return PH.brakeShare * p * Math.sqrt(1 - u * u) + HALF_RHO * PH.CdA * c.drag * v * v / c.mass + G * (sl || 0);
+    return PH.brakeShare * c.brake * p * Math.sqrt(1 - u * u) + HALF_RHO * PH.CdA * c.drag * v * v / c.mass + G * (sl || 0);
   };
   // Forward acceleration at full throttle; returns net a and the drive force used.
   const driveAcc = (c, v, k, out, kv, sl) => {
     const p = peak(c, v, kv), u = Math.min(1, v * v * Math.abs(k) / p);
-    const grip = PH.tractionShare * p * Math.sqrt(1 - u * u), eng = PH.power * c.power / Math.max(v, 8) / c.mass;
+    const grip = PH.tractionShare * c.trac * p * Math.sqrt(1 - u * u), eng = PH.power * c.power / Math.max(v, 8) / c.mass;
     const a = Math.min(grip, eng);
     if (out) out.drive = a;
     return a - HALF_RHO * PH.CdA * c.drag * v * v / c.mass - PH.roll * G - G * (sl || 0);

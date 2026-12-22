@@ -22,3 +22,20 @@ test('starts: the field files into the first two corners without surging', () =>
   const worst = Math.min(...slow), mean = slow.reduce((a, b) => a + b, 0) / slow.length; console.log(`  bursts ${(n / cars).toFixed(2)} a car, contacts ${(hits / 10).toFixed(1)} a start, slowest car at turn 1 ${(mean * 100).toFixed(0)}% of the quickest, at worst ${(worst * 100).toFixed(0)}%`);
   assert.ok(n / cars < 0.5, 'cars do not surge and brake: ' + (n / cars).toFixed(2)); assert.ok(hits / 10 < 5, 'starts are mostly clean'); assert.ok(mean > 0.5, 'the back of the field keeps moving');
 });
+test('a queue under caution flows through a hairpin without cars running into each other', () => {
+  for (const style of [1, 2]) {
+    const t = RM.makeTrack(762, { style }), R = new RM.Race({ track: t, lines: RM.entrants().map(() => t.line), laps: 15, seed: 2, grid: RM.entrants().map(e => e.id), weather: { rain: () => 0, chance: () => 0 }, playerTeam: -1 }); R.neutralise = () => {};
+    while (R.time < 150) R.step(); const n = R.contacts; R.callSafetyCar(); while (R.sc && R.time < 420) R.step(); assert.ok(R.time < 420, 'it ends'); assert.ok(R.contacts - n <= 2, `style ${style}: ${R.contacts - n} touches behind the safety car`);
+  }
+});
+test('cars leaving the pits make the first corner, and a busy pit lane is not a trap', () => {
+  const t = RM.makeTrack(432161, { style: 1 }), R = new RM.Race({ track: t, lines: RM.entrants().map(() => t.line), laps: 15, seed: 9, grid: RM.entrants().map(e => e.id), weather: { rain: () => 0, chance: () => 0 }, playerTeam: -1 }); R.neutralise = () => {}; let wide = 0; const f = R.strike.bind(R); R.strike = c => { if (c.D % t.L < 600) wide++; f(c); };
+  while (R.time < 200) R.step(); for (const c of R.cars) if (c.state === 'race' && !c.pit) c.order = { tyre: 'H', fuelLaps: 8 }; while (R.time < 420) R.step();      // everyone at once, as when the rain comes
+  assert.ok(R.cars.filter(c => c.stops).length > 14); assert.ok(wide <= 2, wide + ' ran wide at turn 1'); assert.ok(R.cars.filter(c => c.pens.some(p => /unsafe/.test(p.why))).length <= 4, 'unsafe releases are rare');
+});
+test('pit lane: with everyone in at once nobody gets stuck, misses the box or parks inside a team-mate', () => {
+  const t = RM.makeTrack(309, { style: 1 }), R = new RM.Race({ track: t, lines: RM.entrants().map(() => t.line), laps: 8, seed: 2, grid: RM.entrants().map(e => e.id), weather: { rain: () => 0, chance: () => 0 }, playerTeam: -1 }); R.neutralise = () => {}; let miss = 0, same = 0; const was = {};
+  while (R.phase !== 'over' && R.time < 1300) { R.step(); if (Math.abs(R.time % 300 - 150) < 0.03) for (const c of R.cars) if (c.state === 'race' && !c.pit) c.order = { tyre: 'H', fuelLaps: 5 };
+    for (const c of R.cars) { const s = !!(c.pit && c.pit.phase === 'stop'), m = R.cars[c.id ^ 1]; if (s && !was[c.id]) miss = Math.max(miss, Math.abs(R.x(c) - t.pit.boxX(c.team))); was[c.id] = s; if (c.id < m.id && c.pit && m.pit && Math.abs(R.rel(c, m)) < 4.8 && Math.abs(c.n - m.n) < 1.5) same += RM.DT; } }
+  assert.equal(R.phase, 'over', 'the race ends'); assert.ok(miss < 1, 'missed a box by ' + miss.toFixed(1)); assert.ok(same < 5, `team-mates overlapped for ${same.toFixed(1)} s`); assert.ok(Math.max(...R.cars.map(c => c.lastStop || 0)) < 40, 'nobody waits forever');
+});

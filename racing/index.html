@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pit wall manager</title>
-<meta name="claude:search" content="A motor racing management game. You run a two-car open-wheel team from the pit wall over seasons of five randomly generated circuits: send cars out in qualifying, then choose tyres, fuel loads, pit stops, pace, engine, battery boost and team orders while 20 cars race live in a top-down view, with a safety car, damage, penalties, rain radar, engine sound and replays. Between races you develop the car, sign drivers and meet sponsor targets. Bright trackside scenery with TV-style timing graphics. Similar to a Formula 1 manager or race strategy simulator.">
+<meta name="claude:search" content="A motor racing management game. You run a two-car open-wheel team from the pit wall over seasons of eight randomly generated circuits: send cars out in qualifying, then choose tyres, fuel loads, pit stops, pace, engine, battery boost and team orders while 20 cars race live in a top-down view, with a safety car, damage, penalties, rain radar, engine sound and replays. Between races you put engineers on new car parts that may or may not work, within a cost cap, plan next year's car, sign drivers and meet sponsor targets. Bright trackside scenery with TV-style timing graphics. Similar to a Formula 1 manager or race strategy simulator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -14,7 +14,7 @@
     <canvas id="demo" aria-hidden="true"></canvas>
     <div class="title">
       <h1>Pit wall manager</h1>
-      <p id="heroText">Two cars, five circuits nobody has raced before. You make the calls and your drivers do the rest.</p>
+      <p id="heroText">Two cars, eight circuits nobody has raced before. You make the calls and your drivers do the rest.</p>
       <div class="row"><button id="go" class="main">Go to race 1</button><button id="again" class="ghost" hidden>Restart the weekend</button></div>
     </div>
   </section>
@@ -27,7 +27,7 @@
       <div><h2 id="teamH">Your team</h2><p class="note" id="teamNote">Pick before the first race. Top teams have faster cars; the lower ones are a harder job.</p><div id="teams" class="teams"></div><p class="note" id="goal" hidden></p><section id="news" hidden></section></div>
       <div><h2>Championships</h2><div id="table"></div></div>
     </div>
-    <p class="foot"><button id="fresh">New season with five new circuits</button><span id="freshAsk" hidden>This ends your current season. <button id="freshYes">Start again</button> <button id="freshNo">Keep playing</button></span></p>
+    <p class="foot"><button id="fresh">New season with eight new circuits</button><span id="freshAsk" hidden>This ends your current season. <button id="freshYes">Start again</button> <button id="freshNo">Keep playing</button></span></p>
   </section>
 </main>
 
@@ -41,6 +41,7 @@
       <h2 class="gh">Grid</h2><p id="bNoGrid" class="note">Decided in qualifying: twelve minutes, three sets of tyres for each car, best lap counts.</p><ol id="bGrid" class="grid"></ol></section>
     <section class="prep">
       <div id="prac"><h2>Practice</h2><p id="pracT"></p><progress id="pracP" max="20" value="0"></progress></div>
+      <div id="bParts" hidden></div>
       <h2>Weather</h2><div class="wxrow"><canvas id="bRadar" class="scope" role="img" aria-label="Rain radar around the circuit"></canvas><div><p id="bOut"></p><div id="bWx" class="wx"></div><p id="bWxN" class="wxnote"></p><p id="bQx" class="wxnote"></p><label class="when" for="bWhen"><span id="bWhenT">Radar now</span><input id="bWhen" type="range" min="0" max="14" value="0"></label></div></div>
       <h2>Sponsor target</h2><p id="bDealN" class="note"></p><div id="bDeals" class="deals"></div>
       <div id="bStart"><h2>Starting strategy</h2><div id="bCars" class="setup"></div></div>

@@ -13,7 +13,7 @@ test('safety car: bunches the field, nobody passes, racing resumes', () => {
     for (const c of R.cars) if (c.state === 'race' && !c.pit && Math.abs(R.rel(R.sc, c)) < RM.CAR_LEN && Math.abs(c.n - R.sc.n) < 1.5) hit++;
   }
   assert.ok(R.sc && R.sc.phase === 'leave', 'it comes in'); assert.ok(low < before * 0.7, `field closes up: ${before.toFixed(0)} m to ${low.toFixed(0)} m`); assert.equal(hit, 0, 'nobody drives into it'); assert.ok(R.passes - passes <= 1, 'no passing behind it');
-  run(R, 30); assert.equal(R.sc, null); assert.equal(R.slow, null); assert.ok(R.cars.filter(c => c.v > 40).length > 8, 'back at speed');
+  run(R, 30); assert.equal(R.sc, null); assert.equal(R.slow, null); const pace = R.cars.filter(c => c.state === 'race' && !c.pit).map(c => c.v / t.ref.v[R.node(c.D)]).sort((a, b) => a - b); assert.ok(pace.length > 8 && pace[0] > 0.6 && pace[pace.length >> 1] > 0.88, `back at speed: ${pace.map(x => x.toFixed(2))}`);      // against what is normal at that spot
 });
 
 test('damage and penalties cost time, and stops put them right', () => {

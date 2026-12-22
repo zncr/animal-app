@@ -24,7 +24,7 @@
 
   // Where each seat ought to finish at this circuit, on car and driver alone. 1 is best.
   RM.expected = function (track) {
-    const s = RM.entrants().map(e => { const c = RM.CARS[e.team]; return { id: e.id, t: RM.lapSim(track, track.line, { mass: RM.PH.dry + 30, grip: 0.985 * c.grip * (0.976 + 0.026 * (e.skill - 0.7) / 0.3), power: c.power, aero: c.aero, drag: 1 }).time }; }).sort((a, b) => a.t - b.t);
+    const s = RM.entrants().map(e => { const c = RM.CARS[e.team]; return { id: e.id, t: RM.lapSim(track, track.line, RM.carSpec(c, 30, 0.985 * RM.driverGrip(e.skill))).time }; }).sort((a, b) => a.t - b.t);
     const out = []; s.forEach((q, i) => { out[q.id] = i + 1; }); return out;
   };
 
@@ -97,6 +97,5 @@
     }
     for (const k in P.people) { const d = P.people[k]; if (d.rival && !P.people[d.rival]) { d.rival = null; d.heat = 0; } } P.free.sort((a, b) => P.people[b].skill - P.people[a].skill); while (P.free.length > 9) delete P.people[P.free.pop()]; RM.seat(P); return news;
   };
-  RM.carryOver = dev => dev.map(d => ({ level: d.level.map(l => Math.floor(l / 2)), add: d.add.map((a, k) => d.level[k] ? a * Math.floor(d.level[k] / 2) / d.level[k] : 0) }));      // new rules each year: half of the work still counts
   RM.seat(null);
 })(typeof window !== 'undefined' ? window : globalThis);

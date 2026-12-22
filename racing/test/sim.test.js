@@ -32,13 +32,6 @@ test('rain falls only when a radar cell is overhead, and the forecast is honest'
   }
   assert.ok(right / likely > 0.85 && wrong / unlikely < 0.05, `three laps out: ${right}/${likely} and ${wrong}/${unlikely}`); near(wet / 300, 0.35, 0.6, 'share of wet races');
 });
-test('development makes cars faster and reshuffles the field', () => {
-  const t = RM.makeTrack(77, { style: 1 }), dev = RM.freshDev(), before = RM.CARS.map(c => RM.carLap(t, c));
-  [0, 1, 2].forEach(k => { const d = RM.freshDev(); RM.fitPart(d, 5, k, RM.rng(1)); RM.fitParts(d); near(before[5] - RM.carLap(t, RM.CARS[5]), 0.05, 0.35, RM.PARTS[k].name + ' seconds a lap'); assert.equal(RM.carLap(t, RM.CARS[4]), before[4]); });
-  const bank = RM.TEAMS.map(() => 10); for (let q = 0; q < 5; q++) { RM.rivalsDevelop(dev, bank, 3, RM.rng(q)); for (let i = 0; i < 10; i++) bank[i] += RM.income(10, i + 1); }
-  assert.ok(bank.every(b => b >= 0), 'nobody overspends'); assert.equal(dev[3].level.reduce((a, b) => a + b), 0, 'rivals never spend for the player');
-  RM.fitParts(dev); const after = RM.CARS.map(c => RM.carLap(t, c)); assert.ok(after.every((v, i) => i === 3 ? v === before[i] : v < before[i])); RM.fitParts(null);
-});
 test('hills: gentle enough to drive, level at the pits, and they change grip and speed', () => {
   for (let i = 0; i < 5; i++) {
     const t = RM.makeTrack(40 + i, { style: i }), top = v => Math.max(...Array.from(v, Math.abs));

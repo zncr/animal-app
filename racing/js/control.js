@@ -27,17 +27,19 @@
       const t = this.track; this.scUsed = true; this.sc = { phase: 'wait', D: 0, n: t.pitSign * (t.width / 2 + 7), v: 0, psi: 0, pD: 0, pn: 0, pp: 0, t0: this.time, caught: false, free: [] };
       this.sc.D = this.sc.pD = t.pit.b - 40; this.sc.pn = this.sc.n; this.say('Safety car. Slow down, no overtaking. The field will bunch up behind it.', 'flag');
     },
+    // Seconds between cars under caution: enough for daylight at the slowest corner on the circuit, so that a queue flows through it instead of bunching up. Opened as the field slows.
+    queueGap(k, u) { const t = this.track; if (!t.crawl) t.crawl = Math.min(...t.ref.v); return 0.3 + (clamp((LEN + 5) / (t.crawl * k), 0.5, 1.2) - 0.3) * u; },
     caution(dt) {
       if (this.sc) this.stepSafetyCar(dt);
       const V = this.vsc; if (!V) return;
       if (this.time > V.until) { V.end = V.end || (this.say('Virtual safety car ending. Racing again.', 'flag'), this.time); if (this.time > V.end + 2) { this.vsc = this.slow = null; return; } }
       const u = V.end ? 1 - (this.time - V.end) / 2 : clamp((this.time - V.t0) / 5, 0, 1);      // eased in and out, so nobody stamps on the brakes
-      this.slow = { k: 1 - 0.30 * u, top: 95 - 38 * u, gap: 0.5 };
+      this.slow = { k: 1 - 0.30 * u, top: 95 - 38 * u, gap: this.queueGap(0.70, u) };
     },
     stepSafetyCar(dt) {
       const S = this.sc, t = this.track, L = t.L, P = t.pit; S.pD = S.D; S.pn = S.n; S.pp = S.psi;
       const lead = this.order.find(c => c.state === 'race' && !c.pit), u = S.phase === 'leave' ? 1 - (this.time - S.green) / 2 : clamp((this.time - S.t0) / 5, 0, 1);
-      this.slow = u > 0 ? { k: 1 - 0.17 * u, top: 95 - 23 * u, gap: 0.5 } : null;
+      this.slow = u > 0 ? { k: 1 - 0.17 * u, top: 95 - 23 * u, gap: this.queueGap(0.75, u) } : null;
       if (S.phase === 'wait' && !S.off && this.time - S.t0 > 130) { S.off = true; this.restart = this.time; this.say('The track is clear and the safety car is not needed. Green flag!', 'flag'); }
       if (!lead || this.flag || S.off) { if (S.phase !== 'leave') { S.phase = 'leave'; S.green = this.time; } if (this.time > S.green + 3) this.sc = this.slow = null; return; }
       if (S.phase === 'wait') {

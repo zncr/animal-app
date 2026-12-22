@@ -130,7 +130,8 @@
         }
       }
       // leaving the pits: stay by the pit wall until the first corner approaches; everyone else gives that lane room
-      if (c.join > 0) { busy = true; for (let q = 2; q < Math.min(zone.d, 60); q++) if (t.pitSign > 0) P.lo[q] = Math.max(P.lo[q], lim - 1.0); else P.hi[q] = Math.min(P.hi[q], -lim + 1.0); }
+      if (c.join <= 0 || zone.d <= 2) c.lane = false;             // once it has, for good: the next zone found is the second corner's
+      if (c.lane) { busy = true; for (let q = 2; q < Math.min(zone.d, 60); q++) if (t.pitSign > 0) P.lo[q] = Math.max(P.lo[q], lim - 1.0); else P.hi[q] = Math.min(P.hi[q], -lim + 1.0); }
       for (const o of c.fwd) if (o.join > 0 && !(c.join > 0)) { busy = true; const g = Math.max(2, Math.floor((this.rel(o, c) - 20) / ds)); for (let q = g; q < Math.min(H - 4, g + 60); q++) if (t.pitSign > 0) P.hi[q] = Math.min(P.hi[q], lim - 4.2); else P.lo[q] = Math.max(P.lo[q], -lim + 4.2); }
       { const S = this.sc; if (S && S.phase === 'lead' && (!S.caught || S.free.includes(c.id))) { const g = this.rel(S, c); if (g > -LEN && g < 200) { busy = true; for (let q = Math.max(2, Math.floor((g - 30) / ds)); q < Math.min(H - 4, (g + 40) / ds); q++) if (t.pitSign > 0) P.hi[q] = Math.min(P.hi[q], lim - 3.6); else P.lo[q] = Math.max(P.lo[q], -lim + 3.6); } } }      // pass the safety car on the side it leaves free
       // off the line: keep to your own side until up to speed
@@ -165,7 +166,7 @@
             const from = Math.max(3, Math.round(Math.max(6, Math.min(now - LEN - 1, c.v * 0.55)) / ds)), must = Math.min(zone.turn, from + Math.round((on ? 0.8 : 1.6) * c.v / ds)), till = Math.min(H - 4, zone.d * ds / v < 2.5 ? zone.turn + 2 : from + Math.round(2.6 * c.v / ds)); let fits = true, shut = false;
             for (let q = from; q < till; q++) { const w = a.plan.n[(i0 + q) & M]; if (PR.length && (sg > 0 ? w + 2 * ROOM > hi0[q] + 0.25 : w - 2 * ROOM < lo0[q] - 0.25)) shut = true; if (sg > 0) { if (w + 2 * ROOM > lim + 0.2 && q < must) fits = false; P.lo[q] = Math.max(P.lo[q], Math.min(w + 2 * ROOM, lim - 0.1)); } else { if (w - 2 * ROOM < -lim - 0.2 && q < must) fits = false; P.hi[q] = Math.min(P.hi[q], Math.max(w - 2 * ROOM, -lim + 0.1)); } }
             if (shut || (!fits && !free)) continue;                                                      // no room, or someone is already there
-            settle(); const p = path(), keep = c.cond.drag; c.cond.drag = (1 - TOW * c.tow * 0.4) * (c.drs ? DRS_DRAG : 1);
+            settle(); const p = path(), keep = c.cond.drag; c.cond.drag = c.tm.drag * (1 - TOW * c.tow * 0.4) * (c.drs ? DRS_DRAG : 1);
             const T = P.pace(i0, p, c.cond, c.v, this.time, false), V = P.V[k]; c.cond.drag = keep;
             let back = (T[k] - a.plan.at[(i0 + k) & M]) * V; const inside = sg === zone.sign;                 // metres behind when the braking starts
             if (more > 0 && back < now) back -= (now - back) / k * more * GAIN;                          // a longer straight than the plan covers: the run keeps building
@@ -208,7 +209,8 @@
       const t = this.track, ds = t.ds; let lim = 200; c.held = 0;
       // the gap that leaves daylight at the slowest point coming up, opened gradually on the way there
       const E = c.plan.env, B = c.fwd.length && this.rel(c.fwd[0], c) < c.v * 1.2 ? c.fwd[0].plan.env : E, i = Math.floor(f), v = Math.max(8, c.v), n = Math.min(76, Math.ceil(v * 5 / ds)); let hw = c.eager && Math.abs(c.kc) < 1 / 600 && this.straightLeft(i) * ds > 60 ? RUNUP : c.cap > 0 || this.time - this.green < 8 ? 0.12 : HEADWAY;      // lining up a pass: use the slipstream to close right up
-      for (let q = 0; q < n; q += 2) { const j = (i + q) & M, e = Math.min(E[j], B[j], v + 3 + q * ds * 0.3), need = (LEN + 3.8) / Math.max(5, e) - 0.055 * Math.max(0, q * ds / v - 1.3); if (need > hw) hw = need; }
+      const ease = this.slow ? this.slow.k : 1, room = LEN + (this.slow ? 5.5 : 3.8);      // under caution corners are taken slower still, so the same daylight takes longer to open
+      for (let q = 0; q < n; q += 2) { const j = (i + q) & M, e = Math.min(Math.min(E[j], B[j]) * ease, v + 3 + q * ds * 0.3), need = room / Math.max(5, e) - 0.055 * Math.max(0, q * ds / v - 1.3); if (need > hw) hw = need; }
       if (this.slow) hw = Math.max(hw, this.slow.gap); if (c.state === 'done') hw *= 2; c.hw = hw;
       const squeeze = 1 - c.n * at(t.kr, f);                     // the inside of a bend is shorter than the middle of the road
       const grab = CAP * RM.brakeAcc(c.cond, v, Math.abs(c.kc), 0, 0);      // how hard it could still brake: not much in mid-corner
@@ -300,6 +302,7 @@
       if (this.time - this.green < 3.5) full *= c.launch;
       const near = stop ? Math.max(0.25, pit.dist) : ahead + old * 0.05;
       let want = clamp((lim * lim - old * old) / (2 * near), -brake, full); if (lim <= 0 && old < 1.2) want = -old / dt;
+      if (pit.queue < lim || (stop && pit.queue < old)) { want = Math.min(want, clamp((pit.queue * pit.queue - old * old) / (2 * Math.max(0.25, old * 0.12)), -brake, full)); if (pit.queue < 0.3 && old < 1.2) { lim = 0; want = -old / dt; } }      // behind another car in the pits: match it now, not further on
       const coast = -drag, now = c.a;
       let a; if (want < now) a = Math.max(want, now - (now > coast ? 190 : 420) * dt); else a = Math.min(want, now + (now < coast ? 300 : 55) * dt);
       if (lim <= 0 && old < 1.2) a = want;

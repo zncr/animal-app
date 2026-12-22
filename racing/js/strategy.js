@@ -5,6 +5,7 @@
   'use strict';
   const RM = root.RM = root.RM || {};
   const MARGIN = 0.35;                     // spare laps of fuel carried at each stop
+  const QUEUE = 7;                         // s lost in traffic after each stop, on top of the pit lane: measured over many races
   RM.TYRE_CHANGE = 2.7;
   RM.serviceTime = kg => Math.max(RM.TYRE_CHANGE, kg > 0 ? 1.5 + kg / RM.PH.rig : 0);
   /* How the tyres compare on this circuit right now: for each one, seconds a lap lost to the quickest new
@@ -21,26 +22,30 @@
   function stint(t, key, len, w0, endFuel, wet, wearMul) {
     const T = RM.TYRES[key]; let w = w0, s = 0;
     for (let i = 0; i < len; i++) {
-      const dw = t.abrasion * wearMul * RM.tyreWearMul(key, wet) / T.life;
-      const g = RM.tyreGrip(key, w + dw / 2, wet), fuel = endFuel + (len - i - 0.5) * t.burnLap;
+      const save = w > 0.85, dw = t.abrasion * wearMul * RM.tyreWearMul(key, wet) / T.life * (save ? 0.65 : 1);      // on worn tyres drivers slow down to save them
+      const g = RM.tyreGrip(key, w + dw / 2, wet) * (save ? 0.985 : 1), fuel = endFuel + (len - i - 0.5) * t.burnLap;
       s += t.lapTime * Math.pow(g, -t.kGrip) + t.kFuel * (fuel - 30);
-      if (w + dw > 1.02) s += 6 * (w + dw - 1.02) * 10;
+      if (w + dw > 1.02) s += 30 * (w + dw - 1.02);
       w += dw;
     }
     return s;
   }
-  const best = (t, wet, wearMul) => {      // B(stops, laps) -> cheapest way to finish from a pit stop
+  /* In the dry every car has to race on two different dry compounds. `need` follows that through a plan:
+   * '*' nothing used yet, 'S', 'M' or 'H' the only one so far, '' done with, which wet-weather tyres also do. */
+  RM.ONE_TYRE = 30;                        // s added at the flag to a car that used only one
+  const after = (need, k) => !need || RM.TYRES[k].wet || (need !== '*' && need !== k) ? '' : k;
+  const best = (t, wet, wearMul) => {      // B(stops, laps, exact, need) -> cheapest way to finish from a pit stop
     const max = Math.floor(RM.PH.tank / t.burnLap - MARGIN), keys = compoundsFor(wet), memo = {}, one = {};
     const st = (k, l) => one[k + l] ?? (one[k + l] = stint(t, k, l, 0, MARGIN * t.burnLap, wet, wearMul) + RM.serviceTime((l + MARGIN) * t.burnLap));
-    return function B(stops, laps, exact) {       // exact: use all the stops, not just up to that many
-      const id = stops + '|' + laps + (exact ? 'x' : ''); if (memo[id] !== undefined) return memo[id];
+    return function B(stops, laps, exact, need) {       // exact: use all the stops, not just up to that many
+      const id = stops + '|' + laps + (exact ? 'x' : '') + (need || ''); if (memo[id] !== undefined) return memo[id];
       let r = null;
       for (const k of keys) for (let l = 1; l <= Math.min(max, laps); l++) {
         if (l < laps ? stops === 0 || l < 2 : exact && stops > 0) continue;
-        const rest = l < laps ? B(stops - 1, laps - l, exact) : { cost: 0, stints: [] };
+        const due = after(need, k), rest = l < laps ? B(stops - 1, laps - l, exact, due) : { cost: due ? RM.ONE_TYRE : 0, one: !!due, stints: [] };
         if (!rest) continue;
-        const c = st(k, l) + rest.cost + (l < laps ? t.pit.loss : 0);
-        if (!r || c < r.cost) r = { cost: c, stints: [{ tyre: k, laps: l }].concat(rest.stints) };
+        const c = st(k, l) + rest.cost + (l < laps ? t.pit.loss + QUEUE : 0);
+        if (!r || c < r.cost) r = { cost: c, one: rest.one, stints: [{ tyre: k, laps: l }].concat(rest.stints) };
       }
       return (memo[id] = r);
     };
@@ -52,7 +57,7 @@
   const usedBy = (t, key, wet, wearMul) => RM.QUALI_WEAR * t.abrasion * wearMul * RM.tyreWearMul(key, wet) / RM.TYRES[key].life;
   // How much slower a qualifying lap is on this tyre with this much fuel than on new softs and fumes.
   RM.qualiCost = (t, key, fuelLaps) => t.kFuel * fuelLaps * t.burnLap + t.lapTime * (Math.pow(RM.TYRES[key].grip, -t.kGrip) - 1);
-  const PLACES = 2.2;                      // race seconds that starting one second further back in qualifying time costs
+  const PLACES = 3;                        // race seconds that starting one second further back in qualifying time costs: about four places, each worth 0.7 to 0.9 s
 
   /* Full-race plans for one, two and three stops, cheapest first. `o` says how the race begins:
    * { carry: true } before qualifying, weighing a light car and soft tyres on Saturday against a longer first stint;
@@ -65,15 +70,15 @@
       const max = Math.floor(RM.PH.tank / t.burnLap - MARGIN);
       for (const k of o.tyre ? [o.tyre] : compoundsFor(wet || 0)) for (let l = o.fuelLaps ? 1 : 2; l <= Math.min(o.fuelLaps ? Math.max(1, Math.floor(o.fuelLaps - 0.12)) : max, laps); l++) {
         if ((l === laps) !== (n === 0)) continue;
-        const rest = l < laps ? B(n - 1, laps - l, true) : { cost: 0, stints: [] };
+        const due = after('*', k), rest = l < laps ? B(n - 1, laps - l, true, due) : { cost: due ? RM.ONE_TYRE : 0, one: !!due, stints: [] };
         if (!rest) continue;
         const w0 = o.tyre ? o.wear || 0 : o.carry && !RM.TYRES[k].wet ? usedBy(t, k, wet || 0, wearMul || 1) : 0, spare = o.fuelLaps ? o.fuelLaps - l : MARGIN;
-        const c = stint(t, k, l, w0, spare * t.burnLap, wet || 0, wearMul || 1) + rest.cost + (l < laps ? t.pit.loss : 0) + (o.carry ? PLACES * RM.qualiCost(t, RM.TYRES[k].wet ? 'S' : k, l + MARGIN) : 0);
-        if (!r || c < r.cost) r = { cost: c, stints: [{ tyre: k, laps: l }].concat(rest.stints), stops: n };
+        const c = stint(t, k, l, w0, spare * t.burnLap, wet || 0, wearMul || 1) + rest.cost + (l < laps ? t.pit.loss + QUEUE : 0) + (o.carry ? PLACES * RM.qualiCost(t, RM.TYRES[k].wet ? 'S' : k, l + MARGIN) : 0);
+        if (!r || c < r.cost) r = { cost: c, one: rest.one, stints: [{ tyre: k, laps: l }].concat(rest.stints), stops: n };
       }
       if (r && r.stints.length === n + 1) out.push(r);
     }
-    return out.sort((a, b) => a.cost - b.cost);
+    const fair = out.filter(p => !p.one); return (fair.length ? fair : out).sort((a, b) => a.cost - b.cost);      // `one`: breaks the two-compound rule
   };
 
   /* What a car starts the race with, from its line on the grid: its best-lap tyres and its qualifying fuel.
@@ -84,6 +89,16 @@
     const s = RM.planRace(t, laps, wet, care || 1, q.fuel ? { fuelLaps: q.fuel } : null)[0].stints[0]; return { tyre: s.tyre, fuelLaps: q.fuel || Math.min(RM.maxFuelLaps(t), s.laps + 0.4) };
   };
 
+  // The only dry compound a car has raced on so far, or '' once it has used a second one or a wet-weather tyre.
+  RM.onlyTyre = c => c.stints.some(k => RM.TYRES[k].wet || k !== c.stints[0]) ? '' : c.stints[0];
+  // Is this car still due a second dry compound?
+  RM.needsOther = (R, c) => !R.quali && c.state === 'race' && !!RM.onlyTyre(c);
+  /* What is wrong with stopping for `tyre` and fuel for `laps`: a sentence, or '' if nothing is. */
+  RM.orderNote = function (R, c, tyre, laps) {
+    if (!RM.needsOther(R, c) || tyre !== RM.onlyTyre(c)) return ''; const left = R.laps - c.laps - 1, name = RM.TYRES[tyre].name.toLowerCase();
+    return laps >= left ? `Only ${name} tyres so far, so finishing on them adds ${RM.ONE_TYRE} s. Every car must use two dry compounds.` : `That is ${name} tyres again. You still need another dry compound before the end.`;
+  };
+
   /* Mid-race call. `left` = laps still to run after the current one; wear and fuel are
    * the values expected at the end of the current lap. Returns the best "stop in k laps" option. */
   RM.advise = function (t, q) {
@@ -91,9 +106,9 @@
     const wearMul = q.wearMul || 1, B = best(t, q.wet, wearMul), carry = Math.floor(q.fuel / t.burnLap - 0.12);
     const cost = k => {
       const own = k ? stint(t, q.tyre, k, q.wear, Math.max(0, q.fuel - k * t.burnLap), q.wet, wearMul) : 0;
-      if (k >= q.left) return { cost: own, stopIn: null, next: null, rest: [] };
-      const r = B(Math.min(2, q.left - k - 1), q.left - k); if (!r) return null;
-      return { cost: own + r.cost + t.pit.loss * (k === 0 ? q.lossMul || 1 : 1) + (k === 0 ? q.extra || 0 : 0), stopIn: k, next: r.stints[0], rest: r.stints };
+      if (k >= q.left) return { cost: own + (q.need ? RM.ONE_TYRE : 0), stopIn: null, next: null, rest: [] };
+      const r = B(Math.min(2, q.left - k - 1), q.left - k, false, q.need); if (!r) return null;
+      return { cost: own + r.cost + QUEUE * (k === 0 && q.lossMul < 1 ? 0.5 : 1) + t.pit.loss * (k === 0 ? q.lossMul || 1 : 1) + (k === 0 ? q.extra || 0 : 0), stopIn: k, next: r.stints[0], rest: r.stints };
     };
     let r = null, now = null;
     for (let k = 0; k <= Math.min(q.left, Math.max(0, carry)); k++) {

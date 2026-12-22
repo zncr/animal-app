@@ -14,7 +14,7 @@
   const ZONE = LEN + 2.5, CLEAR = LEN + 3.5;                   // closer than ZONE along the road counts as alongside, so both start leaving room before they overlap; a pair stays a pair until CLEAR
   const ROOM = 1.38;                                           // from a car's centre to the line dividing it from its neighbour
   const HEADWAY = 0.24, STEER = 0.07;                          // s: closest anyone follows on a straight; steering delay
-  const DRS_DRAG = RM.DRS_DRAG = 0.70, TOW = RM.TOW, RUNUP = 0.15, DROP = 0.88, DIVE = 7, HOT = 0.4, ELL = 0.42, GAIN = 1.3, CAP = 0.7, LOOK = 0.5, CLOSE = 1.8, WIDE = 0.5, SHARE = 3.2;
+  const DRS_DRAG = RM.DRS_DRAG = 0.81, TOW = RM.TOW, RUNUP = 0.12, DROP = 0.88, DIVE = 7, HOT = 0.4, ELL = 0.42, GAIN = 1.3, CAP = 0.7, LOOK = 0.5, CLOSE = 1.8, WIDE = 0.5, SHARE = 3.2;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const at = (A, f) => { const q = Math.floor(f), u = f - q, a = q & M; return A[a] + (A[(a + 1) & M] - A[a]) * u; };
   const SHARES = [0, 0, 0, 0];
@@ -80,14 +80,16 @@
         if (roomy) { p.yields = this.yieldTo(l, r) ? p.yields : -1; }
         else if (z.d * this.track.ds < (early ? 1.5 : 0.7) * Math.max(l.v, 20) && p.corner !== id && this.time - this.green > 1.5) {
           p.corner = id; const inn = z.sign > 0 ? l : r, out = inn === l ? r : l;
-          const lead = this.rel(inn, out) + (inn.v - out.v) * Math.min(2, z.d * this.track.ds / Math.max(20, inn.v));
-          const bold = p.wide && this.track.ref.v[(this.node(l.D) + z.apex) & M] < 64 ? lead < 5 && lead > -5 : this.r() < 0.30 + 0.25 * (out.stance - 1) + 0.6 * (out.skill - 0.85) && lead < 1.6 && lead > -1.6 && p.t < 5;
+          const lead = this.rel(inn, out) + (inn.v - out.v) * Math.min(2, z.d * this.track.ds / Math.max(20, inn.v)) + this.outbrake(inn, out, z.apex);
+          const bold = p.wide && this.track.ref.v[(this.node(l.D) + z.apex) & M] < 64 ? lead < 5 && lead > -5 : this.r() < 0.78 + 0.15 * (out.stance - 1) + 0.6 * (out.skill - 0.85) && lead < 4 && lead > -4 && p.t < 14;
           p.yields = lead > -3.5 ? (bold ? -1 : out.id) : inn.id;
           if (this.yieldTo(l, r)) p.yields = this.yieldTo(l, r) === l ? l.id : r.id;
-        } else if (p.t > 7 && p.yields < 0) p.yields = this.rel(l, r) > 0 ? r.id : l.id;
+        } else if (p.t > 18 && p.yields < 0) p.yields = this.rel(l, r) > 0 ? r.id : l.id;
         const w = p.yields; if (w >= 0 && this.rel(this.cars[w], w === l.id ? r : l) > LEN * 0.8 && !this.yieldTo(l, r)) p.yields = w === l.id ? r.id : l.id;      // it got clear ahead after all
       }
     },
+    // Metres gained on the brakes by the car with more grip, on fresher tyres or simply a better car, before the corner at node n ahead.
+    outbrake(c, o, n) { const v = Math.max(c.v, o.v, 40), w = this.track.ref.v[(this.node(c.D) + n) & M]; return clamp((v * v - w * w) / 90 * (c.cond.grip / o.cond.grip - 1) * 3.6, -6, 12); },
     yieldTo(a, b) {                                            // blue flags and team orders: who must let the other go?
       const L = this.track.L, d = a.D - b.D; if (!this.quali && Math.abs(d) > L * 0.5 && a.state === b.state) return d > 0 ? b : a;
       if (a.state === 'done' && b.state !== 'done') return a; if (b.state === 'done' && a.state !== 'done') return b;
@@ -161,12 +163,12 @@
       let way = !busy && Math.abs(off) < 0.35 && turned < 0.03 ? P.straight(i0) : path();
 
       // a move on the car ahead
-      const a = this.target(c); let go = null; c.eager = !!a && c.stance > 0 && this.yieldTo(a, c) !== c;
+      const a = this.target(c); let go = null; c.eager = !!a && (c.stance > 0 || this.fumbled(a)) && this.yieldTo(a, c) !== c;
       if (a) {
-        const free = this.yieldTo(a, c) === a || a.v < 0.72 * c.v, now = this.rel(a, c), tau = now / v, brave = c.brave, run = this.straightLeft(i0) * ds / v, on = c.move && c.move.of === a.id;   // run: seconds left before braking
-        const bent = Math.max(Math.abs(c.kc), Math.abs(P.home.k[(i0 + 7) & M])) * v * v > 14 && !free;      // busy with a corner: finish it first
+        const free = this.yieldTo(a, c) === a || a.v < 0.72 * c.v, now = this.rel(a, c), tau = now / v, gift = this.fumbled(a), brave = c.brave + (gift ? 1.5 : 0), run = this.straightLeft(i0) * ds / v, on = c.move && c.move.of === a.id;   // run: seconds left before braking
+        const bent = Math.max(Math.abs(c.kc), Math.abs(P.home.k[(i0 + 7) & M])) * v * v > (gift ? 24 : 14) && !free;      // busy with a corner: finish it first
         if (c.move && !on) c.move = null;
-        if (free ? tau < 1.6 : on || (!bent && run > 0.3 && (now < LEN + 10 + 1.5 * Math.max(0, c.v - a.v) || (run < 1.8 && now < LEN + 18)))) {
+        if (free ? tau < 1.6 : on || (!bent && run > 0.3 && (now < LEN + (gift ? 22 : 10) + 1.5 * Math.max(0, c.v - a.v) || (run < 1.8 && now < LEN + 18)))) {
           const k = clamp(Math.min(this.straightLeft(i0), H - 8), 4, H - 8), more = this.straightLeft(i0) - k;
           for (const sg of on ? [c.move.side, -c.move.side] : [zone.sign, -zone.sign]) {
             if (on && (go || (sg !== c.move.side && now - LEN < 3 + 1.3 * Math.max(0, c.v - a.v)))) break;                                                                        // only switch sides if this one has closed, and never at the last moment
@@ -174,11 +176,11 @@
             const from = Math.max(3, Math.round(Math.max(6, Math.min(now - LEN - 1, c.v * 0.55)) / ds)), must = Math.min(zone.turn, from + Math.round((on ? 0.8 : 1.6) * c.v / ds)), till = Math.min(H - 4, zone.d * ds / v < 2.5 ? zone.turn + 2 : from + Math.round(2.6 * c.v / ds)); let fits = true, shut = false;
             for (let q = from; q < till; q++) { const j = (i0 + q) & M, w = a.plan.n[j], W = TL[j]; if (PR.length && (sg > 0 ? w + 2 * ROOM > hi0[q] + 0.25 : w - 2 * ROOM < lo0[q] - 0.25)) shut = true; if (sg > 0) { if (w + 2 * ROOM > W + 0.2 && q < must) fits = false; P.lo[q] = Math.max(P.lo[q], Math.min(w + 2 * ROOM, W - 0.1)); } else { if (w - 2 * ROOM < -W - 0.2 && q < must) fits = false; P.hi[q] = Math.min(P.hi[q], Math.max(w - 2 * ROOM, -W + 0.1)); } }
             if (shut || (!fits && !free)) continue;                                                      // no room, or someone is already there
-            settle(); const p = path(), keep = c.cond.drag; c.cond.drag = c.tm.drag * (1 - TOW * c.tow * 0.4) * (c.drs ? DRS_DRAG : 1);
+            settle(); const p = path(), keep = c.cond.drag; c.cond.drag = c.tm.drag * (1 - TOW * c.tow * 0.6) * (c.drs ? DRS_DRAG : 1);
             const T = P.pace(i0, p, c.cond, c.v, this.time, false), V = P.V[k]; c.cond.drag = keep;
             let back = (T[k] - a.plan.at[(i0 + k) & M]) * V; const inside = sg === zone.sign;                 // metres behind when the braking starts
             if (more > 0 && back < now) back -= (now - back) / k * more * GAIN;                          // a longer straight than the plan covers: the run keeps building
-            const need = free ? 60 : (inside ? DIVE : -1.5) + brave * 1.6 + (on ? (run > 0.7 ? 60 : 3) : 0) - (a.guard ? 1 : 0), score = back - (inside ? 4 : 0);
+            const need = free ? 60 : (inside ? DIVE : -1.5) + brave * 1.6 + (on ? (run > 0.7 ? 60 : 3) : 0) - (a.guard ? 1 : 0) + (gift ? 10 : 0) + this.outbrake(c, a, zone.apex), score = back - (inside ? 4 : 0);
             if (this.dbg) this.dbg(c, a, { sg, back, need, tau, k, more, inside, score, p });
             if (back < need && (!go || score < go.score)) go = { side: sg, p, score };
           }
@@ -193,6 +195,7 @@
       for (const o of c.fwd) { const g = this.rel(o, c); if (g > 1.7 * c.v) return null; if (o.join > 0 || this.pairs[pairKey(c, o)]) continue; if (this.holds(c, o)) return null; return o; }
       return null;
     },
+    fumbled(o) { return this.time - o.erred < 6; },            // slow out of the last corner: go for it
     holds(c, o) { return c.team === o.team && c.keep && Math.abs(c.D - o.D) < this.track.L / 2; },      // team order: hold position
 
     newCorner(c, idx) {
@@ -205,13 +208,35 @@
       // A front wheel stops turning on the brakes: a puff of smoke and a flat spot. Likelier on cold or worn tyres, close behind someone, or on loose rubber.
       if (!c.pit && c.state === 'race' && !c.cruise && !this.slow && next.speed < 45 && this.time - this.green > 8 && r() < 0.0011 * RM.PACE[c.pace].risk * (2 - c.steady) * (1 + 6 * Math.max(0, 0.78 - y.heat) + 3 * Math.max(0, y.wear - 0.7)) * (c.move || c.near.length ? 2.2 : 1) * (1 + 1.5 * off) * (1 + this.wet)) this.lockUp(c, next.sign, r.range(0.08, 0.35));
       const p = (this.quali ? c.cruise ? 0 : 0.0012 : 0.00042) * RM.PACE[c.pace].risk * (2.1 - c.steady) * (1 + 7 * Math.max(0, c.tyre.wear - 0.75)) * (1 + 1.4 * this.wet) * (1 + 0.6 * c.dirty) * (1 + 2 * off) * (c.stance === 2 ? 1.3 : 1) * (c.near.length ? 1.5 : 1) * (1 + c.dmg);
-      if (this.slow || this.time - this.green < 12 || c.pit || c.state !== 'race' || r() > p) return;
+      if (this.slow || this.time - this.green < 12 || c.pit || c.state !== 'race') return;
+      if (r() > p) { this.fumble(c, idx, next); return; }
       if (r() < 0.07) return this.retire(c, r() < 0.5 ? 'spins into the barrier' : 'slides off and is beached in the gravel', true);
       if ((y.wear > 1 || Math.max(...y.flat) > 0.8) && r() < 0.25) return this.puncture(c);
       if (r() < 0.12) this.hurt(c, r.range(0.3, 0.7));
       c.slipT = r.range(0.7, 1.5); c.slip = r.range(0.80, 0.9); for (let q = 0; q < 4; q++) y.w[q] += 0.03;          // brakes too late: arrives too fast for the grip there is, and runs wide
       const lock = r() < 0.5; if (lock) this.lockUp(c, next.sign, r.range(0.2, 0.55), true);
       if (c.player || r() < 0.4) this.say(c.name + (lock ? ` locks up, flat-spots the ${RM.CORNERS[next.sign > 0 ? 0 : 1]} tyre and runs wide.` : ' has a slide and loses time.') + (c.wing > 0.25 ? ' The front wing is damaged.' : ''), 'warn', c);
+    },
+
+    /* Small mistakes, a few for each driver in a race: too much throttle and the rear wheels spin, or the
+     * front washes out at the apex and the car runs wide. Either way the car is slow onto the next straight, and anyone
+     * close behind can go for it. Rare for a calm driver alone, likelier with someone filling the mirrors,
+     * in dirty air, in the wet, on tyres past their best and when pushing. `c.oops` is one waiting to happen
+     * at corner `at`, and then happening until `end`. */
+    fumble(c, idx, next) {
+      const y = c.tyre, b = c.behind, near = b && c.bGap < c.v ? 1 - c.bGap / Math.max(20, c.v) : 0; if (next.speed > 66 || c.cruise || c.oops) return;
+      const p = 0.0026 * Math.min(2, 0.5 + this.straightLeft(next.to) * this.track.ds / 220) * (3.3 - 2.7 * c.steady) * (0.4 + 0.6 * RM.PACE[c.pace].risk) * (1 + 2.4 * near) * (1 + 0.8 * c.dirty) * (1 + 1.3 * this.wet) * (1 + 3 * Math.max(0, y.wear - 0.55) + 3 * Math.max(0, 0.78 - y.heat) + 4 * Math.max(0, Math.max(...y.h) - 1.03)) * (c.near.length ? 1.4 : 1) * (c.stance === 2 ? 1.5 : 1) * (1 + 0.5 * c.dmg);
+      if (this.r() > p) return; const u = this.r(); c.oops = { at: idx, size: Math.round((0.3 + 0.7 * u * Math.sqrt(u)) * 100) / 100, wide: this.r() < 0.5, end: 0 };
+    },
+    // The mistake itself, from the apex on. Returns the share of the usual drive that reaches the road.
+    slipping(c, f) {
+      const o = c.oops, C = this.track.corners[o.at], past = ((Math.floor(f) - C.apex) % N + N) % N; if (this.slow || c.pit || c.slipT > 0) { c.oops = null; return 1; }
+      if (!o.end) {
+        if (past > 60) { if (past < N / 2) c.oops = null; return 1; } o.end = this.time + 1 + (o.wide ? 1.1 : 1.8) * o.size; c.erred = this.time; this.slips++; const b = c.behind, turn = `turn ${C.no}`, did = o.wide ? `runs wide at ${turn}` : `gets wheelspin out of ${turn}`;
+        for (let q = 2; q < 4; q++) { c.tyre.w[q] += 0.006 * o.size; c.tyre.h[q] += 0.03 * o.size; } if (o.size > 0.5 && !o.wide) c.lock = 0.3;
+        if (!this.quali && c.player && o.size > 0.6) this.say(`${c.name} ${did} and loses time.`, 'warn', c); else if (!this.quali && b && b.player && c.bGap < 0.9 * c.v && o.size > 0.35 && this.time - (b.tipT || -99) > 45) { b.tipT = this.time; this.say(`${c.name} ${did}. A chance for ${b.name}.`, 'good', b); }
+      }
+      const left = o.end - this.time; if (left <= 0) { c.oops = null; return 1; } return 1 - (o.wide ? 0.35 + 0.35 * o.size : 0.4 + 0.4 * o.size) * Math.min(1, left / 0.35);
     },
 
     lockUp(c, sign, much, told) {                              // the inside front has the least weight on it, so that is the one that locks
@@ -315,7 +340,7 @@
       // the pedals: decide on an acceleration, then move towards it no faster than a foot can
       const o = this.o || (this.o = { drive: 0 }), grip = c.slipT > 0 ? c.slip : 1, kap = Math.abs(c.kc), g0 = k.grip; k.grip *= grip;
       let full = RM.driveAcc(k, old, kap, o, kv, sl); const brake = RM.brakeAcc(k, old, kap, kv, sl) * 1.06, drag = RM.HALF_RHO * PH.CdA * k.drag * old * old / k.mass + (old > 1 ? PH.roll * PH.G : 0) + PH.G * sl, pk = RM.peak(k, old, kv); k.grip = g0;
-      if (this.time - this.green < 3.5) full *= c.launch;
+      if (this.time - this.green < 3.5) full *= c.launch; if (c.oops && full > 0) full *= this.slipping(c, f);
       const near = stop ? Math.max(0.25, pit.dist) : ahead + old * 0.05;
       let want = clamp((lim * lim - old * old) / (2 * near), -brake, full); if (lim <= 0 && old < 1.2) want = -old / dt;
       if (pit.queue < lim || (stop && pit.queue < old)) { want = Math.min(want, clamp((pit.queue * pit.queue - old * old) / (2 * Math.max(0.25, old * 0.12)), -brake, full)); if (pit.queue < 0.3 && old < 1.2) { lim = 0; want = -old / dt; } }      // behind another car in the pits: match it now, not further on
@@ -332,7 +357,7 @@
         const g = f + old * STEER / ds, q = Math.floor(g) & M, slope = m => (Q.n[(m + 1) & M] - Q.n[(m - 1) & M]) / (2 * ds), u = g - Math.floor(g), sp = slope(q) * (1 - u) + slope(q + 1) * u, kr = at(t.kr, f);
         const far = old * STEER, turn = c.kc - kr / Math.max(0.4, 1 - c.n * kr), n1 = c.n + Math.sin(c.psi) * far + turn * far * far / 2, p1 = c.psi + turn * far;   // where the wheel movement will take effect
         const ell = clamp(old * ELL, 5.5, ELL * 75), e = at(Q.n, g) - n1, ep = Math.atan(sp / Math.max(0.4, 1 - n1 * kr)) - p1;
-        kc = at(Q.k, g) + e / (ell * ell) + 2 * ep / ell;
+        kc = at(Q.k, g) + e / (ell * ell) + 2 * ep / ell; if (c.oops && c.oops.wide && c.oops.end) kc -= at(Q.k, g) * (0.05 + 0.09 * c.oops.size) * clamp((c.oops.end - this.time) / 0.4, 0, 1);      // the front washes out and the car runs wide
         // arriving too fast: ease the steering to free some grip for the brakes, and run a little wide
         const hot = clamp((old / Math.max(5, at(Q.env, f)) - 1.01) * 10, 0, HOT), top = Math.min(0.09, pk * grip * Math.sqrt(1 - hot * hot) / Math.max(25, old * old)), rate = Math.min(0.22, 170 / Math.max(100, old * old)) * dt;
         kc = clamp(kc, c.kc - rate, c.kc + rate); if (old < 3) kc = clamp(kc, -0.02, 0.02); c.kc = kc = clamp(kc, -top, top); c.v = v;

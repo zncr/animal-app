@@ -1,6 +1,6 @@
 # Pit wall manager
 
-A top-down racing management game. You run a two-car team over seasons of eight randomly generated circuits: qualifying, tyres, fuel, pit stops, pace, engine, battery, racecraft and team orders on race day; the factory, drivers and sponsors in between. No build step and no dependencies: open `index.html`, or serve this folder.
+A top-down racing management game. You start your own two-car team in a series that already has 99 seasons of history, and run it over seasons of eight randomly generated circuits: qualifying, tyres, fuel, pit stops, pace, engine, battery, racecraft and team orders on race day; the factory, pit crew, buildings, drivers, juniors and sponsors in between. No build step and no dependencies: open `index.html`, or serve this folder.
 
 | File | What it does |
 | --- | --- |
@@ -10,26 +10,43 @@ A top-down racing management game. You run a two-car team over seasons of eight 
 | `js/drive.js` | The driver: steering, pedals, following, passing and running side by side |
 | `js/strategy.js` | Pit strategy solver used by AI teams and the player's engineer |
 | `js/race.js` | The race: starts, laps, DRS, battery, weather, pit stops, the AI pit walls |
+| `js/engineer.js` | The race engineer's strategy calls, which can be wrong |
 | `js/control.js` | Safety car, virtual safety car, contact, damage, punctures, penalties, team orders |
 | `js/quali.js` | The qualifying session |
 | `js/weather.js` | Rain cells drifting on the wind, the forecast and the radar picture |
-| `js/develop.js` | The factory: nine car parts, engineers, tests, the cost cap, next year's car and rule changes, for the player and rival teams |
-| `js/people.js` | Driver form, morale and rivalries, the transfer market, sponsor targets, and the winter between seasons |
+| `js/develop.js` | The factory: nine car parts, engineers, tests, the cost cap, next year's car, rule changes, pit crew and buildings, for the player and rival teams |
+| `js/people.js` | Drivers: names, form, morale and rivalries, contracts and wages, the market, juniors, sponsor targets, and the winter between seasons |
+| `js/world.js` | The 99 seasons before yours, the calendar and returning circuits, season awards and the record book |
 | `js/tape.js` | Replays, and saving a race in progress |
 | `js/sound.js` | Engine, tyre, wind and rain sound, made in the browser |
 | `js/render.js` | Drawing the circuit and cars |
 | `js/pitwall.js` | The live screen, shared by qualifying, races and replays |
+| `js/office.js` | Screens for founding a team, drivers, pit crew, buildings and the record book |
 | `js/ui.js` | The season: home screen, briefing, results |
 
-Tests: `node --test racing/test/*.test.js` (under a minute). They check acceleration and braking against published F1 figures, run full races while watching for phantom braking, jerky pedals and overlapping cars, check that the field files through the first corners without surging, play whole seasons of development, and cover the safety car, damage, penalties, team orders, qualifying, saving and the transfer market.
+Tests: `node --test racing/test/*.test.js` (under a minute). They check acceleration and braking against published F1 figures, run full races while watching for phantom braking, jerky pedals and overlapping cars, check that the field files through the first corners without surging, play whole seasons of development, build a dozen worlds and check their books add up, and cover the start rules, battery boost, tyre damage, the engineer, safety car, damage, penalties, team orders, qualifying, saving, contracts and awards.
 
 ## The factory
 
 A team has 12 engineers and 45m a season to develop with. A new part costs money when it is started and takes one to three races, sooner with more engineers. Each has a chance to work that is shown before paying; more engineers and paid tests raise it, and a test costs a race. The part then runs in practice, where it works, falls short or makes the car slower, and either it or the old part is raced.
 
-Going over the cap risks a fine, lost points and fewer engineers next season. Rivals follow the same rules and are caught too. Drivers are paid outside the cap.
+Going over the cap risks a fine, lost points and fewer engineers next season. Rivals follow the same rules and are caught too. Pit crew practice counts towards the cap. Drivers and buildings do not: they are paid for in cash.
 
 Three quarters of what a team has found carries over the winter. Every three or four seasons the rules change, almost nothing carries over, and work already done on next year's car decides who starts ahead. The first change comes in season 3, with a season's warning.
+
+## Race weekends
+
+Race fuel is chosen before qualifying and carried in it. The race starts on the exact set of tyres that did the best qualifying lap, with the wear it has, and with that fuel. If it rains at the start, everyone may choose any tyre.
+
+Each corner of the car has its own tyre with its own wear and temperature. Lock-ups leave flat spots, pushing cold tyres tears them and overheating blisters them. Rubber builds up on the racing line, loose rubber gathers beside it, and rain washes both away.
+
+DRS opens within a second of the car ahead, in marked zones; twisty circuits have more of them. Battery boost works only within a second of a car ahead, so it is for attacking and never for defending.
+
+## The world
+
+A new game simulates 99 seasons on paper: teams come and go, drivers are born, improve, win and retire, and circuits build up lap records and winners. The weakest team then closes and the player's takes its place. Drivers sign for one to three seasons and are paid every race; when a contract ends, better teams choose first. Three or four circuits from earlier seasons return each year.
+
+Seasons saved before any of this keep their team and circuits, and are given a history that leads up to them.
 
 ## Notes
 

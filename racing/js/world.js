@@ -89,7 +89,7 @@
     }
     function pickSeat(q, y) { const want = y >= Y - 1 ? q.team : list.map((t, i) => [t.z * (0.3 + 3 * (q.d.skill - 0.8)) + r.gauss() * 0.5 + (o.teams[q.team].name === t.name ? 0.5 : 0), i]).sort((a, b) => b[0] - a[0])[0][1], taken = real.filter(x => x !== q && x.seat !== undefined && y >= x.from).map(x => x.seat); for (let k = 0; k < 20; k++) { const s = (want * 2 + k) % 20; if (!taken.includes(s)) return s; } return want * 2; }
     B.y = Y; prune(B, new Set(Object.values(P.people).map(d => d.name).concat(real.map(q => q.d.name))));
-    if (o.P) { RM.setTeams(hold); return { W: B }; }
+    if (o.P) { for (const d of Object.values(o.P.people)) if (B.drv[d.name]) d.since = B.drv[d.name][6]; RM.setTeams(hold); return { W: B }; }
     const last = list.map((t, i) => [t.z + r.gauss() * 0.08, i]).sort((a, b) => b[0] - a[0]), mid = last.reduce((a, q) => a + q[0], 0) / 10, sd = Math.sqrt(last.reduce((a, q) => a + (q[0] - mid) ** 2, 0) / 10) || 1;
     // the ten teams as they now stand, best first. The gap from best to worst is always about the same, so every world is a fair race.
     const teams = last.map(([z, i]) => { const t = list[i], v = clamp((z - mid) / sd * 0.72, -1.2, 1.2), crew = clamp(0.79 + v * 0.07 + r.gauss() * 0.06, 0.62, 0.95); return Object.assign({ name: t.name, col: t.col, alt: t.alt, since: t.since, crew: +crew.toFixed(3), sure: +clamp(crew + r.gauss() * 0.06, 0.6, 0.95).toFixed(3) }, spec(v, t.lean)); });

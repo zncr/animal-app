@@ -18,7 +18,7 @@ test('ninety-nine seasons: a full grid, honest books and a different world every
 test('an existing grid gets a past that leads up to it', () => {
   home(); const P = RM.freshPeople(), { W } = RM.makeWorld({ seed: 5, teams: RM.FIRST_TEAMS, P }); assert.equal(RM.TEAMS[0].name, 'Vantor');
   for (const t of RM.FIRST_TEAMS) assert.ok(W.tm[t.name] && W.tm[t.name][4] === 99, t.name + ' raced in season 99');
-  for (const k of P.seats) { const d = P.people[k], q = W.drv[d.name]; assert.ok(q && q[7] === 99 && q[6] >= 99 - d.age + 17, d.name); } home();
+  for (const k of P.seats) { const d = P.people[k], q = W.drv[d.name]; assert.ok(q && q[7] === 99 && q[6] >= 99 - d.age + 17 && d.since === q[6], d.name); } home();
 });
 test('calendars mix circuits that return with new ones, and lap records are times once the circuit exists', () => {
   const { W } = RM.makeWorld({ seed: 77 }), r = RM.rng(4), cal = RM.calendar(W, r, 100, 3), back = cal.filter(c => RM.circuitRecord(W, c)); assert.equal(cal.length, 8); assert.equal(back.length, 3); assert.equal(new Set(cal.map(c => c.n)).size, 8);

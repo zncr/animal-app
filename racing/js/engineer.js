@@ -14,10 +14,17 @@
     },
     listen(c) {
       const q = c.call; if (q && (this.time > q.until || c.state !== 'race' || c.pit || (q.stop && c.order))) { c.call = null; c.callT = this.time; }
-      if (c.call || c.state !== 'race' || c.pit || this.flag || this.time < this.green + 45 || this.time - (c.callT || -99) < REST) return;
-      const n = this.idea(c); if (!n || (c.deaf && c.deaf[n.kind] > c.laps)) return;
+      if ((c.call && c.call.kind === 'must') || c.state !== 'race' || c.pit || this.flag) return;
+      const must = this.must(c); if (!must && (c.call || this.time < this.green + 45 || this.time - (c.callT || -99) < REST)) return;
+      const n = must || this.idea(c); if (!n || (c.deaf && c.deaf[n.kind] > c.laps)) return;
       c.call = Object.assign({ at: this.time, until: this.time + LAST }, n); if (n.claim) this.calls.push(Object.assign({ car: c.id, lap: c.laps + 1, right: null }, n.claim));
       this.say(`Engineer to ${c.name.split(' ')[0]}: ${n.text}`, 'call', c);
+    },
+    // No choice about this one: the car will not make another lap.
+    must(c) {
+      const t = this.track, part = (c.D / t.L) % 1, left = this.laps - c.laps - 1; if (c.auto || c.order || c.D < 0 || left < 1 || part > 0.8) return null;
+      const dry = c.fuel / t.burnLap - (1 - part) < 1.04; if (!dry && !c.flat) return null; const a = this.advice(c), n = (a && (a.nowNext || a.next)) || { tyre: this.wet > 0.45 ? 'W' : this.wet > 0.12 ? 'I' : 'M', laps: left };
+      return { kind: 'must', text: c.flat ? 'You have a puncture. Box this lap.' : `There is no fuel for another lap. Box now for ${low(n.tyre)}.`, sure: 2, stop: true, act: { box: { tyre: n.tyre, laps: n.laps } }, yes: 'Box this lap', no: 'Stay out' };
     },
     // The most pressing thing to say to this car right now, if there is one.
     idea(c) {
@@ -58,5 +65,5 @@
     judge() { for (const q of this.calls) if (q.right === null) { if (q.what === 'rain' ? this.rain > 0.08 : this.cars[q.id].stops > q.n || !!this.cars[q.id].pit) q.right = true; else if (this.time > q.by) q.right = false; } }
   }));
   // One sentence for the result page.
-  RM.engineerRecord = R => { const L = (R.calls || []).filter(q => q.right !== null), ok = L.filter(q => q.right).length; return L.length ? `Your engineer predicted rain or a rival's stop ${L.length === 1 ? 'once' : L.length + ' times'} and was right ${ok === L.length ? (ok === 1 ? '' : 'every time') : ok ? (ok === 1 ? 'once' : ok + ' times') : 'about none of them'}.`.replace(' .', '.') : ''; };
+  RM.engineerRecord = R => { const L = (R.calls || []).filter(q => q.right !== null), ok = L.filter(q => q.right).length; return L.length ? `Your engineer predicted rain or a rival's stop ${L.length === 1 ? 'once' : L.length === 2 ? 'twice' : L.length + ' times'} and was right ${ok === L.length ? (ok === 1 ? '' : 'every time') : ok ? (ok === 1 ? 'once' : ok === 2 ? 'twice' : ok + ' times') : 'about none of them'}.`.replace(' .', '.') : ''; };
 })(typeof window !== 'undefined' ? window : globalThis);

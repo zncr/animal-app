@@ -23,7 +23,7 @@
     const bill = () => F0.pick.reduce((a, q) => a + q.fee, 0);
     O.found = function () {
       const s = S(), L = pool().filter(q => q.team === null).sort((a, b) => b.d.skill - a.d.skill || a.fee - b.fee), was = team(9), c = s.W.champs[s.W.champs.length - 1];
-      F0 = { name: NAMES[s.seed % NAMES.length], col: PAINT.slice(0, 12).sort((a, b) => Math.min(...RM.TEAMS.slice(0, 9).map(t => apart(t.col, b))) - Math.min(...RM.TEAMS.slice(0, 9).map(t => apart(t.col, a))))[0], alt: '#ffffff', pick: L.slice(1, 3).map(q => Object.assign({ n: 2 }, q)), was: was.name }; if (apart(F0.col, F0.alt) < 120) F0.alt = '#17191b';
+      F0 = { name: NAMES[s.seed % NAMES.length], col: PAINT.slice(0, 12).sort((a, b) => Math.min(...RM.TEAMS.slice(0, 9).map(t => apart(t.col, b))) - Math.min(...RM.TEAMS.slice(0, 9).map(t => apart(t.col, a))))[0], alt: '#f4f2ec', pick: L.slice(1, 3).map(q => Object.assign({ n: 2 }, q)), was: was.name }; if (apart(F0.col, F0.alt) < 120) F0.alt = '#25282b';
       $('fdText').textContent = `${RM.PAST} seasons have been raced without you. ${c[1]} is the champion, driving for ${c[2]}. ${was.name} finished at the back once too often and closed, so there is one empty garage at the end of the pit lane. It is yours, along with ${m1(RM.START_BUDGET)}.`;
       $('fdName').value = F0.name; paint(); crew(); $('fdGo').textContent = `Start season ${year()}`;
     };

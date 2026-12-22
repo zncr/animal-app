@@ -69,7 +69,7 @@
   }
   function home() {
     RM.setTeams(S.teams); RM.fitParts(S.dev); RM.seat(S.P); show('home'); O.close(); const T = standings(), own = T.teams.findIndex(q => q.i === S.team) + 1, champ = T.drivers[0];
-    $('heroText').textContent = over() ? `Season ${yr()} is over. ${team(S.team).name} finished P${own} in the teams' championship, and ${nameOf(champ.k)} is champion.` : S.round ? `Season ${yr()}. ${team(S.team).name} are P${own} in the teams' championship with ${S.rounds - S.round} ${S.round === S.rounds - 1 ? 'race' : 'races'} to go.` : S.year > 1 ? `Season ${yr()}. ${S.born ? 'New rules, new cars, new circuits. Nobody knows who has got it right.' : 'New circuits, and everyone starts from zero points.'}` : `Season ${yr()}, and the first for ${team(S.team).name}. Two cars, eight circuits, and nobody expects anything of you.`;
+    $('heroText').textContent = over() ? `Season ${yr()} is over. ${team(S.team).name} finished P${own} in the teams' championship, and ${nameOf(champ.k)} is champion.` : S.round ? `Season ${yr()}. ${team(S.team).name} are P${own} in the teams' championship with ${S.rounds - S.round} ${S.round === S.rounds - 1 ? 'race' : 'races'} to go.` : S.year > 1 ? `Season ${yr()}. ${S.born ? 'New rules, new cars, new circuits. Nobody knows who has got it right.' : 'New circuits, and everyone starts from zero points.'}` : `Season ${yr()}, ${S.own ? `and the first for ${team(S.team).name}. Two cars, eight circuits, and nobody expects anything of you.` : `and your first with ${team(S.team).name}. Two cars and eight circuits.`}`;
     calendar(); develop(); offices(); turn(page);
   }
   function offices() { teams(); O.drivers(); O.works(); tables(); headlines(); $('purse').innerHTML = `<b>${m1(S.money)}</b> in the bank`; }
@@ -80,6 +80,7 @@
     const free = false, move = !S.own && !locked() && S.year > 1 && tracks[0], rank = move ? RM.paceRank(tracks[0]) : [];
     const card = (t, i, no) => `<button data-team="${i}" aria-pressed="${i === S.team}" ${no ? 'disabled' : ''}><canvas width="192" height="78" data-c="${i}"></canvas><span>${t.name}<small>${no || [0, 1].map(k => S.P.people[S.P.seats[i * 2 + k]].name).join(', ')}</small></span></button>`;
     $('teams').innerHTML = free || move ? RM.TEAMS.map((t, i) => card(t, i, move && i !== S.team && S.rep < RM.wantsManager(rank[i]) ? 'Wants a manager with better results' : '')).join('') : card(team(S.team), S.team, '');
+    $('ownAsk').hidden = S.own;
     $('teamNote').textContent = S.own ? `Your own team, racing since season ${team(S.team).since}. Its reputation is ${Math.round(S.rep)} out of 100, and a good one makes better drivers willing to join.` : move ? `Your reputation is ${Math.round(S.rep)} out of 100. You can stay, or move to any team that will have you, until the first race.` : `You are signed with this team until the season ends. Your reputation is ${Math.round(S.rep)} out of 100.`;
     $('teams').querySelectorAll('canvas').forEach(c => { const g = c.getContext('2d'); g.translate(94, 39); g.scale(33, 33); RM.drawCar(g, { tyre: { c: 'S' }, id: 0 }, team(c.dataset.c), null); });
     $('goal').hidden = !S.goal; if (S.goal) $('goal').textContent = `Your title sponsor wants P${S.goal.n} or better in the teams' championship this season, and pays ${S.goal.pay}m for it.`;
@@ -296,7 +297,7 @@
     pull: () => Math.max(1, rankOf(S.team) - Math.max(0, Math.round((S.rep - 50) / 15))) };      // a good name counts for a few places when drivers decide
   const O = RM.office(app), begin = () => { RM.setTeams(S.teams); RM.fitParts(S.dev); RM.seat(S.P); page = 'season'; if (S.founded) home(); else { show('found'); O.found(); } makeTracks(); };
   const restart = () => { S = newSeason(); store(RACE, null); save(); $('freshAsk').hidden = true; $('fresh').hidden = false; demo = null; tracks = []; begin(); };
-  $('fresh').onclick = () => { $('fresh').hidden = true; $('freshAsk').hidden = false; }; $('freshYes').onclick = restart; $('freshNo').onclick = () => { $('freshAsk').hidden = true; $('fresh').hidden = false; };
+  $('fresh').onclick = () => { $('fresh').hidden = true; $('freshAsk').hidden = false; }; $('ownTeam').onclick = () => { $('fresh').onclick(); $('freshYes').scrollIntoView({ block: 'center' }); $('freshYes').focus({ preventScroll: true }); }; $('freshYes').onclick = restart; $('freshNo').onclick = () => { $('freshAsk').hidden = true; $('fresh').hidden = false; };
   addEventListener('resize', () => { if (screen === 'brief' && cur) { graphs(); bRadar(); } });
   const boot = d => { S = (d && d.S && upgrade(d.S)) || load() || newSeason(); begin(); requestAnimationFrame(frame); };
   const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ S }));

@@ -61,7 +61,8 @@
         if (racing(dn) && dn.int !== null && dn.int < 2.6 && adv.stopIn <= 3) {
           const a = this.advice(dn), due = !!dn.order || (a && a.stopIn !== null && a.stopIn <= 1), wrong = r() < 0.02; if ((due && r() < 0.12) || (!due && wrong)) return box('cover', `${dn.name} looks ready to stop and jump you on new tyres. Box first to cover it.`, sure(due), { what: 'stop', id: dn.id, n: dn.stops, by: this.time + 1.9 * lap });
         }
-        if (racing(up) && c.int !== null && c.int < 2.2 && adv.stopIn <= 2) { const a = this.advice(up); if (a && (a.stopIn === null || a.stopIn >= 1) && r() < 0.06) return box('jump', `You are stuck behind ${up.name}. Stop now and new tyres could put you ahead when they stop.`, a.stopIn === null ? 0 : 1); }
+        if (racing(up) && c.int !== null && c.int < 2.2 && adv.stopIn <= 2 && adv.nowCost < 1) {      // an early stop that costs more than this loses the place more often than it wins it
+          const a = this.advice(up); if (a && (a.stopIn === null || a.stopIn >= 1) && r() < 0.06) return box('jump', `You are stuck behind ${up.name}. Stop now and new tyres could put you ahead when they stop.`, a.stopIn === null ? 0 : 1); }
       }
       // a rival within reach
       if (c.canBoost && c.ahead && c.ahead.pos === c.pos - 1 && c.ahead.team !== c.team && c.soc > RM.BATTERY * 0.65 && c.ers !== 2 && !this.slow && r() < 0.04) return { kind: 'attack', text: `You are within a second of ${c.ahead.name} with a full battery. Go for it.`, sure: 1, act: { ers: 2, stance: 2 }, yes: 'Attack', no: 'Not yet' };

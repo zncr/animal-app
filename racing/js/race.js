@@ -197,7 +197,7 @@
       const o = c.order, target = Math.min(PH.tank, o.fuelLaps * this.track.burnLap), add = Math.max(0, target - c.fuel), r = this.r, q = r();
       const big = 0.004 + 0.055 * Math.max(0, 1 - c.tm.sure), slow = q > 1 - big ? r.range(2, 5.5) : q > 1 - big - 0.02 - 0.4 * Math.max(0, 1 - c.tm.sure) ? r.range(0.4, 1.3) : 0;
       const nose = c.wing > 0.25 && c.fixNose !== false;            // a penalty is served first, before anyone touches the car
-      c.v = 0; Object.assign(c.pit, { phase: 'stop', t: 0, add, slow, nose, pen: c.pen, new: o.tyre, need: c.pen + Math.max(RM.serviceTime(add), nose ? RM.WING_TIME : 0) + Math.max(0, 1 - c.tm.crew) * RM.CREW + r() * 0.35 + slow }); this.stopLog.push([c.team, Math.round((c.pit.need - c.pen - Math.max(RM.serviceTime(add), nose ? RM.WING_TIME : 0)) * 100) / 100]); c.pen = 0;
+      c.v = 0; Object.assign(c.pit, { phase: 'stop', t: 0, add, slow, nose, pen: c.pen, new: o.tyre, need: c.pen + Math.max(RM.serviceTime(add), nose ? RM.WING_TIME : 0) + RM.crewTime(c.tm) + r() * 0.35 + slow }); this.stopLog.push([c.team, Math.round((c.pit.need - c.pen - Math.max(RM.serviceTime(add), nose ? RM.WING_TIME : 0)) * 100) / 100]); c.pen = 0;
     }
     endStop(c) {
       const p = c.pit, coming = this.cars.some(o => o !== c && o.pit && o.pit.phase !== 'stop' && o.v > 2 && o.team !== c.team && this.rel(c, o) > -2 && this.rel(c, o) < 24);

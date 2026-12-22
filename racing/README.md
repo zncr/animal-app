@@ -35,15 +35,17 @@ Races can be 8, 15 or 25 laps. Everything is tuned for 15; `RM.forRace` in `js/s
 
 ## The factory
 
-You hire people and share them out, by number or with a slider, over six areas: aerodynamics, engine, grip and brakes, reliability and tyres, pit crew, and next year's car. Upgrades arrive by themselves. The page says in about how many races the next one is due and how likely it is to work; more people make it sooner and likelier. An upgrade that fails is left off the car. A team that is behind in an area gains up to about three and a half times as much from an upgrade as the leader does.
+You hire people and share them out, by number or with a slider, over six areas: aerodynamics, engine, grip and brakes, reliability and tyres, pit crew, and next year's car. Upgrades arrive by themselves. The page says in about how many races the next one is due and how likely it is to work; more people make it sooner and likelier. An upgrade that fails is left off the car. A team that is behind in an area gains more from an upgrade than the leader does, up to about three and a half times as much.
 
 Everyone costs 0.06m a race, parts included, and that counts towards a cost cap of 45m a season. Hiring costs 0.25m a head, outside the cap, as do drivers and buildings. Going over the cap risks a fine, lost points and fewer people next season. Rivals follow the same rules and are caught too.
 
 **Special parts.** Each set of rules has three gaps in it, drawn from twelve parts that gave a real team a step ahead, such as the double diffuser and the F-duct. They are worth about 0.35 to 0.5 s a lap. Over the winter a team may find one, and work on next year's car makes that likelier: about half a team a season under old rules, two or three teams when the rules are new. Everyone else can put people on copying it, which always works and takes about five races.
 
-**Winter.** Most of what a team has found carries over. The rules change in season 3 and every third season after it. Then almost nothing carries over, special parts are forbidden, and work already done on next year's car counts about twice as much.
+**Winter.** Most of what a team has found carries over. The rules change in season 3 and every third season after it. Then almost nothing carries over, special parts are forbidden, and work already done on next year's car counts for much more: a team in seventh that gives up a season for it usually starts the new rules in second.
 
-`RM.income`, `RM.catchUp`, `RM.specialOdds` and `RM.nextGain` in `js/develop.js` set the balance. In 50 simulated careers a well-run new team won its first race by season 2 in 70% and took its first title most often in season 4; one that never touches the factory stays last.
+**Buildings.** A wind tunnel makes parts likelier to work, helps next year's car and raises the chance of a special part. A simulator gets upgrades done sooner. A pit stop centre trains the crew faster and lifts how good it can get. They are paid for from the bank, outside the cap, with a small upkeep.
+
+**Balance.** `RM.SEC` in `js/develop.js` holds what each kind of upgrade is worth in seconds over a race weekend, measured by running the same weekends with and without it. The size of an upgrade in each area is set so that ten people are worth about the same in any of them, and `test/factory.test.js` checks it. In 200 simulated careers a well-run new team won its first race by season 2 in 74% and had a title by season 4 in 73%. With average choices the title came by season 4 in 37% if spare money went into buildings and in 21% if it did not. A team that puts everybody in one area, or never touches the factory, does badly.
 
 ## Race weekends
 

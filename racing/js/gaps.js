@@ -54,7 +54,7 @@
   const TIP = {
     start: 'Less fuel in qualifying puts you further up the grid, at the price of an earlier stop.', driver: 'Their driver was quicker. A faster driver, or one in better form, wins this back.',
     tyres: 'Stop a little sooner, or drive steadily in the middle of a stint so the tyres last.', fuel: 'Your car was heavier for longer. Shorter stints make it lighter.', orders: 'They drove harder than you. The laps just before a stop are the cheapest ones to push on.',
-    traffic: 'You lost time behind and beside other cars. Stop before the car ahead does, or fill the battery and attack on a long straight.', trouble: 'Slips come more often on worn tyres and when driving flat out.',
+    traffic: 'You lost time behind and beside other cars. Fill the battery and attack on a long straight. Stopping laps early just to get past rarely pays.', trouble: 'Slips come more often on worn tyres and when driving flat out.',
     pits: 'One stop fewer saves time if the tyres can take it.', caution: 'The safety car came at a bad moment for you. A stop while it is out costs about half.', penalty: 'Your driver broke the rules, and that time is simply gone.'
   };
   const family = c => c.name.split(' ').pop(), last = (R, c) => (R.cars.some(o => o !== c && family(o) === family(c)) ? c.name[0] + '. ' : '') + family(c), sec = v => Math.abs(v).toFixed(1) + ' s', stood = (c, whose) => c.stops ? `${whose} ${c.stops === 1 ? '1 stop' : c.stops + ' stops'} stood ${sec(c.stood)}` : `${whose} car never stopped`;

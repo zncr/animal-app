@@ -32,10 +32,10 @@
   RM.PEOPLE = 36; RM.FEWEST = 20; RM.MOST = 110;             // a new team's staff, and the limits
   RM.PAY = 0.06;                             // m each person costs a race, with the parts they make
   RM.SIGNING = 0.25;                         // m to take somebody on, outside the cap
-  RM.CAP = 45; RM.START_BUDGET = 24;
+  RM.CAP = 36; RM.START_BUDGET = 24;                         // the cap pays for 60 people all season
   const FIELDS = ['power', 'aero', 'grip', 'drag', 'brake', 'trac', 'care', 'fail', 'crew', 'sure'], zero = () => Object.fromEntries(FIELDS.map(k => [k, 0])), none = L => Object.fromEntries(L.map(k => [k, 0])), KEYS = RM.AREAS.map(q => q.key);
   const NEXT = { aero: 0.014, grip: 0.0020, power: 0.010, drag: -0.010, trac: 0.012, brake: 0.012 };      // a whole new car, per unit of RM.nextGain
-  const CARRY = 0.88, CARRY_RULES = 0.1, FADE = 0.90;
+  const CARRY = 0.88, CARRY_RULES = 0.1, KEEP_RULES = 0.08, FADE = 0.90;
   // Seconds a lap for one unit of each, averaged over twelve circuits. Tyres, failures and stops are put in the same money,
   // from what they gain over whole weekends: kinder tyres also mean softer ones and a better place on the grid.
   const SEC = RM.SEC = { aero: 19.4, drag: -5.4, power: 8.1, grip: 52, brake: 2.8, trac: 5.9, care: -3.1, fail: -0.17, crew: 0.28, sure: 0.18 };
@@ -68,7 +68,7 @@
   RM.haveSpecial = (dev, k) => dev.map((F, i) => F.has[k] ? i : -1).filter(i => i >= 0);
 
   RM.freshFactory = people => { const F = { fix: zero(), add: zero(), has: {}, got: {}, copy: null, people: people || RM.PEOPLE, on: none(RM.WORK), work: none(KEYS), crew: none(KEYS), n: none(KEYS), learn: none(KEYS), next: 0, spent: 0, seq: 0, sites: {}, cut: 0 }; RM.shareOut(F, MIX); return F; };
-  RM.freshDev = () => RM.TEAMS.map((_, i) => RM.freshFactory(i < 9 ? 70 - 3 * i : 0));      // the best teams are also the biggest
+  RM.freshDev = () => RM.TEAMS.map((_, i) => RM.freshFactory(i < 9 ? 59 - 2 * i : 0));      // the best teams are also the biggest
   // Rebuild every car: as born, plus its upgrades and special parts.
   RM.fitParts = function (dev) {
     RM.CARS = RM.TEAMS.map((t, i) => { const c = Object.assign({}, t); if (dev) { for (const k of FIELDS) c[k] += dev[i].fix[k] + dev[i].add[k]; for (const s in dev[i].has) { const f = RM.special(s).fx; for (const k in f) c[k] += f[k] * dev[i].has[s]; } } c.crew = clamp(c.crew, 0, 1.2); c.sure = clamp(c.sure, 0, 1); c.fail = Math.max(0.1, c.fail); c.care = Math.max(0.5, c.care); return c; });
@@ -175,7 +175,7 @@
   RM.nextGain = (work, rules) => rules ? 6.6 * (1 - Math.exp(-work / 480)) : 1.9 * (1 - Math.exp(-work / 160));
   RM.nextWorth = (track, spec, work, rules) => RM.fxWorth(track, spec, NEXT, RM.nextGain(work, rules));
   /* Winter. In a normal year most of what a team has found carries over. When the rules change nearly all of it is
-   * lost, special parts are forbidden, old advantages shrink, and the work done early on the new car decides.
+   * lost, special parts are forbidden, under a tenth of the old gaps is left, and the work done early on the new car decides.
    * Returns { found: [{ team, key }], holes }: who turned up something special, and the gaps in the rules now. */
   RM.newCars = function (dev, rules, r, holes) {
     const born = rules && RM.TEAMS.map((t, i) => Object.fromEntries(FIELDS.map(k => [k, t[k] + dev[i].fix[k] + (k === 'crew' || k === 'sure' ? dev[i].add[k] : 0)]))), mean = {}; if (rules) for (const k of FIELDS) mean[k] = born.reduce((a, c) => a + c[k], 0) / born.length;
@@ -183,7 +183,7 @@
     dev.forEach((F, i) => {
       const work = RM.nextWork(F) + KEYS.reduce((a, k) => a + F.work[k] * 0.5, 0);      // half-finished work is not wasted
       for (const k of FIELDS) {
-        const men = k === 'crew' || k === 'sure'; if (rules) F.fix[k] = mean[k] + (born[i][k] - mean[k]) * (men ? 1 : 0.25) + (NEXT[k] || 0) * r.gauss() * 0.85 - RM.TEAMS[i][k];
+        const men = k === 'crew' || k === 'sure'; if (rules) F.fix[k] = mean[k] + (born[i][k] - mean[k]) * (men ? 1 : KEEP_RULES) + (NEXT[k] || 0) * r.gauss() * 0.85 - RM.TEAMS[i][k];
         F.add[k] = F.add[k] * (men ? rules ? 0 : 1 : rules ? CARRY_RULES : CARRY) + (NEXT[k] || 0) * RM.nextGain(work, rules);
       }
       if (rules) F.has = {}; const L = holes.filter(k => !F.has[k]); if (r() < (L.length ? RM.specialOdds(work, rules) : 0)) { const key = L[Math.floor(r() * L.length)]; F.has[key] = 1; found.push({ team: i, key }); }

@@ -57,10 +57,11 @@
     ['Between races', [
       ['Factory', 'Share your people out over six areas. Upgrades arrive by themselves and some fail. More people make them sooner and likelier.'],
       ['Special parts', 'Now and then a team finds a gap in the rules and is a step ahead. Put people on copying it, and you have it in about five races. Work on next year\'s car raises your own chance of finding one.'],
-      ['New rules', 'They come in season 3 and every third season after it. Everyone starts again, and early work on the new car counts for most.'],
+      ['New rules', 'They come in season 3 and every third season after it. Everyone starts again with under a tenth of the old gaps left, and work done on the new car the season before counts for most. Rivals move about half their people onto it too.'],
+      ['Calendar', 'Ten circuits out of 26. Each winter one or two leave and others take their places. A circuit that comes back still has its lap record.'],
       ['Where the time went', 'After every race, each car\'s gap to the winner, the car ahead or your other car is split into what caused it. Look there first when you wonder what to change.'],
       ['Drivers', 'Ten points of speed are worth almost a second a lap, and more in the rain. A consistent driver makes fewer mistakes and is easier on tyres. The best cost several times what a good one does and only join strong teams, though anyone without a seat is less choosy.'],
-      ['Money', `Results and sponsors pay for people, drivers and buildings, and sponsors add ${RM.WIN}m for every race you win. What people cost counts towards the cost cap, and going over it brings a fine and lost points.`],
+      ['Money', `Results and sponsors pay for people, drivers and buildings, and sponsors add ${RM.WIN}m for every race you win. What people cost counts towards the cost cap, which pays for ${Math.round(RM.CAP / RM.PAY / 10)} people all season. Going over it brings a fine and lost points.`],
       ['Keeping your career', 'Inside Claude it is saved online by itself, and is there when you open this page on another device. “Back up or load” on the start screen shows when it was last saved, and also makes files you can keep.'],
       ['Rain radar', 'Shows real showers moving with the wind. The forecast gets surer as rain gets closer.']]]
   ];

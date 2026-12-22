@@ -10,7 +10,7 @@ test('ninety-nine seasons: a full grid, honest books and a different world every
     for (const d of D) { assert.ok(d.age >= 17 && d.age <= 41 && d.skill >= 0.66 && d.skill <= 0.99 && d.left >= 1 && d.wage > 0, JSON.stringify(d)); }
     const won = {}; W.champs.forEach(c => { won[c[1]] = (won[c[1]] || 0) + 1; }); for (const n in won) assert.equal(W.drv[n][0], won[n], n);      // titles agree with the list of champions
     assert.ok(Math.max(...Object.values(won)) >= 3 && Object.keys(won).length > 25, 'some greats, many champions'); assert.ok(Object.keys(W.tm).length > 11, 'teams come and go');
-    assert.ok(teams[0].aero > teams[9].aero && teams[0].power > teams[9].power - 0.004); assert.ok(W.circ.length === 16 && W.circ.some(c => c.from > 60) && new Set(W.circ.map(c => c.n)).size === 16);
+    assert.ok(teams[0].aero > teams[9].aero && teams[0].power > teams[9].power - 0.004); assert.ok(W.circ.length === 26 && W.circ.some(c => c.from > 60) && new Set(W.circ.map(c => c.n)).size === 26);
     assert.ok(JSON.stringify({ W, P, teams }).length < 40000, 'small enough to save');
   }
   assert.ok(lead.size > 9); home();
@@ -20,9 +20,11 @@ test('an existing grid gets a past that leads up to it', () => {
   for (const t of RM.FIRST_TEAMS) assert.ok(W.tm[t.name] && W.tm[t.name][4] === 99, t.name + ' raced in season 99');
   for (const k of P.seats) { const d = P.people[k], q = W.drv[d.name]; assert.ok(q && q[7] === 99 && q[6] >= 99 - d.age + 17 && d.since === q[6], d.name); } home();
 });
-test('calendars mix circuits that return with new ones, and lap records are times once the circuit exists', () => {
-  const { W } = RM.makeWorld({ seed: 77 }), r = RM.rng(4), cal = RM.calendar(W, r, 100, 3), back = cal.filter(c => RM.circuitRecord(W, c)); assert.equal(cal.length, 10); assert.equal(back.length, 3); assert.equal(new Set(cal.map(c => c.n)).size, 10);
-  const t = RM.makeTrack(back[0].s, RM.circuitOpts(back[0])), again = RM.makeTrack(back[0].s, RM.circuitOpts(back[0])); assert.equal(t.name, back[0].n); assert.deepEqual(t.x, again.x); const rec = RM.lapRecord(RM.circuitRecord(W, back[0]).rec, t); assert.ok(rec > t.lapTime && rec < t.lapTime * 1.03); home();
+test('calendars: one or two circuits change each season, and lap records are times once the circuit exists', () => {
+  const { W, cal: was } = RM.makeWorld({ seed: 77 }), r = RM.rng(4), back = was.map(c => RM.circuitRecord(W, c)); assert.equal(was.length, 10); assert.ok(back.every(c => c && c.w.length), 'all of them have a past'); let cal = was, moved = 0;
+  for (let y = 100; y < 130; y++) { const q = RM.calendar(W, r, y, cal), n = q.cal.filter((c, i) => c.n !== cal[i].n).length; assert.ok(n === q.left.length && n === q.came.length && (n === 1 || n === 2), n + ' changes'); assert.equal(new Set(q.cal.map(c => c.n)).size, 10); assert.ok(q.came.every(c => c.last < y - 2), 'nobody comes straight back'); assert.ok(q.cal.every(c => RM.circuitRecord(W, c))); assert.ok(W.circ.length >= 26 && W.circ.length < 45); q.cal.forEach(c => { const C = RM.circuitRecord(W, c); C.last = y; C.mine = true; }); moved += n; cal = q.cal; } assert.ok(moved > 35 && moved < 55);
+  const short = RM.calendar(W, r, 130, cal.slice(0, 8)); assert.equal(short.cal.length, 10, 'a season saved with eight races grows to ten'); assert.ok(cal.slice(0, 8).every(c => short.cal.some(q => q.n === c.n)));
+  const t = RM.makeTrack(back[0].s, RM.circuitOpts(back[0])), again = RM.makeTrack(back[0].s, RM.circuitOpts(back[0])); assert.equal(t.name, back[0].n); assert.deepEqual(t.x, again.x); const rec = RM.lapRecord(back[0].rec, t); assert.ok(rec > t.lapTime && rec < t.lapTime * 1.03); home();
 });
 test('contracts: they run out, the best teams choose first, and yours can be tempted away', () => {
   let left = 0, stayed = 0, renewed = 0;

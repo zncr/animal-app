@@ -2,7 +2,7 @@
  * founding of a team and the record book are in office.js. */
 (function () {
   'use strict';
-  const RM = window.RM, $ = id => document.getElementById(id), ROUNDS = 10, KEY = 'pitwall-season-1', RACE = 'pitwall-race-1', LINES = 'pitwall-lines-1', MARK = 'pitwall-cloud-1';
+  const RM = window.RM, $ = id => document.getElementById(id), ROUNDS = 10, KEY = 'pitwall-season-1', RACE = 'pitwall-race-1', LINES = 'pitwall-lines-1', MARK = 'pitwall-cloud-1', CAP = RM.CAP;
   const pace = RM.lapText, ty = RM.tyreButton, css = RM.css, m1 = v => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1) + 'm', pct = v => Math.round(v * 100) + '%', team = i => RM.TEAMS[i], sw = i => `<i class="sw" style="background:${team(i).col}"></i>`;
   RM.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let S, tracks = [], demo, cur = null, last = 0, acc = 0, screen = 'home', page = 'season', gen = 0, lastRace = null, LAPS = RM.LAPS;      // LAPS: the length of this weekend's race
@@ -10,10 +10,10 @@
   /* ---------- saved state ---------- */
   const store = (k, v) => { if (k !== LINES) cloud.touch(); try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; /* private window or full: play on without saving */ } };
   const fetchKey = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-  const blank = () => ({ team: 9, round: 0, results: [], locked: false, dev: RM.freshDev(), money: RM.START_BUDGET, bank: RM.TEAMS.map(() => RM.START_BUDGET), news: [], fitted: [], docked: [], holes: null, rounds: ROUNDS, rules: 3, year: 1, past: RM.PAST, rep: 50, heads: [], goal: null, deal: null, grid: null, run: null, low: RM.TEAMS.map(() => 0), tally: RM.freshTally() });
+  const blank = () => ({ team: 9, round: 0, results: [], locked: false, dev: RM.freshDev(), money: RM.START_BUDGET, bank: RM.TEAMS.map(() => RM.START_BUDGET), cap: CAP, news: [], fitted: [], docked: [], holes: null, rounds: ROUNDS, rules: 3, year: 1, past: RM.PAST, rep: 50, heads: [], goal: null, deal: null, grid: null, run: null, low: RM.TEAMS.map(() => 0), tally: RM.freshTally() });
   // A new game: ninety-nine seasons are run on paper, and the last team in the final one makes way for yours.
   function newSeason() {
-    const seed = Math.floor(Math.random() * 1e9), r = RM.rng(seed ^ 0x3c3c), w = RM.makeWorld({ seed }), s = Object.assign(blank(), { seed, own: true, founded: false, W: w.W, teams: w.teams, P: w.P }); s.cal = RM.calendar(s.W, r, 1 + s.past, 3); RM.scout(s.P, r, everyone(s), 0);
+    const seed = Math.floor(Math.random() * 1e9), r = RM.rng(seed ^ 0x3c3c), w = RM.makeWorld({ seed }), s = Object.assign(blank(), { seed, own: true, founded: false, W: w.W, teams: w.teams, P: w.P }); s.cal = RM.calendar(s.W, r, 1 + s.past, w.cal).cal; RM.scout(s.P, r, everyone(s), 0);
     s.dev.forEach((F, i) => { if (i < 9) for (const q of RM.SITES) { const lv = Math.max(0, Math.min(3, Math.round((6 - i) * 0.25 + r.gauss() * 0.7))); if (lv) F.sites[q.key] = { lv, wait: 0 }; } });      // the leading teams already own a few buildings
     s.holes = RM.newHoles(r); s.dev[1 + Math.floor(r() * 4)].has[s.holes[0]] = 1; return s;      // and one of them has a special part, so there is something to copy from the first day
   }
@@ -25,7 +25,7 @@
   const upgrade = s => {
     if (!s.W && !s.round && !s.locked && (s.year || 1) === 1) return newSeason(); RM.setTeams(s.teams || RM.FIRST_TEAMS); const o = Object.assign(blank(), s);
     if (!s.W) { o.own = false; o.founded = true; o.team = s.team; o.teams = RM.FIRST_TEAMS.map(t => { const q = Object.assign({}, t, { since: 1 }); delete q.d; return q; }); o.P = s.P || RM.freshPeople(); RM.contracts(o.P); o.W = RM.makeWorld({ seed: s.seed, teams: RM.FIRST_TEAMS, P: o.P }).W; o.teams.forEach(t => { t.since = (o.W.tm[t.name] || [0, 0, 0, 1])[3]; }); (s.champs || []).forEach(c => { o.W.champs.push([c.year + o.past, c.driver, c.team, 0, '', '', '']); o.W.own.push([c.year + o.past, c.mine, c.own, '', '', '']); }); delete o.champs; o.cal = null; RM.scout(o.P, RM.rng(s.seed ^ 0x99), everyone(o), 0); o.heads = ['The record book is new: 99 earlier seasons, with the careers of everybody on the grid. Contracts, young drivers, pit crew practice and buildings are new too.'].concat(s.heads || []); }
-    if ((s.dev || []).some(d => !d.on)) { o.news = []; if (s.W) o.heads = ['The factory works differently now. You no longer pick parts: share your people out over six areas, and upgrades arrive by themselves. From next season there are ten races.'].concat(s.heads || []).slice(0, 12); } o.dev = RM.upgradeDev(o.dev); delete o.tried; o.teams.forEach(t => { t.name = RM.cleanName(t.name) || 'Team'; }); if (!s.rounds) { o.rounds = s.round || s.locked ? 5 : ROUNDS; o.rules = o.year + 2; o.news = []; o.fitted = []; } return o; };
+    if ((s.dev || []).some(d => !d.on)) { o.news = []; if (s.W) o.heads = ['The factory works differently now. You no longer pick parts: share your people out over six areas, and upgrades arrive by themselves. From next season there are ten races.'].concat(s.heads || []).slice(0, 12); } o.dev = RM.upgradeDev(o.dev); delete o.tried; if (!s.cap) { const on = s.round || s.locked; if (on) o.cap = 45; o.heads = [`${on ? `From next season the cost cap is ${CAP}m instead of 45m` : `The cost cap is now ${CAP}m a season instead of 45m`}, enough for ${Math.round(CAP / RM.PAY / ROUNDS)} people.`].concat(o.heads || []).slice(0, 12); } o.teams.forEach(t => { t.name = RM.cleanName(t.name) || 'Team'; }); if (!s.rounds) { o.rounds = s.round || s.locked ? 5 : ROUNDS; o.rules = o.year + 2; o.news = []; o.fitted = []; } return o; };
   const locked = () => S.locked || S.round > 0, over = () => S.round >= S.rounds, mine = () => S.dev[S.team], newRules = () => S.rules === S.year + 1;
   const savedRace = () => { const q = fetchKey(RACE); return q && q.seed === S.seed && q.round === S.round && q.f ? q : null; };
   const show = id => { const was = screen; screen = id; if (was !== id && (id === 'home' || id === 'menu')) setTimeout(cloud.wake, 0); for (const s of ['menu', 'home', 'found', 'brief', 'race', 'result']) $(s).hidden = s !== id; window.scrollTo(0, 0); };
@@ -75,7 +75,7 @@
   /* ---------- home ---------- */
   // What has happened at a circuit before, for the calendar and the briefing.
   const circuitOf = i => S.cal && S.cal[i] ? RM.circuitRecord(S.W, S.cal[i]) : null;
-  function story(i, t) { const C = circuitOf(i); if (!C || !C.w.length) return S.results[i] ? '' : '<span>New circuit</span>'; const w = C.w[C.w.length - 1]; return `<span>Lap record ${pace(RM.lapRecord(C.rec, t))}, ${C.rec.who}</span><span>Last won by ${w[1]}, season ${w[0]}</span>`; }
+  function story(i, t) { const C = circuitOf(i); if (!C || !C.w.length) return S.results[i] ? '' : '<span>New circuit</span>'; const w = C.w[C.w.length - 1]; return `${S.year > 1 && S.cal[i].on === yr() ? '<span>Back on the calendar</span>' : ''}<span>Lap record ${pace(RM.lapRecord(C.rec, t))}, ${C.rec.who}</span><span>Last won by ${w[1]}, season ${w[0]}</span>`; }
   function calendar() {
     $('cal').innerHTML = Array.from({ length: S.rounds }, (_, i) => {
       const t = tracks[i], res = S.results[i]; if (!t) return `<div class="trk"><svg viewBox="0 0 320 200"></svg><b>Race ${i + 1}</b><span>Laying out the circuit</span></div>`;
@@ -85,8 +85,8 @@
     const q = !over() && savedRace(); $('go').disabled = !tracks[Math.min(S.rounds - 1, S.round)]; $('go').textContent = over() ? `Start season ${yr() + 1}` : q ? `Resume the race on lap ${q.lap}` : 'Go to race ' + (S.round + 1); $('again').hidden = !q;
   }
   function home() {
-    RM.setTeams(S.teams); RM.fitParts(S.dev); RM.seat(S.P); show('home'); O.close(); const T = standings(), own = T.teams.findIndex(q => q.i === S.team) + 1, champ = T.drivers[0];
-    $('heroText').textContent = over() ? `Season ${yr()} is over. ${team(S.team).name} finished P${own} in the teams' championship, and ${nameOf(champ.k)} is champion.` : S.round ? `Season ${yr()}. ${team(S.team).name} are P${own} in the teams' championship with ${S.rounds - S.round} ${S.round === S.rounds - 1 ? 'race' : 'races'} to go.` : S.year > 1 ? `Season ${yr()}. ${S.born ? 'New rules, new cars, new circuits. Nobody knows who has got it right.' : 'New circuits, and everyone starts from zero points.'}` : `Season ${yr()}, ${S.own ? `and the first for ${team(S.team).name}. Two cars, ${tally(S.rounds)} circuits, and nobody expects anything of you.` : `and your first with ${team(S.team).name}. Two cars and ${tally(S.rounds)} circuits.`}`;
+    RM.CAP = S.cap; RM.setTeams(S.teams); RM.fitParts(S.dev); RM.seat(S.P); show('home'); O.close(); const T = standings(), own = T.teams.findIndex(q => q.i === S.team) + 1, champ = T.drivers[0];
+    $('heroText').textContent = over() ? `Season ${yr()} is over. ${team(S.team).name} finished P${own} in the teams' championship, and ${nameOf(champ.k)} is champion.` : S.round ? `Season ${yr()}. ${team(S.team).name} are P${own} in the teams' championship with ${S.rounds - S.round} ${S.round === S.rounds - 1 ? 'race' : 'races'} to go.` : S.year > 1 ? `Season ${yr()}. ${S.born ? 'New rules and new cars. Nobody knows who has got it right.' : 'Everyone starts from zero points again.'}` : `Season ${yr()}, ${S.own ? `and the first for ${team(S.team).name}. Two cars, ${tally(S.rounds)} circuits, and nobody expects anything of you.` : `and your first with ${team(S.team).name}. Two cars and ${tally(S.rounds)} circuits.`}`;
     calendar(); develop(); offices(); turn(page);
   }
   function offices() { teams(); O.drivers(); O.works(); tables(); headlines(); $('purse').innerHTML = purse(); }
@@ -122,6 +122,8 @@
   const count = (F, k) => `<b>${F.on[k]}</b> ${Math.round(F.on[k] / F.people * 100)}%`;
   const when = n => S.round + n + 1 > S.rounds ? 'after the last race' : `ready for race ${S.round + n + 1}`;
   const purse = () => S.money > -0.05 ? `<b>${m1(S.money)}</b> in the bank` : `<b>${m1(-S.money)}</b> in debt`, chance = v => v < 0.01 ? 'under 1%' : pct(v);
+  // What the drivers add to that, because a good car alone does not make a quick lap.
+  function gapOf() { const L = S.P.seats.map((k, i) => [S.P.people[k], i >> 1]).sort((a, b) => b[0].skill - a[0].skill), me = L.find(q => q[1] === S.team)[0], top = L[0][0], v = RM.SKILL * (top.skill - me.skill); return v < 0.05 ? ` ${me.name} is as quick as any driver.` : ` Drivers come on top: <b>${me.name}, your quickest, is about ${v.toFixed(1)} s a lap slower than ${top.name}</b>, the best on the grid.`; }
   // Between the last race and the winter there is nothing to decide, so say what the year's work came to.
   function rested(el) {
     const F = mine(), t = tracks[S.rounds - 1], work = RM.nextWork(F), log = S.fitted.slice().reverse();
@@ -153,7 +155,7 @@
       <ul class="areas">${aim ? copying() : ''}${RM.AREAS.map(area).join('')}<li><div class="what"><h4>Next year's car</h4><p>${newRules() ? 'New rules, so this decides who starts ahead.' : 'Carries over into next season, on top of what this car has.'} The more work, the likelier your designers find a special part.</p></div><div class="due"><p>${after > 0.5 ? `On course for <b>${secs(nextW)}</b> next season, with a <b>${chance(RM.specialOdds(after, newRules()))}</b> chance of a special part.` : 'Nobody has started on it.'}</p></div>${sharing('next', "next year's car")}</li></ul>
       <div class="cols dcols"><div>${own.length ? `<h3>Special parts on your car</h3><ul class="log">${own.join('')}</ul><h3 class="gap">Your upgrades</h3>` : '<h3>Your upgrades</h3>'}${S.fitted.length ? `<ul class="log">${S.fitted.slice(-8).reverse().map(x => `<li>${x}</li>`).join('')}</ul>` : '<p class="note">None yet this season. They go on the car by themselves as soon as they are ready.</p>'}
         <h3 class="gap">Rivals</h3><p class="note" aria-live="polite">${good ? 'New on the grid: ' + good + '.' : S.round ? 'Nobody else brought anything that works to the next race.' : 'They start work when you head to race 1.'}${bad ? ` Went back to the old part: ${bad}.` : ''}</p></div>
-      <div><h3>Car pace at ${t.name}</h3><p class="note">Seconds a lap off the quickest car, before driver skill.</p><ol class="pacebars">${laps.map(q => `<li class="${q.i === S.team ? 'me' : ''}"><span>${q.c.name}</span><u><i style="width:${Math.max(1, (q.t - laps[0].t) / worst * 100)}%;background:${q.c.col}"></i></u><b>${q === laps[0] ? 'Best' : '+' + (q.t - laps[0].t).toFixed(2)}</b></li>`).join('')}</ol></div></div>`;
+      <div><h3>Car pace at ${t.name}</h3><p class="note">Seconds a lap off the quickest car, before driver skill.${gapOf()}</p><ol class="pacebars">${laps.map(q => `<li class="${q.i === S.team ? 'me' : ''}"><span>${q.c.name}</span><u><i style="width:${Math.max(1, (q.t - laps[0].t) / worst * 100)}%;background:${q.c.col}"></i></u><b>${q === laps[0] ? 'Best' : '+' + (q.t - laps[0].t).toFixed(2)}</b></li>`).join('')}</ol></div></div>`;
   }
   const staffed = again => { save(); develop(); O.works(); const f = again && $('devel').querySelector(again); if (f && !f.disabled) f.focus({ preventScroll: true }); };
   $('devel').onclick = e => {
@@ -165,7 +167,7 @@
   };
   // While a slider moves only the numbers follow. The rest is worked out when it is let go. Moving it back gives everyone back.
   let drag = null;
-  $('devel').oninput = e => { const k = e.target.dataset.area, F = mine(); if (!k || e.target.type !== 'range') return; if (!drag || drag.k !== k) drag = { k, on: Object.assign({}, F.on) }; Object.assign(F.on, drag.on); RM.move(F, k, +e.target.value); $('devel').querySelectorAll('.share').forEach(q => { const i = q.querySelector('input'), a = i.dataset.area; if (a !== k) i.value = F.on[a]; q.querySelector('output').innerHTML = count(F, a); }); };
+  $('devel').oninput = e => { const k = e.target.dataset.area, F = mine(); if (!k || e.target.type !== 'range') return; if (!drag || drag.k !== k || drag.of !== F.people) drag = { k, of: F.people, on: Object.assign({}, F.on) }; Object.assign(F.on, drag.on); RM.move(F, k, +e.target.value); $('devel').querySelectorAll('.share').forEach(q => { const i = q.querySelector('input'), a = i.dataset.area; if (a !== k) i.value = F.on[a]; q.querySelector('output').innerHTML = count(F, a); }); };
   $('devel').onchange = e => { drag = null; if (e.target.type === 'range') staffed(`input[data-area="${e.target.dataset.area}"]`); };
   function startDemo() {                                       // a real race, run by the AI, behind the title
     const t = tracks[Math.min(S.rounds - 1, S.round)]; if (!t) return; if (!demoView.cv.clientWidth) return practiseAhead();      // small phones hide the picture on the other pages
@@ -292,14 +294,15 @@
   // Somebody has found a gap in the rules. It is news for everyone, and work for whoever wants to copy it.
   const spotted = L => { const by = {}; for (const q of L) (by[q.key] = by[q.key] || []).push(q.team); return Object.entries(by).map(([k, T]) => { const q = RM.special(k), me = T.includes(S.team), rest = T.filter(i => i !== S.team).map(i => team(i).name), worth = `about ${RM.specialWorth(k).toFixed(1)} s a lap`; return me ? `Your designers have found a gap in the rules: a ${q.name}, worth ${worth}. ${rest.length ? names(rest) + ' thought of it too.' : 'Nobody else has one, until they copy it.'}` : `${names(rest)} ${rest.length > 1 ? 'have' : 'has'} found a gap in the rules: a ${q.name}, worth ${worth}. Put people on copying it in the factory.`; }); };
   function nextSeason() {
-    const st = standings().teams.map(q => q.i), r = RM.rng(S.seed ^ 0x7777); S.bank[S.team] = 0; const names = everyone(S), next = yr() + 1, titles = Object.fromEntries(Object.entries(S.W.drv).map(([n, q]) => [n, q[0]])), news = RM.winter(S.P, r, S.team, st, { year: next, names, sim: RM.level(mine(), 'sim'), titles }), born = newRules(), rules = born ? RM.nextRules(S.year + 1) : S.rules, special = RM.newCars(S.dev, born, r, S.holes);
+    const st = standings().teams.map(q => q.i), r = RM.rng(S.seed ^ 0x7777); S.bank[S.team] = 0; const known = everyone(S), next = yr() + 1, titles = Object.fromEntries(Object.entries(S.W.drv).map(([n, q]) => [n, q[0]])), news = RM.winter(S.P, r, S.team, st, { year: next, names: known, sim: RM.level(mine(), 'sim'), titles }), born = newRules(), rules = born ? RM.nextRules(S.year + 1) : S.rules, special = RM.newCars(S.dev, born, r, S.holes);
     news.unshift(born ? 'New rules: every team has built a new car, and the old order counts for little.' : 'The rules stay the same, so most of last season\'s work is still on the car.');
     news.splice(1, 0, ...spotted(special.found));
     // a team that is last too often is sold, and comes back with a new name, new colours and some money behind it
     S.low = RM.TEAMS.map((_, i) => st.indexOf(i) > 7 ? (S.low[i] || 0) + 1 : 0); const weak = [st[9], st[8]].find(i => i !== S.team && S.low[i] > 1);
     if (weak !== undefined && r() < 0.35) { const was = S.teams[weak].name, F = S.dev[weak]; Object.assign(S.teams[weak], RM.freshTeam(r, S.teams, new Set(Object.keys(S.W.tm)), next)); RM.setTeams(S.teams); RM.fitParts(S.dev); for (const k of ['power', 'aero', 'grip']) F.fix[k] += (RM.CARS.reduce((a, c) => a + c[k], 0) / 10 - RM.CARS[weak][k]) * 0.6; S.low[weak] = 0; news.unshift(`${was} are sold. They race on as ${S.teams[weak].name}, with new money.`); }
-    RM.scout(S.P, r, names, RM.level(mine(), 'sim')); const cal = RM.calendar(S.W, r, next, 4), back = cal.filter(c => RM.circuitRecord(S.W, c)).map(c => c.n); news.push(`${back.slice(0, -1).join(', ')} and ${back[back.length - 1]} are back on the calendar.`);
-    Object.assign(S, { cal, tally: RM.freshTally(), run: null, seed: Math.floor(r() * 1e9), year: S.year + 1, round: 0, results: [], locked: false, rounds: ROUNDS, rules, born, docked: [], holes: special.holes, money: S.money + 3, bank: S.bank.map(b => Math.min(20, b) + 8), news: [], fitted: [], goal: null, deal: null, grid: null, heads: news.slice(0, 12) }); save(); demo = null; cur = null; tracks = []; home(); makeTracks(); page = 'season'; turn(page);
+    RM.scout(S.P, r, known, RM.level(mine(), 'sim')); const { cal, left, came } = RM.calendar(S.W, r, next, S.cal), fresh = came.filter(c => !c.last).map(c => c.n), back = came.filter(c => c.last).map(c => c.n);
+    news.splice(1, 0, [left.length && `${names(left)} ${left.length > 1 ? 'leave' : 'leaves'} the calendar`, back.length && `${names(back)} ${back.length > 1 ? 'return' : 'returns'}`, fresh.length && `${names(fresh)} ${fresh.length > 1 ? 'are new circuits' : 'is a new circuit'}`].filter(Boolean).join('. ') + '.'); if (S.cap !== CAP) news.splice(1, 0, `The cost cap drops to ${CAP}m a season, enough for ${Math.round(CAP / RM.PAY / ROUNDS)} people.`);
+    Object.assign(S, { cal, tally: RM.freshTally(), run: null, seed: Math.floor(r() * 1e9), year: S.year + 1, round: 0, results: [], locked: false, rounds: ROUNDS, cap: CAP, rules, born, docked: [], holes: special.holes, money: S.money + 3, bank: S.bank.map(b => Math.min(20, b) + 8), news: [], fitted: [], goal: null, deal: null, grid: null, heads: news.slice(0, 12) }); save(); demo = null; cur = null; tracks = []; home(); makeTracks(); page = 'season'; turn(page);
   }
 
   /* ---------- wiring ---------- */

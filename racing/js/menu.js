@@ -52,8 +52,10 @@
       ['Team', 'Hold places stops your drivers fighting each other. Swap lets the one behind through, and the one in front will not enjoy it.'],
       ['Damage', 'A broken front wing costs grip until it is changed, which takes 8.5 seconds. Penalties are served at the next stop, or added at the flag.']]],
     ['Between races', [
-      ['Factory', 'Your people are split over six areas of the car and the team. Upgrades arrive by themselves, and some of them fail.'],
-      ['Money', 'Results and sponsors pay for people, drivers and buildings. A cost cap limits what you may spend on the car.'],
+      ['Factory', 'Share your people out over six areas. Upgrades arrive by themselves and some fail. More people make them sooner and likelier.'],
+      ['Special parts', 'Now and then a team finds a gap in the rules and is a step ahead. Put people on copying it, and you have it in about five races. Work on next year\'s car raises your own chance of finding one.'],
+      ['New rules', 'They come in season 3 and every third season after it. Everyone starts again, and early work on the new car counts for most.'],
+      ['Money', 'Results and sponsors pay for people, drivers and buildings. What people cost counts towards the cost cap, and going over it brings a fine and lost points.'],
       ['Rain radar', 'Shows real showers moving with the wind. The forecast gets surer as rain gets closer.']]]
   ];
   RM.guide = GUIDE;

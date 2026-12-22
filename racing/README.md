@@ -1,6 +1,6 @@
 # Pit wall manager
 
-A top-down racing management game. You start your own two-car team in a series that already has 99 seasons of history, and run it over seasons of eight randomly generated circuits: qualifying, tyres, fuel, pit stops, pace, engine, battery, racecraft and team orders on race day; the factory, pit crew, buildings, drivers, juniors and sponsors in between. No build step and no dependencies: open `index.html`, or serve this folder.
+A top-down racing management game. You start your own two-car team in a series that already has 99 seasons of history, and run it over seasons of ten randomly generated circuits: qualifying, tyres, fuel, pit stops, pace, engine, battery, racecraft and team orders on race day; the factory, pit crew, buildings, drivers, juniors and sponsors in between. No build step and no dependencies: open `index.html`, or serve this folder.
 
 | File | What it does |
 | --- | --- |
@@ -15,7 +15,7 @@ A top-down racing management game. You start your own two-car team in a series t
 | `js/control.js` | Safety car, virtual safety car, contact, damage, punctures, penalties, team orders |
 | `js/quali.js` | The qualifying session |
 | `js/weather.js` | Rain cells drifting on the wind, the forecast and the radar picture |
-| `js/develop.js` | The factory: nine car parts, engineers, tests, the cost cap, next year's car, rule changes, pit crew and buildings, for the player and rival teams |
+| `js/develop.js` | The factory: people and the six areas they work in, special parts and copying them, the cost cap, next year's car, rule changes, pit crew and buildings, for the player and rival teams |
 | `js/people.js` | Drivers: names, form, morale and rivalries, contracts and wages, the market, juniors, sponsor targets, and the winter between seasons |
 | `js/world.js` | The 99 seasons before yours, the calendar and returning circuits, season awards and the record book |
 | `js/tape.js` | Replays, and saving a race in progress |
@@ -35,11 +35,15 @@ Races can be 8, 15 or 25 laps. Everything is tuned for 15; `RM.forRace` in `js/s
 
 ## The factory
 
-A team has 12 engineers and 45m a season to develop with. A new part costs money when it is started and takes one to three races, sooner with more engineers. Each has a chance to work that is shown before paying; more engineers and paid tests raise it, and a test costs a race. The part then runs in practice, where it works, falls short or makes the car slower, and either it or the old part is raced.
+You hire people and share them out, by number or with a slider, over six areas: aerodynamics, engine, grip and brakes, reliability and tyres, pit crew, and next year's car. Upgrades arrive by themselves. The page says in about how many races the next one is due and how likely it is to work; more people make it sooner and likelier. An upgrade that fails is left off the car. A team that is behind in an area gains up to about three and a half times as much from an upgrade as the leader does.
 
-Going over the cap risks a fine, lost points and fewer engineers next season. Rivals follow the same rules and are caught too. Pit crew practice counts towards the cap. Drivers and buildings do not: they are paid for in cash.
+Everyone costs 0.06m a race, parts included, and that counts towards a cost cap of 45m a season. Hiring costs 0.25m a head, outside the cap, as do drivers and buildings. Going over the cap risks a fine, lost points and fewer people next season. Rivals follow the same rules and are caught too.
 
-Three quarters of what a team has found carries over the winter. Every three or four seasons the rules change, almost nothing carries over, and work already done on next year's car decides who starts ahead. The first change comes in season 3, with a season's warning.
+**Special parts.** Each set of rules has three gaps in it, drawn from twelve parts that gave a real team a step ahead, such as the double diffuser and the F-duct. They are worth about 0.35 to 0.5 s a lap. Over the winter a team may find one, and work on next year's car makes that likelier: about half a team a season under old rules, two or three teams when the rules are new. Everyone else can put people on copying it, which always works and takes about five races.
+
+**Winter.** Most of what a team has found carries over. The rules change in season 3 and every third season after it. Then almost nothing carries over, special parts are forbidden, and work already done on next year's car counts about twice as much.
+
+`RM.income`, `RM.catchUp`, `RM.specialOdds` and `RM.nextGain` in `js/develop.js` set the balance. In simulated careers a well-run new team wins its first race by season 2 about half the time and its first title most often in seasons 4 and 5; one that never touches the factory stays last.
 
 ## Race weekends
 

@@ -16,8 +16,8 @@
 
   // opts: { race, team, goal, done(race), save(race), tape }
   P.open = function (opts) {
-    o = opts; R = opts.race; window.__race = R; tape = opts.tape || new RM.Tape(R); play = null; skip = ended = false; lit = 0; dashD = null; saved = R.time; reelN = -1; view = view || new RM.View($('view')); view.set(R); view.mode = 'follow'; view.zoom = innerWidth < 700 ? 5 : 8;
-    focus = o.team * 2; shown = R.msgs.length > 12 ? R.msgs.length - 12 : 0; acc = 0; $('msgs').innerHTML = ''; $('reel').hidden = $('replay').hidden = true; $('race').classList.remove('watching'); $('skip').hidden = !R.quali; $('tyres').hidden = !!R.quali; $('race').classList.toggle('qual', !!R.quali); calls = ''; slowed = 0; $('calls').innerHTML = ''; setSpeed(RM.settings.speed); loud = RM.settings.sound; LAST = R.laps > 20 ? 16 : R.laps < 10 ? 6 : 10; sound.toggle(loud); soundBtn();
+    o = opts; R = opts.race; window.__race = R; tape = opts.tape || new RM.Tape(R); play = null; skip = ended = false; lit = 0; dashD = ''; saved = R.time; reelN = -1; view = view || new RM.View($('view')); view.set(R); view.mode = 'follow'; view.zoom = innerWidth < 700 ? 5 : 8;
+    focus = o.team * 2; shown = R.msgs.length > 12 ? R.msgs.length - 12 : 0; acc = 0; $('msgs').innerHTML = ''; $('reel').hidden = $('replay').hidden = true; $('race').classList.remove('watching'); skipText(); $('tyres').hidden = !!R.quali; $('race').classList.toggle('qual', !!R.quali); calls = ''; slowed = 0; $('calls').innerHTML = ''; setSpeed(RM.settings.speed); loud = RM.settings.sound; LAST = R.laps > 20 ? 16 : R.laps < 10 ? 6 : 10; sound.toggle(loud); soundBtn();
     R.cars.filter(c => c.player).forEach((c, k) => { c.want = c.want || { tyre: 'M', fuelLaps: Math.round(7 * (R.track.span || 1)) }; c.advT = -9; $('car' + k).dataset.id = c.id; R.quali ? qualiCard(k, c) : raceCard(k, c); });
     $('rows').innerHTML = Array.from({ length: 20 }, () => '<li><button><u></u><s></s><span></span><q></q><i></i><em></em></button></li>').join(''); tabs(); mapBtn(); refresh();
   };
@@ -29,7 +29,10 @@
   $('speeds').onclick = e => { if (e.target.dataset.v) { slowed = 0; setSpeed(+e.target.dataset.v); } };
   const soundBtn = () => { press($('snd'), loud); set($('snd'), loud ? 'Sound on' : 'Sound off'); };
   $('snd').onclick = () => { loud = !loud; RM.choose('sound', loud); sound.toggle(loud); soundBtn(); };
-  $('skip').onclick = () => { skip = true; R.cars.forEach(c => { if (c.player) c.auto = true; }); $('skip').disabled = true; refresh(); };
+  /* Straight to the end, with the engineer running both cars. A race asks twice, so that a stray tap cannot end it. */
+  let sure = 0; const skipText = () => { clearTimeout(sure); sure = 0; set($('skip'), skip ? 'Skipping' : R && !R.quali ? 'Skip race' : 'Skip ahead'); press($('skip'), false); };
+  P.skip = () => { if (!R || skip) return; for (const c of R.cars) if (c.player) R.quali ? c.auto = true : R.give(c); skip = true; if (play) unwatch(); if (!R.quali) { view.mode = 'map'; view.pan = null; mapBtn(); } skipText(); tabs(); refresh(); };
+  $('skip').onclick = () => { if (R.quali || sure) return P.skip(); set($('skip'), 'Tap again to skip'); press($('skip'), true); sure = setTimeout(skipText, 4000); };
   const live = c => c.state === 'race';
   function header(c) { return `<header><i class="sw" style="background:${c.tm.col};height:26px;margin:0"></i><b data-t="pos"></b><h3>${c.name}</h3><button data-act="follow">Follow</button></header>`; }
 
@@ -183,14 +186,12 @@
     if (!$('reel').hidden) reel();
     if (R.phase === 'over' && !ended && !play) { ended = true; const mine = R; setTimeout(() => { if (R === mine) o.done(mine, tape); }, skip ? 400 : 2600); }
   }
-  // Speed, pedals and forces of the car being followed. The boxes are made once and only the words in them change.
-  let dashD = null;
+  // Who the camera follows, how far the car ahead is, and the speed. Kept small and calm: it lies over the track.
+  let dashD = '';
   function dash(c, G) {
-    const D = $('dash'), kind = G ? 'replay' : c.state === 'garage' ? 'garage' : 'live'; if (!dashD || dashD.kind !== kind) { dashD = { kind, at: -1 }; D.innerHTML = kind === 'garage' ? '<small></small>' : `<div><b></b><span></span></div>${kind === 'live' ? '<div class="ped" aria-hidden="true"><i style="--c:#46c36f"></i><i style="--c:#ff4b3a"></i></div>' : ''}<small><span></span> <span class="on" hidden>DRS open</span> <span class="on" hidden>Boost</span></small>`; }
-    if (kind === 'garage') return set(D.firstChild, `${c.name} is in the garage.`); if (!G && dashD.at === R.time && dashD.id === c.id) return; dashD.at = R.time; dashD.id = c.id;      // nothing has moved since the last frame
-    const v = Math.round(c.v * 3.6), top = D.firstChild, sm = D.lastChild; set(top.firstChild, String(v)); set(top.lastChild, ' km/h, gear ' + (!G && c.v < 1 ? 'N' : RM.gear(v))); if (G) return set(sm.firstChild, `${c.name}, P${c.pos}`);
-    const up = R.track.sl[R.node(c.D)], slope = Math.abs(up) > 0.012 ? `, ${Math.round(Math.abs(up) * 100)}% ${up > 0 ? 'uphill' : 'downhill'}` : '', gl = Math.abs(c.ay || 0) / 9.81, gb = (c.ax || 0) / 9.81, ped = D.children[1].children;
-    look(ped[0], '--v', Math.round(c.thr * 100) + '%'); look(ped[1], '--v', Math.round(c.brk * 100) + '%'); set(sm.firstChild, `${c.name}. ${gl.toFixed(1)} g cornering, ${Math.abs(gb).toFixed(1)} g ${gb < 0 ? 'braking' : 'accelerating'}${slope}`); hide(sm.children[1], !c.drs); hide(sm.children[2], !(c.ers === 2 && c.canBoost && c.soc > 0));
+    const D = $('dash'), at = c.state === 'out' ? 'Out' : c.state === 'garage' ? 'In the garage' : 'P' + c.pos; if (!dashD) { D.innerHTML = '<b></b><span></span><span></span>'; dashD = 'made'; }
+    set(D.children[0], `${c.name.split(' ').pop()}, ${at}`); const up = !G && !R.quali && c.state === 'race' && !c.pit && c.pos > 1 && c.int != null && !c.lapsDown ? R.order[c.pos - 2] : null;
+    set(D.children[1], G ? '' : c.pit ? 'In the pits' : up ? `${c.int.toFixed(1)} s behind ${up.code}` : ''); set(D.children[2], c.state === 'garage' || c.state === 'out' ? '' : `${Math.round(c.v * 3.6)} km/h`);
   }
   const css = RM.css = v => { const s = document.createElement('i'); s.style.color = `var(${v})`; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
   P.trace = function (cv, t, sets, light, name) {
@@ -242,11 +243,11 @@
   }
   P.frame = function (dt) {
     if (!R) return; const inset = view.mode === 'map' && innerWidth < 1020 ? { t: 54, b: 54 } : null;
-    if (play) { play.t += dt * play.rate; if (play.t > play.to) play.t = play.to; const u = tape.show(play.G, play.t); view.draw(u, dt, focus, inset); dash(play.G.cars[focus], true); hear(); return; }
+    if (play) { play.t += dt * play.rate; if (play.t > play.to) play.t = play.to; const u = tape.show(play.G, play.t); view.draw(u, dt, focus, inset); uiT -= dt; if (uiT <= 0) { uiT = 0.2; dash(play.G.cars[focus], true); } hear(); return; }
     const t0 = performance.now();
     if (skip) { while (performance.now() - t0 < 100 && R.phase !== 'over') { R.step(); tape.push(); } acc = 0; }
     else { acc = Math.min(acc + dt * speed, 0.6 * Math.max(1, speed)); while (acc >= RM.DT) { R.step(); tape.push(); acc -= RM.DT; if (performance.now() - t0 > 45) { acc = 0; break; } } }
     view.draw(acc / RM.DT, dt, focus, inset); hear(); if (R.time - saved > 20 && t0 - savedAt > 6000) keep();      // at 8x, twenty seconds of racing pass in two and a half
-    uiT -= dt; if (uiT <= 0) { uiT = 0.2; refresh(); } if (R) dash(R.cars[focus]);
+    uiT -= dt; if (uiT <= 0) { uiT = 0.2; refresh(); if (R) dash(R.cars[focus]); }
   };
 })();

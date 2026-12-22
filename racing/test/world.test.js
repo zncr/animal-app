@@ -30,7 +30,7 @@ test('contracts: they run out, the best teams choose first, and yours can be tem
     const { P, teams } = RM.makeWorld({ seed: s * 37 }), r = RM.rng(s), order = teams.map((_, i) => i), a = P.seats[18], b = P.seats[19]; P.people[a].left = 1; P.people[a].skill = 0.9; P.people[a].age = 26; P.people[b].left = 1; P.people[b].age = 27; RM.renew(P.people[b], 2); assert.equal(P.people[b].left, 3);
     const news = RM.winter(P, r, 9, order, { year: 101 }); assert.equal(new Set(P.seats).size, 20); assert.ok(P.seats.every(k => P.people[k] && P.people[k].left >= 1)); if (P.seats[19] === b) renewed++; if (P.seats[18] === a) stayed++; else { left++; assert.ok(news.some(n => /leaves you for/.test(n)), news.join()); }
   }
-  assert.equal(renewed, 30, 'a signed contract holds'); assert.ok(left > 15, left + ' of 30 good drivers were taken'); home();
+  assert.equal(renewed, 30, 'a signed contract holds'); assert.ok(left > 8, left + ' of 30 good drivers were taken'); home();
 });
 test('market: free drivers are cheap, contracts are not, and wages follow skill', () => {
   const { P } = RM.makeWorld({ seed: 12 }), L = RM.market(P, 9, 1); for (const q of L) assert.ok(q.fee >= 0.5 && !q.no); const good = { skill: 0.95, age: 28 }, poor = { skill: 0.76, age: 28 }; assert.ok(RM.wage(good, 1) > 3 * RM.wage(poor, 1)); assert.ok(RM.wage({ skill: 0.8, age: 20 }, 3) > RM.wage({ skill: 0.8, age: 20 }, 1));
@@ -44,4 +44,11 @@ test('pit crew: people on it make stops quicker and cleaner; buildings are paid 
   home(); const dev = RM.freshDev(), F = dev[8], r = RM.rng(2); RM.fitParts(dev); const was = Object.assign({}, RM.CARS[8]); RM.move(F, 'pit', 10); for (let i = 0; i < 10; i++) { RM.workRace(F, 8, r); RM.fitParts(dev); } const now = RM.CARS[8]; assert.ok(RM.stopMean(now) < RM.stopMean(was) - 0.2, 'quicker'); assert.ok(RM.stopSlips(now) < RM.stopSlips(was)); assert.ok(now.crew <= RM.crewTop(F) + 1e-9);
   RM.move(F, 'pit', 0); const c = now.crew; RM.workRace(F, 8, r); RM.fitParts(dev); assert.ok(RM.CARS[8].crew < c, 'nobody practises, and it slips');
   const spent = F.spent, odds = RM.oddsNow(F, 0), next = RM.nextWork(F); assert.equal(RM.build(F, 'tunnel'), RM.siteCost('tunnel', 0)); assert.equal(F.spent, spent); for (let i = 0; i < RM.SITE_TIME; i++) { assert.equal(RM.level(F, 'tunnel'), 0); RM.raiseSites(F); } assert.equal(RM.level(F, 'tunnel'), 1); assert.ok(RM.oddsNow(F, 0) > odds && RM.nextWork(F) > next); home();
+});
+test('drivers: speed counts for a lot, great ones cost far more, and rivals can rarely pay two', () => {
+  const t = RM.makeTrack(901, { style: 1 }), lap = (skill, wet) => RM.lapSim(t, t.line, RM.carSpec(RM.CARS[4], 30, 0.985 * RM.driverGrip(skill, wet))).time, dry = lap(0.8) - lap(0.9), wet = lap(0.8, 1) - lap(0.9, 1);
+  assert.ok(dry > 0.75 && dry < 1.1, 'ten points of speed: ' + dry.toFixed(2) + ' s a lap'); assert.ok(wet > dry * 1.3, 'more in the rain'); assert.ok(Math.abs(dry - 0.1 * RM.SKILL) < 0.15, 'what the screens say is what the road gives');
+  const d = skill => ({ skill, age: 28 }); assert.ok(RM.fee(d(0.95)) > 2.5 * RM.fee(d(0.88)) && RM.wage(d(0.95), 2) > 2.4 * RM.wage(d(0.88), 2)); assert.ok(RM.fee(d(0.82)) <= 4.5, 'ordinary drivers stay cheap'); assert.ok(RM.freeFee(d(0.95)) > 0.7 * RM.fee(d(0.95)) && RM.freeFee(d(0.78)) <= 0.65 * RM.fee(d(0.78)));
+  let two = 0, idle = 0; for (let s = 1; s <= 12; s++) { const { P } = RM.makeWorld({ seed: s * 91 }), k = P.seats.map(q => P.people[q].skill), best = Math.max(...k); for (let i = 0; i < 20; i += 2) if (Math.min(k[i], k[i + 1]) > 0.9) two++; if (Math.max(...P.free.map(q => P.people[q].skill)) > best) idle++; }
+  assert.ok(two <= 14, two + ' teams with two great drivers in twelve worlds'); assert.ok(idle <= 2, idle + ' worlds where the best driver has no seat'); home();
 });

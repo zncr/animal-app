@@ -47,7 +47,15 @@ Everyone costs 0.06m a race, parts included, and that counts towards a cost cap 
 
 **Buildings.** A wind tunnel makes parts likelier to work, helps next year's car and raises the chance of a special part. A simulator gets upgrades done sooner. A pit stop centre trains the crew faster and lifts how good it can get. They are paid for from the bank, outside the cap, with a small upkeep.
 
-**Balance.** `RM.SEC` in `js/develop.js` holds what each kind of upgrade is worth in seconds over a race weekend, measured by running the same weekends with and without it. The size of an upgrade in each area is set so that ten people are worth about the same in any of them, and `test/factory.test.js` checks it. In 200 simulated careers a well-run new team won its first race by season 2 in 74% and had a title by season 4 in 73%. With average choices the title came by season 4 in 37% if spare money went into buildings and in 21% if it did not. A team that puts everybody in one area, or never touches the factory, does badly.
+**Balance.** `RM.SEC` in `js/develop.js` holds what each kind of upgrade is worth in seconds over a race weekend, measured by running the same weekends with and without it. The size of an upgrade in each area is set so that ten people are worth about the same in any of them, and `test/factory.test.js` checks it. In 300 simulated careers a well-run new team won its first race by season 2 in 69% and had a title by season 4 in 72%. With average choices the title came by season 4 in 39% if spare money went into buildings and in 35% if it did not. A team that puts everybody in one area, or never touches the factory, does badly.
+
+## Drivers and money
+
+Ten points of speed are worth about 0.9 s a lap (`RM.SKILL` in `js/race.js`), and half as much again in heavy rain. Best to worst on the grid is about 1.3 s, against 1.7 s between the best and worst car. A shaky driver makes about two and a half times as many small mistakes as a very consistent one, twice as many big ones, and wears tyres about 30% faster. The drivers page shows what each one is worth in seconds a lap.
+
+Prices climb steeply: about 4m for a driver of 82, 11m for a 90 and 29m for a 97, with wages from 0.4m to 2.85m a race. Buying somebody out of a contract costs more, and somebody without a seat costs less and is less choosy about teams. Rivals have a limit on what two drivers may cost, higher for better teams, so few can pay two great ones, though the top three always find the money for one.
+
+The player's sponsors add 3m for every race win, on top of points money and the sponsor target. Rivals do not get this: when they did, the richest team ran away from everybody.
 
 ## Race weekends
 
@@ -59,7 +67,7 @@ DRS opens within a second of the car ahead, in marked zones; twisty circuits hav
 
 **Two types of dry tyre.** In a dry race every car has to use two of soft, medium and hard, so it stops at least once. Finishing on one type adds 30 seconds. A car that has used a rain tyre is free of the rule. The engineer warns in time, and rivals keep to it.
 
-**The second car** is run by the engineer: runs in qualifying, then pace, battery and stops. Giving it any order takes it over (`R.take`), and either car can be handed to the engineer (`R.give`).
+**The second car** is run by the engineer: runs in qualifying, then pace, battery and stops. Giving it any order takes it over (`R.take`), and either car can be handed to the engineer (`R.give`). *Skip race* hands over both and runs straight to the result, from the briefing or at any point in the race, where it asks twice. Before qualifying it skips the whole weekend.
 
 **Mistakes.** Besides the odd slide or spin, drivers get wheelspin or run a little wide a few times a race. It is likelier under pressure, in dirty air, in the wet, on worn tyres and when pushing. They are then slow onto the next straight, so a car close behind can pass. Cars run side by side through corners, each keeping to its own half of the road.
 

@@ -67,7 +67,7 @@
     <section class="prep">
       <div id="prac"><h2>Practice</h2><p id="pracT"></p><progress id="pracP" max="20" value="0"></progress></div>
       <h2>Weather</h2><div class="wxrow"><canvas id="bRadar" class="scope" role="img" aria-label="Rain radar around the circuit"></canvas><div><p id="bOut"></p><div id="bWx" class="wx"></div><p id="bWxN" class="wxnote"></p><p id="bQx" class="wxnote"></p><label class="when" for="bWhen"><span id="bWhenT">Radar now</span><input id="bWhen" type="range" min="0" max="14" value="0"></label></div></div>
-      <div id="bStart" hidden><h2 id="bStartH">Race fuel and tyres</h2><p id="bStartN" class="note"></p><div id="bCars" class="setup"></div></div>
+      <div id="bStart" hidden><h2 id="bStartH">Race fuel and tyres</h2><p id="bStartN" class="note"></p><div id="bCars" class="setup"></div><div class="skipper"><button id="auto"></button><p class="note">Your engineer runs both cars, and you go straight to the result.</p></div></div>
       <h2>Sponsor target</h2><p id="bDealN" class="note"></p><div id="bDeals" class="deals"></div>
     </section>
   </div>
@@ -76,7 +76,7 @@
 <main id="race" class="screen" hidden>
   <header class="bar rbar">
     <strong id="rLap">Lap 1/15</strong><span id="rWx"></span><span id="rFlag" class="flag" hidden></span><span id="rGoal" class="goal" hidden></span>
-    <button id="skip" hidden>Skip ahead</button><button id="snd" aria-pressed="true">Sound on</button>
+    <button id="skip">Skip ahead</button><button id="snd" aria-pressed="true">Sound on</button>
     <div class="seg" id="speeds" role="group" aria-label="Race speed"></div>
   </header>
   <div class="stage">

@@ -210,8 +210,8 @@
       c.wary = r() < 0.25 + c.mood * 0.1 + foe * 0.35; if (!c.player || c.auto || this.quali) this.useBattery(c);
       const y = c.tyre, next = this.track.corners[idx], off = Math.abs(c.n - c.plan.home.n[this.node(c.D)]) > 1.5 ? this.marb[this.node(c.D) >> 3] : 0;
       // A front wheel stops turning on the brakes: a puff of smoke and a flat spot. Likelier on cold or worn tyres, close behind someone, or on loose rubber.
-      if (!c.pit && c.state === 'race' && !c.cruise && !this.slow && next.speed < 45 && this.time - this.green > 8 && r() < 0.0011 * RM.PACE[c.pace].risk * (2 - c.steady) * (1 + 6 * Math.max(0, 0.78 - y.heat) + 3 * Math.max(0, y.wear - 0.7)) * (c.move || c.near.length ? 2.2 : 1) * (1 + 1.5 * off) * (1 + this.wet)) this.lockUp(c, next.sign, r.range(0.08, 0.35));
-      const p = (this.quali ? c.cruise ? 0 : 0.0012 : 0.00042) * RM.PACE[c.pace].risk * (2.1 - c.steady) * (1 + 7 * Math.max(0, c.tyre.wear - 0.75)) * (1 + 1.4 * this.wet) * (1 + 0.6 * c.dirty) * (1 + 2 * off) * (c.stance === 2 ? 1.3 : 1) * (c.near.length ? 1.5 : 1) * (1 + c.dmg);
+      if (!c.pit && c.state === 'race' && !c.cruise && !this.slow && next.speed < 45 && this.time - this.green > 8 && r() < 0.0011 * RM.PACE[c.pace].risk * (4 - 3.33 * c.steady) * (1 + 6 * Math.max(0, 0.78 - y.heat) + 3 * Math.max(0, y.wear - 0.7)) * (c.move || c.near.length ? 2.2 : 1) * (1 + 1.5 * off) * (1 + this.wet)) this.lockUp(c, next.sign, r.range(0.08, 0.35));
+      const p = (this.quali ? c.cruise ? 0 : 0.0012 : 0.00042) * RM.PACE[c.pace].risk * (4.8 - 4.15 * c.steady) * (1 + 7 * Math.max(0, c.tyre.wear - 0.75)) * (1 + 1.4 * this.wet) * (1 + 0.6 * c.dirty) * (1 + 2 * off) * (c.stance === 2 ? 1.3 : 1) * (c.near.length ? 1.5 : 1) * (1 + c.dmg);
       if (this.slow || this.time - this.green < 12 || c.pit || c.state !== 'race') return;
       if (r() > p * this.often) { this.fumble(c, idx, next); return; }
       if (r() < 0.10) return this.retire(c, r() < 0.5 ? 'spins into the barrier' : 'slides off and is beached in the gravel', true);
@@ -229,7 +229,7 @@
      * at corner `at`, and then happening until `end`. */
     fumble(c, idx, next) {
       const y = c.tyre, b = c.behind, near = b && c.bGap < c.v ? 1 - c.bGap / Math.max(20, c.v) : 0; if (next.speed > 66 || c.cruise || c.oops) return;
-      const p = 0.0026 * Math.min(2, 0.5 + this.straightLeft(next.to) * this.track.ds / 220) * (3.3 - 2.7 * c.steady) * (0.4 + 0.6 * RM.PACE[c.pace].risk) * (1 + 2.4 * near) * (1 + 0.8 * c.dirty) * (1 + 1.3 * this.wet) * (1 + 3 * Math.max(0, y.wear - 0.55) + 3 * Math.max(0, 0.78 - y.heat) + 4 * Math.max(0, Math.max(...y.h) - 1.03)) * (c.near.length ? 1.4 : 1) * (c.stance === 2 ? 1.5 : 1) * (1 + 0.5 * c.dmg);
+      const p = 0.0026 * Math.min(2, 0.5 + this.straightLeft(next.to) * this.track.ds / 220) * (4.7 - 4.33 * c.steady) * (0.4 + 0.6 * RM.PACE[c.pace].risk) * (1 + 2.4 * near) * (1 + 0.8 * c.dirty) * (1 + 1.3 * this.wet) * (1 + 3 * Math.max(0, y.wear - 0.55) + 3 * Math.max(0, 0.78 - y.heat) + 4 * Math.max(0, Math.max(...y.h) - 1.03)) * (c.near.length ? 1.4 : 1) * (c.stance === 2 ? 1.5 : 1) * (1 + 0.5 * c.dmg);
       if (this.r() > p * this.often) return; const u = this.r(), shut = near > 0.2 && c.ahead && c.aGap < c.v * 1.1 ? 2.3 : 1; c.oops = { at: idx, size: Math.round((0.3 + 0.7 * u * Math.sqrt(u)) * shut * 100) / 100, wide: this.r() < 0.5, end: 0 };
     },
     // The mistake itself, from the apex on. Returns the share of the usual drive that reaches the road.
@@ -382,7 +382,7 @@
       if (c.soc <= 0) { c.soc = 0; if (c.ers === 2) { c.ers = 0; if (c.player && racing) this.say(c.name + ': battery empty, recharging.', 'info', c); } } else if (c.soc > RM.BATTERY) c.soc = RM.BATTERY;
       // tyres
       const y = c.tyre, T = RM.TYRES[y.c], rate = RM.wearRate(v, c.ay, c.ax), work = rate / (t.ref.wear / t.ref.time);
-      const dw = rate * dt / t.ref.wear * t.abrasion / T.life * RM.PACE[c.pace].wear * RM.tyreWearMul(y.c, this.wet) * (1.8 - 0.9 * c.steady) * c.tm.care * (1 + 0.08 * c.dirty);
+      const dw = rate * dt / t.ref.wear * t.abrasion / T.life * RM.PACE[c.pace].wear * RM.tyreWearMul(y.c, this.wet) * (2.2 - 1.37 * c.steady) * c.tm.care * (1 + 0.08 * c.dirty);
       const warm = 0.62 + (RM.PACE[c.pace].wear - 1) * 0.16 + 0.05 * c.dirty - 0.12 * this.wet * (T.wet ? 0 : 1), W = y.w, Y = y.h, share = RM.tyreShare(c.ay, c.ax, SHARES), box = c.pit && c.pit.phase === 'stop';
       let most = 0, all = 0, heat = 0, hottest = 0;
       for (let q = 0; q < 4; q++) {                            // too hot and the surface blisters, which never heals; a flat spot wears faster

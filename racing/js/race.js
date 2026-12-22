@@ -32,7 +32,10 @@
 
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-  const drvGrip = RM.driverGrip = p => 0.976 + 0.026 * (p - 0.7) / 0.3;          // roughly half a second a lap from best to worst
+  // What a driver's speed is worth: about RM.SKILL seconds a lap for a whole 1.00 of it, so ten points on the
+  // screen are 0.9 s, and half as much again in heavy rain. TYPICAL is an ordinary driver, who is no quicker or slower for it.
+  const TYPICAL = 0.87; RM.SKILL = 9.2;
+  const drvGrip = RM.driverGrip = (p, wet) => 0.99073 + 0.165 * (1 + 0.5 * (wet || 0)) * (p - TYPICAL);
 
   RM.ERS = [{ name: 'Charge', kw: -45, store: 0.055 }, { name: 'Auto', kw: 0, store: 0 }, { name: 'Boost', kw: 110, store: 0 }];
   RM.BATTERY = 4;                                              // MJ
@@ -107,7 +110,7 @@
     condition(c) {                                             // what the car can do right now
       const k = c.cond, y = c.tyre, h = y.h, F = y.flat, cold = 0.055 * clamp(1 - y.heat, 0, 1), hot = 0.12 * Math.max(0, Math.max(h[0], h[1], h[2], h[3]) - 1.06), hurt = 0.018 * Math.max(F[0], F[1], F[2], F[3]) + 0.02 * y.grain + 0.012 * y.pick;
       k.mass = PH.dry + c.fuel;
-      k.grip = c.tm.grip * drvGrip(c.skill) * RM.PACE[c.pace].grip * RM.tyreGrip(y.c, y.wear, this.wet) * (1 - cold - hot - hurt) * (0.9945 + 0.010 * this.laid) * c.form * (c.flat ? 1 - 0.3 * clamp((this.time - c.flatT) / 5, 0, 1) : 1);
+      k.grip = c.tm.grip * drvGrip(c.skill, this.wet) * RM.PACE[c.pace].grip * RM.tyreGrip(y.c, y.wear, this.wet) * (1 - cold - hot - hurt) * (0.9945 + 0.010 * this.laid) * c.form * (c.flat ? 1 - 0.3 * clamp((this.time - c.flatT) / 5, 0, 1) : 1);
       const kw = (c.ers === 2 && (c.soc <= 0 || !c.canBoost) ? 0 : RM.ERS[c.ers].kw) * clamp(((c.ers === 2 ? OVER : 96) - c.v) / 16, 0, 1);      // boost only for a car within a second of the one ahead; the motor fades out near top speed
       k.power = c.fuel <= 0 ? 0.02 : c.tm.power * RM.ENGINE[c.engine].power + kw * 1e3 / PH.power;
       k.drag = c.tm.drag * (1 - TOW * c.tow) * (c.drs ? RM.DRS_DRAG : 1); k.aero = c.tm.aero * (1 - 0.009 * c.dirty) * (1 - 0.16 * c.dmg);   // following closely, or a broken wing, costs downforce

@@ -41,7 +41,7 @@
       ['Off the line', 'Loose rubber gathers beside the racing line. It sticks to the tyres and costs grip.']]],
     ['Fuel and pit stops', [
       ['Fuel', 'Weight costs time on every lap. It goes in at 9 kg a second while the tyres are changed, so a big load means a longer stop.'],
-      ['Your second car', 'The engineer runs it: pace, battery and stops. Give it any order and you take over, for that race or until you hand it back. You can hand over the first car too.'],
+      ['Your second car', 'The engineer runs it: pace, battery and stops. Give it any order and you take over, for that race or until you hand it back. You can hand over the first car too, or press “Skip race” and see only the result.'],
       ['When to stop', 'Your engineer says when to stop, wait or attack, and how sure they are. They can be wrong, so accept or ignore each call.'],
       ['Safety car', 'A stop costs about half as much. The field bunches up, and nobody may pass until the line at the restart.']]],
     ['Battery and DRS', [
@@ -59,7 +59,8 @@
       ['Special parts', 'Now and then a team finds a gap in the rules and is a step ahead. Put people on copying it, and you have it in about five races. Work on next year\'s car raises your own chance of finding one.'],
       ['New rules', 'They come in season 3 and every third season after it. Everyone starts again, and early work on the new car counts for most.'],
       ['Where the time went', 'After every race, each car\'s gap to the winner, the car ahead or your other car is split into what caused it. Look there first when you wonder what to change.'],
-      ['Money', 'Results and sponsors pay for people, drivers and buildings. What people cost counts towards the cost cap, and going over it brings a fine and lost points.'],
+      ['Drivers', 'Ten points of speed are worth almost a second a lap, and more in the rain. A consistent driver makes fewer mistakes and is easier on tyres. The best cost several times what a good one does and only join strong teams, though anyone without a seat is less choosy.'],
+      ['Money', `Results and sponsors pay for people, drivers and buildings, and sponsors add ${RM.WIN}m for every race you win. What people cost counts towards the cost cap, and going over it brings a fine and lost points.`],
       ['Keeping your career', 'Inside Claude it is saved online by itself, and is there when you open this page on another device. “Back up or load” on the start screen shows when it was last saved, and also makes files you can keep.'],
       ['Rain radar', 'Shows real showers moving with the wind. The forecast gets surer as rain gets closer.']]]
   ];

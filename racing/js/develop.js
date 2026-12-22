@@ -161,6 +161,7 @@
   RM.raiseSites = F => RM.SITES.filter(q => { const s = F.sites && F.sites[q.key]; if (!s || !s.wait || --s.wait) return false; s.lv++; return true; }).map(q => q.name);
 
   /* ---------- money ---------- */
+  RM.WIN = 3;                                                  // what the player's sponsors add when one of their cars wins a race
   RM.income = (points, rank) => Math.round((2.7 + points * 0.11 + (rank - 1) * 0.1) * 10) / 10;               // smaller teams get a little more
   // Nobody works for nothing. Out of money, a team loses people until it can pay the rest. Returns how many left.
   RM.unpaid = (F, money) => { if (money >= 0) return 0; const n = Math.min(F.people - RM.FEWEST, Math.max(2, Math.ceil(-money / RM.PAY / 4))); return n > 0 ? -RM.hire(F, -n) : 0; };

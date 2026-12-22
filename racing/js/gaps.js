@@ -18,7 +18,7 @@
     own(c) {
       const t = this.track, y = c.tyre, h = y.h, g = x => t.lapTime * (Math.pow(Math.max(0.3, x), -t.kGrip) - 1), o = c.own || (c.own = new Float64Array(OWN.length));
       const feel = 1 - 0.055 * clamp(1 - y.heat, 0, 1) - 0.12 * Math.max(0, Math.max(h[0], h[1], h[2], h[3]) - 1.06) - 0.018 * Math.max(...y.flat) - 0.02 * y.grain - 0.012 * y.pick, E = RM.ERS[c.ers].kw;
-      o[0] = this.clean.car[c.team]; o[1] = g(RM.driverGrip(c.skill) * c.form); o[2] = g(RM.tyreGrip(y.c, y.wear, this.wet) * feel); o[3] = t.kFuel * (c.fuel - 30);
+      o[0] = this.clean.car[c.team]; o[1] = g(RM.driverGrip(c.skill, this.wet) * c.form); o[2] = g(RM.tyreGrip(y.c, y.wear, this.wet) * feel); o[3] = t.kFuel * (c.fuel - 30);
       o[4] = g(RM.PACE[c.pace].grip / 0.985) - (RM.ENGINE[c.engine].power - 1 + (E < 0 ? E * 1e3 / PH.power : 0)) * 18; o[5] = 3 * c.dmg; return o;
     },
     account(run, dt) {

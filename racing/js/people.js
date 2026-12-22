@@ -52,10 +52,13 @@
   };
 
   /* ---------- contracts and the transfer market ---------- */
-  RM.fee = d => half(1 + 15 * Math.pow(clamp((d.skill - 0.70) / 0.27, 0, 1.1), 2) * (d.age > 33 ? 0.7 : 1) + (d.age < 24 ? 1 : 0));
+  // Good drivers are plenty and great ones are few, so the price climbs ever faster: 4m for an 82, 11m for a 90, 29m for a 97.
+  const star = d => clamp((d.skill - 0.70) / 0.27, 0, 1.1);
+  RM.fee = d => { const x = star(d); return half(1 + (4 * x + 24 * x ** 4) * (d.age > 33 ? 0.7 : 1) + (d.age < 24 ? 1 : 0)); };
+  RM.freeFee = d => half(RM.fee(d) * (0.5 + 0.35 * star(d) ** 2));      // nobody to buy them from, though a great one still knows their worth
   RM.wants = d => d.skill > 0.93 ? 3 : d.skill > 0.885 ? 5 : d.skill > 0.84 ? 8 : 10;      // lowest team, by standing, a driver would join
   // Wage for each race, in millions, on a contract of n seasons. The young would rather wait and see, the old would rather be safe.
-  RM.wage = (d, n) => Math.round((0.15 + 1.35 * Math.pow(clamp((d.skill - 0.70) / 0.27, 0, 1.1), 2)) * (d.age < 25 ? [1, 1.1, 1.22] : d.age < 31 ? [1.05, 1, 1] : [1, 1.03, 1.12])[(n || 1) - 1] * 20) / 20;
+  RM.wage = (d, n) => Math.round((0.15 + 0.3 * star(d) + 2.4 * star(d) ** 4) * (d.age < 25 ? [1, 1.1, 1.22] : d.age < 31 ? [1.05, 1, 1] : [1, 1.03, 1.12])[(n || 1) - 1] * 20) / 20;
   RM.longest = d => d.age >= 35 ? 1 : d.age >= 33 ? 2 : 3;      // seasons they will still commit to
   const sign = (d, n) => { n = Math.min(n, RM.longest(d)); d.left = n; d.wage = RM.wage(d, n); };
   // Contracts for people who have none yet, in seasons saved before there were any.
@@ -65,7 +68,8 @@
   // Everyone the player could talk to, with the price and any reason they say no.
   RM.market = function (P, own, rank) {
     const seats = P.seats.map((k, i) => [k, i]).filter(q => q[1] >> 1 !== own).concat(P.free.map(k => [k, -1]));
-    return seats.map(([key, seat]) => { const d = P.people[key], team = seat < 0 ? null : seat >> 1, want = d.morale < 0.4 ? 10 : RM.wants(d); return { key, d, seat, team, fee: half(RM.fee(d) * (seat < 0 ? 0.5 : 1.1 + 0.25 * (d.left || 1))), no: rank > want ? `Top-${want} teams only` : '' }; }).sort((a, b) => b.d.skill - a.d.skill);
+    return seats.map(([key, seat]) => { const d = P.people[key], team = seat < 0 ? null : seat >> 1, want = d.morale < 0.4 ? 10 : RM.wants(d) + (seat < 0 ? 3 : 0);      // somebody without a seat is less choosy
+      return { key, d, seat, team, fee: seat < 0 ? RM.freeFee(d) : half(RM.fee(d) * (1.1 + 0.25 * (d.left || 1))), no: rank > want ? `Top-${want} teams only` : '' }; }).sort((a, b) => b.d.skill - a.d.skill);
   };
   // Put driver `key` in the player's seat for n seasons. A rival who loses a driver takes the best one still free.
   RM.sign = function (P, seat, key, n) {
@@ -83,7 +87,7 @@
     for (const k of P.scouts || []) if (!(P.juniors || []).includes(k) && !P.seats.includes(k) && !P.free.includes(k)) delete P.people[k]; P.scouts = []; P.juniors = P.juniors || [];
     for (let i = 0; i < 4; i++) { const s = r.range(0.66, 0.755), k = RM.newPerson(P, r, names, { age: 16 + Math.floor(r() * 3), skill: s, pot: clamp(s + r.range(0.08, 0.30), 0.78, 0.99) }), d = junior(P.people[k]), w = 0.075 - 0.018 * (sharp || 0), at = r(); d.seen = [Math.max(d.skill, d.pot - w * at), Math.min(0.99, d.pot + w * (1 - at))]; P.scouts.push(k); }
   };
-  RM.juniorFee = d => half(0.5 + 4 * Math.pow(clamp(((d.seen[0] + d.seen[1]) / 2 - 0.80) / 0.17, 0, 1), 2));
+  RM.juniorFee = d => half(0.5 + 7 * Math.pow(clamp(((d.seen[0] + d.seen[1]) / 2 - 0.80) / 0.17, 0, 1), 2));
   // A race weekend in the junior series. `sim` is the simulator's level, `ran` the junior who drove your car in practice.
   RM.schoolRace = function (P, r, sim, ran) {
     return (P.juniors || []).map(k => { const d = P.people[k], pos = clamp(Math.round(13 - (d.skill - 0.62) * 62 + r.gauss() * 2.4), 1, 14); d.skill += Math.min(Math.max(0, d.pot - d.skill), (r.range(0.0015, 0.0055) + (k === ran ? 0.006 : 0)) * (1 + 0.2 * sim)); d.steady = Math.min(0.9, d.steady + 0.002 + (k === ran ? 0.004 : 0)); (d.runs || (d.runs = [])).push(pos); if (d.runs.length > 8) d.runs.shift(); return { d, pos }; });
@@ -114,7 +118,8 @@
   RM.paceRank = function (track) { const s = RM.CARS.map((c, i) => ({ i, t: RM.carLap(track, c) })).sort((a, b) => a.t - b.t), out = []; s.forEach((q, i) => { out[q.i] = i + 1; }); return out; };
   RM.wantsManager = rank => 87 - 7 * rank;                    // reputation needed to be hired by the team with the rank-th best car
   /* Winter. Everyone is a year older, some retire, and every contract that has run out is up for grabs:
-   * the best teams choose first, the player last. Returns news lines.
+   * the best teams choose first, the player last. Rivals have so much to spend on two drivers, more for the
+   * best teams, so hardly anyone can pay two great ones. The top three always find the money for one. Returns news lines.
    * o: { year: the season about to start, names: every name used, sim: the player's simulator level, titles: name -> titles } */
   RM.winter = function (P, r, own, standing, o) {
     o = o || {}; const news = [], names = o.names || new Set(Object.values(P.people).map(d => d.name)), was = P.seats.slice(), at = {}, D = P.people, young = P.juniors || [], team = t => RM.TEAMS[t].name; was.forEach((k, i) => { at[k] = i >> 1; });
@@ -127,11 +132,12 @@
     for (const k of young.slice()) if (D[k].age > 21) { P.juniors = P.juniors.filter(x => x !== k); delete D[k].junior; pool.push(k); news.push(`${D[k].name} is too old for the junior series now and is free to sign for anybody, you included.`); }
     for (const k of pool.slice()) if (at[k] === undefined && !young.includes(k) && D[k].age > 34 && r() < 0.6) { pool.splice(pool.indexOf(k), 1); delete D[k]; }      // nobody has called for a while
     for (let i = Math.min(5, pool.length - open.length); i < 7; i++) pool.push(RM.newPerson(P, r, names, {}));
+    const pays = (k, rank, mate) => RM.wage(D[k], 2) <= 2.2 - 0.13 * (rank - 1) - mate || (rank <= 3 && mate < 0.95), mateOf = i => { const d = D[P.seats[i ^ 1]]; return d && d.left >= 1 ? RM.wage(d, 2) : 0.6; };
     const take = k => { pool.splice(pool.indexOf(k), 1); return k; };
     for (const t of standing.filter(q => q !== own).concat(own >= 0 ? [own] : [])) for (const i of open) {
       if (i >> 1 !== t) continue; const rank = standing.indexOf(t) + 1, me = P.seats[i], stay = pool.includes(me);
       if (t === own && stay) { take(me); sign(D[me], 1); news.unshift(`Nobody tempted ${D[me].name} away, so they stay with you for one more season at ${D[me].wage.toFixed(2)}m a race.`); continue; }
-      const value = k => D[k].skill + (D[k].age < 25 ? (D[k].pot - D[k].skill) * 0.35 : 0) + (k === me ? 0.022 : 0) - (D[k].age > 33 ? 0.02 : 0) + r.gauss() * 0.012, fit = pool.filter(k => D[k].morale < 0.4 || RM.wants(D[k]) >= rank), best = (fit.length ? fit : pool).map(k => [value(k), k]).sort((a, b) => b[0] - a[0])[0][1];
+      const value = k => D[k].skill + (D[k].age < 25 ? (D[k].pot - D[k].skill) * 0.35 : 0) + (k === me ? 0.022 : 0) - (D[k].age > 33 ? 0.02 : 0) + r.gauss() * 0.012, mate = mateOf(i), fit = pool.filter(k => pays(k, rank, mate)), best = (fit.length ? fit : pool).map(k => [value(k), k]).sort((a, b) => b[0] - a[0])[0][1];
       take(best); P.seats[i] = best; sign(D[best], 1 + Math.floor(r() * 3)); if (!D[best].since) D[best].since = o.year || 0; if (t === own) sign(D[best], 1);
     }
     // who went where, the player's own losses first and then the best known

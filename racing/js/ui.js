@@ -2,13 +2,13 @@
  * founding of a team and the record book are in office.js. */
 (function () {
   'use strict';
-  const RM = window.RM, $ = id => document.getElementById(id), ROUNDS = 10, KEY = 'pitwall-season-1', RACE = 'pitwall-race-1', LINES = 'pitwall-lines-1';
+  const RM = window.RM, $ = id => document.getElementById(id), ROUNDS = 10, KEY = 'pitwall-season-1', RACE = 'pitwall-race-1', LINES = 'pitwall-lines-1', MARK = 'pitwall-cloud-1';
   const pace = RM.lapText, ty = RM.tyreButton, css = RM.css, m1 = v => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1) + 'm', pct = v => Math.round(v * 100) + '%', team = i => RM.TEAMS[i], sw = i => `<i class="sw" style="background:${team(i).col}"></i>`;
   RM.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let S, tracks = [], demo, cur = null, last = 0, acc = 0, screen = 'home', page = 'season', gen = 0, lastRace = null, LAPS = RM.LAPS;      // LAPS: the length of this weekend's race
 
   /* ---------- saved state ---------- */
-  const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; /* private window or full: play on without saving */ } };
+  const store = (k, v) => { if (k !== LINES) cloud.touch(); try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; /* private window or full: play on without saving */ } };
   const fetchKey = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const blank = () => ({ team: 9, round: 0, results: [], locked: false, dev: RM.freshDev(), money: RM.START_BUDGET, bank: RM.TEAMS.map(() => RM.START_BUDGET), news: [], fitted: [], docked: [], holes: null, rounds: ROUNDS, rules: 3, year: 1, past: RM.PAST, rep: 50, heads: [], goal: null, deal: null, grid: null, run: null, low: RM.TEAMS.map(() => 0), tally: RM.freshTally() });
   // A new game: ninety-nine seasons are run on paper, and the last team in the final one makes way for yours.
@@ -28,7 +28,7 @@
     if ((s.dev || []).some(d => !d.on)) { o.news = []; if (s.W) o.heads = ['The factory works differently now. You no longer pick parts: share your people out over six areas, and upgrades arrive by themselves. From next season there are ten races.'].concat(s.heads || []).slice(0, 12); } o.dev = RM.upgradeDev(o.dev); delete o.tried; o.teams.forEach(t => { t.name = RM.cleanName(t.name) || 'Team'; }); if (!s.rounds) { o.rounds = s.round || s.locked ? 5 : ROUNDS; o.rules = o.year + 2; o.news = []; o.fitted = []; } return o; };
   const locked = () => S.locked || S.round > 0, over = () => S.round >= S.rounds, mine = () => S.dev[S.team], newRules = () => S.rules === S.year + 1;
   const savedRace = () => { const q = fetchKey(RACE); return q && q.seed === S.seed && q.round === S.round && q.f ? q : null; };
-  const show = id => { screen = id; for (const s of ['menu', 'home', 'found', 'brief', 'race', 'result']) $(s).hidden = s !== id; window.scrollTo(0, 0); };
+  const show = id => { const was = screen; screen = id; if (was !== id && (id === 'home' || id === 'menu')) setTimeout(cloud.wake, 0); for (const s of ['menu', 'home', 'found', 'brief', 'race', 'result']) $(s).hidden = s !== id; window.scrollTo(0, 0); };
 
   /* ---------- standings ---------- */
   function standings() {
@@ -322,8 +322,17 @@
    * the old one, `before`, can still be gone back to. */
   let before = null; const wake = () => { RM.setTeams(S.teams); RM.fitParts(S.dev); RM.seat(S.P); };
   const O = RM.office(app), begin = () => { wake(); page = 'season'; if (S.founded) home(); else { show('found'); O.found(); } makeTracks(); };
-  const M = RM.menu({
-    show: () => show('menu'),
+  // The automatic backup (cloud.js). It leaves a career that is still being founded alone.
+  const claude = window.claude, uses = !!claude && typeof claude.use === 'function', cloud = RM.cloud({
+    may: uses, on: () => RM.settings.cloud,
+    async find() { const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]), id = db && user && await user.id(); return id ? db.doc(`data/users/${id}/career`) : null; },
+    copy: () => { if (!S || !S.founded || before) return null; const q = savedRace(), s = fetchKey(KEY), kept = s && s.seed === S.seed ? s : S; return { text: RM.packCareer(S, q, new Date().toISOString()), core: [kept, q] }; },      // as last stored: drawing a page fills in a few things that are not news
+    take: q => career.put(q), taken: (q, had) => M.taken(q.season.teams[q.season.team].name, had), ask: () => M.open('pick'), tell: () => { if (M) M.cloud(); },
+    place: () => screen === 'menu' && ['main', 'pick'].includes(M.at()) ? 'start' : screen === 'home' ? 'free' : 'busy',
+    mark: v => { if (v === undefined) return fetchKey(MARK); try { localStorage.setItem(MARK, JSON.stringify(v)); } catch (e) { /* it is still remembered until the page closes */ } }
+  });
+  let M; const career = {
+    cloud, show: () => show('menu'),
     copy: () => ({ text: RM.packCareer(S, savedRace(), new Date().toISOString()), file: RM.careerFile(S) }),
     peek: q => { const s = q.season; return { team: s.teams[s.team].name, season: yr(s.year, s), over: s.round >= s.rounds, race: Math.min(s.rounds, s.round + 1), races: s.rounds, lap: q.race ? +q.race.lap || 0 : 0, money: m1(Math.abs(s.money)), debt: s.money < -0.05 }; },
     put(q) {
@@ -338,13 +347,15 @@
     },
     carryOn() { page = 'season'; home(); if (tracks[0] && !demo) startDemo(); },
     begin() { if (S && S.founded) before = S; if (!S || S.founded) S = newSeason(); demo = cur = null; begin(); },
-    wipe() { gen++; S = demo = cur = before = null; tracks = []; for (const k of [KEY, RACE, LINES]) store(k, null); }
-  });
+    wipe() { gen++; S = demo = cur = before = null; tracks = []; for (const k of [KEY, RACE, LINES]) store(k, null); cloud.wipe(); }
+  };
+  M = RM.menu(career);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cloud.flush(); else cloud.wake(); });
   $('toMenu').onclick = () => M.open(); $('ownTeam').onclick = () => M.open('new'); $('table').onclick = e => { if (e.target.closest('[data-help]')) M.open('help'); };
   $('fdBack').onclick = () => { if (before) { S = before; before = null; wake(); demo = null; makeTracks(); } M.open(); };
   addEventListener('resize', () => { if (screen === 'brief' && cur) { graphs(); bRadar(); } });
   // Opens on the start screen, except when a newer version of the page takes over from an open one.
-  const boot = d => { const on = d && d.S && d.S.founded; S = on ? upgrade(d.S) : load(); if (on) begin(); else { M.open(); if (S && S.founded) { wake(); makeTracks(); M.redraw(); } } requestAnimationFrame(frame); };
+  const boot = d => { const on = d && d.S && d.S.founded; S = on ? upgrade(d.S) : load(); if (on) begin(); else { M.open(); if (S && S.founded) { wake(); makeTracks(); M.redraw(); } } requestAnimationFrame(frame); cloud.start(); };
   const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ S }));
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
 })();

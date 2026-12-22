@@ -4,8 +4,8 @@ const test = require('node:test'), assert = require('node:assert'), RM = require
 const dry = { rain: () => 0, chance: () => 0, cells: [] }, ids = () => RM.entrants().map(e => e.id), mean = A => A.reduce((a, b) => a + b, 0) / A.length;
 
 test('settings: normal at first, kept when sensible, put right when not', () => {
-  const normal = { sound: true, laps: 15, speed: 1, look: 'auto' }; assert.deepEqual(RM.readSettings(null, null), normal); assert.deepEqual(RM.readSettings('{broken', null), normal); assert.deepEqual(RM.readSettings('null', 'on'), normal);
-  assert.deepEqual(RM.readSettings('{"laps":25,"speed":4,"look":"dark","sound":false}', null), { sound: false, laps: 25, speed: 4, look: 'dark' });
+  const normal = { sound: true, laps: 15, speed: 1, look: 'auto', cloud: true }; assert.deepEqual(RM.readSettings(null, null), normal); assert.deepEqual(RM.readSettings('{broken', null), normal); assert.deepEqual(RM.readSettings('null', 'on'), normal);
+  assert.deepEqual(RM.readSettings('{"laps":25,"speed":4,"look":"dark","sound":false}', null), { sound: false, laps: 25, speed: 4, look: 'dark', cloud: true });
   assert.deepEqual(RM.readSettings('{"laps":900,"speed":"4","look":"pink","extra":1}', null), normal);
   assert.equal(RM.readSettings(null, 'off').sound, false, 'the old sound switch still counts'); assert.equal(RM.readSettings('{"sound":true}', 'off').sound, true, 'until a setting replaces it');
 });

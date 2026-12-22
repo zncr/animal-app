@@ -23,6 +23,8 @@ A top-down racing management game. You start your own two-car team in a series t
 | `js/render.js` | Drawing the circuit and cars |
 | `js/pitwall.js` | The live screen, shared by qualifying, races and replays |
 | `js/office.js` | Screens for founding a team, drivers, pit crew, buildings and the record book |
+| `js/backup.js` | A career as a file or as text, and the checks before one is let back in |
+| `js/cloud.js` | The automatic backup: one copy online, and when it may be replaced |
 | `js/ui.js` | The season: home screen, briefing, results |
 
 Tests: `node --test racing/test/*.test.js` (under a minute). They check acceleration and braking against published F1 figures, run full races while watching for phantom braking, jerky pedals and overlapping cars, check that the field files through the first corners without surging, play whole seasons of development, build a dozen worlds and check their books add up, and cover the start rules, battery boost, tyre damage, the engineer, safety car, damage, penalties, team orders, qualifying, saving, contracts, awards, the start screen, special parts, the two-type tyre rule, the second car, the time breakdown and backups.
@@ -70,6 +72,12 @@ DRS opens within a second of the car ahead, in marked zones; twisty circuits hav
 ## Backing up a career
 
 *Back up or load* on the start screen saves the career, and any race in progress, to a file, or copies it as text. Either can be loaded on any device. A copy is checked before it is let in: damaged or foreign files are refused, and text in them cannot carry code on to the page (`js/backup.js`). In a Claude artifact, saving a file needs the page's `downloads` capability; where that is missing the button is hidden and copying as text is offered instead.
+
+**Automatic backup.** In a Claude artifact that declares the `db` and `user` capabilities, the career is also saved online as it is played, in a document only that player can read, about 15 KB in size, or 50 KB with a race in progress. On another device it is loaded by itself if nothing there would be lost by it. If both devices have been played since they last matched, the start screen shows both and asks which to keep; it never asks in the middle of a race. A reset deletes the online copy too. It can be switched off, and the online copy deleted, under *Back up or load*. Without those capabilities, or when the page is opened from a file, that section is not shown and nothing else changes. `test/cloud.test.js` plays it through with pretend devices and bad connections.
+
+## Following in a queue
+
+Passing from inside a queue of cars is rare: a faster car gets by 0.7 times a lap when the car ahead has clear road, and about 0.1 times when that car is itself stuck behind two others, because it then has the same slipstream and battery boost. Things tried and left out, each over 12 to 32 races: a longer or wider slipstream, a battery that runs down sooner, waiting to pull out, planning the move over more road, smaller gaps beside a car and earlier pit stops made no real difference. Bigger mistakes under pressure helped, and so did pulling out more boldly, but with clearly more crashes (from about 0.3 to 0.6 a race or more).
 
 ## The world
 

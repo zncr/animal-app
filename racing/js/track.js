@@ -199,20 +199,25 @@
    * Minimise sum |p[i-1]-2p[i]+p[i+1]|^2 + lam*sum |p[i+1]-p[i]|^2 with p = centre + n*normal,
    * lo <= n <= hi. Each node has a closed-form best n given its neighbours; sweep coarse to fine. */
   function solveLine(t, lo, hi, lam) {
-    const n = new Float64Array(N), A = lo.length ? lo : new Float64Array(N).fill(lo), B = hi.length ? hi : new Float64Array(N).fill(hi);      // the limits may differ from place to place
+    const n = new Float64Array(N), A = lo.length ? lo : new Float64Array(N).fill(lo), B = hi.length ? hi : new Float64Array(N).fill(hi), X = t.x, Y = t.y, U = t.nx, V = t.ny;      // the limits may differ from place to place
     for (let i = 0; i < N; i++) n[i] = (A[i] + B[i]) / 2;
-    const px = new Float64Array(N), py = new Float64Array(N);
     for (const h of [16, 8, 4, 2, 1]) {
-      for (let i = 0; i < N; i += h) { px[i] = t.x[i] + n[i] * t.nx[i]; py[i] = t.y[i] + n[i] * t.ny[i]; }
-      const l = lam * h * h / 256, den = 6 + 2 * l, M = N - 1, sweeps = h === 1 ? 160 : 260;
-      for (let k = 0; k < sweeps; k++) for (let i = 0; i < N; i += h) {
-        const a = (i - 2 * h) & M, b = (i - h) & M, c = (i + h) & M, d = (i + 2 * h) & M;
-        const gx = ((4 + l) * (px[b] + px[c]) - px[a] - px[d]) / den - t.x[i];
-        const gy = ((4 + l) * (py[b] + py[c]) - py[a] - py[d]) / den - t.y[i];
-        let v = n[i] + 1.55 * (gx * t.nx[i] + gy * t.ny[i] - n[i]);
-        v = v < A[i] ? A[i] : v > B[i] ? B[i] : v;
-        n[i] = v; px[i] = t.x[i] + v * t.nx[i]; py[i] = t.y[i] + v * t.ny[i];
+      // In terms of the offsets alone, the best n of a node is a fixed number plus a fixed share of each of its four neighbours. Working those out first makes a sweep three times as quick.
+      const m = N / h, l = lam * h * h / 256, den = 6 + 2 * l, w = 1.55, g = (4 + l) / den * w, f = w / den, sweeps = h === 1 ? 160 : 260, S = new Float64Array(m + 4), K = new Float64Array(m * 7);
+      for (let q = 0, z = 0; q < m; q++, z += 7) {
+        const i = q * h, a = (i - 2 * h) & (N - 1), b = (i - h) & (N - 1), c = (i + h) & (N - 1), d = (i + 2 * h) & (N - 1), u = U[i], v = V[i];
+        K[z] = ((g * (X[b] + X[c]) - f * (X[a] + X[d])) - w * X[i]) * u + ((g * (Y[b] + Y[c]) - f * (Y[a] + Y[d])) - w * Y[i]) * v;
+        K[z + 1] = -f * (U[a] * u + V[a] * v); K[z + 2] = g * (U[b] * u + V[b] * v); K[z + 3] = g * (U[c] * u + V[c] * v); K[z + 4] = -f * (U[d] * u + V[d] * v); K[z + 5] = A[i]; K[z + 6] = B[i]; S[q + 2] = n[i];
       }
+      for (let k = 0; k < sweeps; k++) {                       // S holds the offsets with two spare places at each end, so that the lap joins up
+        let p = S[0] = S[m], r = S[1] = S[m + 1], here = S[2], next = S[3]; S[m + 2] = here; S[m + 3] = next;
+        for (let q = 0, z = 0; q < m; q++, z += 7) {
+          if (q === m - 2) S[m + 2] = S[2]; else if (q === m - 1) S[m + 3] = S[3];
+          const after = S[q + 4]; let v = K[z] + K[z + 1] * p + K[z + 3] * next + K[z + 4] * after - 0.55 * here + K[z + 2] * r; v = v < K[z + 5] ? K[z + 5] : v > K[z + 6] ? K[z + 6] : v;
+          S[q + 2] = v; p = r; r = v; here = next; next = after;
+        }
+      }
+      for (let q = 0; q < m; q++) n[q * h] = S[q + 2];
       if (h > 1) for (let i = 0; i < N; i += h) n[i + h / 2] = (n[i] + n[(i + h) % N]) / 2;
     }
     return finishLine(t, n);
@@ -273,7 +278,9 @@
     return out;
   }
 
-  RM.makeTrack = function (seed, opts) {
+  RM.makeTrack = (seed, opts) => RM.inOneGo(RM.trackSteps(seed, opts));
+  // The same in small pieces, so that a page can carry on in between.
+  RM.trackSteps = function* (seed, opts) {
     opts = opts || {};
     const r = RM.rng(seed), st = STYLES[(opts.style ?? Math.floor(r() * STYLES.length)) % STYLES.length];
     const theme = opts.theme || r.pick(THEMES), target = r.range(88, 93);
@@ -286,11 +293,11 @@
         t = buildCentre(P, R, f, width); if (!t) break;
         widen(t, old); const l = solveLine(t, t.minus, t.lim, 1), raw = RM.lapSim(t, l, RM.refCar()).time; lap = raw * gain;
         if (Math.abs(lap - target) < 0.5) {
-          const p = RM.practice(t, l.n, RM.refCar(), { rounds: 5 }), real = p.time; v = p.v;
+          const p = yield* RM.practising(t, l.n, RM.refCar(), { rounds: 5 }), real = p.time; v = p.v;
           lap = real; if (Math.abs(real - target) < 0.9) break;
           gain = real / raw;
         }
-        f *= Math.pow(target / lap, 1.35);
+        f *= Math.pow(target / lap, 1.35); yield;
       }
       if (!t || Math.abs(lap - target) > 1 || t.straight < 620 || !clear(t)) continue;
       const corners = findCorners(t);
@@ -305,7 +312,7 @@
         [t.x[i], t.y[i]] = [t.x[i] * c - t.y[i] * s, t.x[i] * s + t.y[i] * c];
         [t.nx[i], t.ny[i]] = [t.nx[i] * c - t.ny[i] * s, t.nx[i] * s + t.ny[i] * c];
       }
-      hills(t, seed, theme); finalise(t, corners, st, r, old);
+      hills(t, seed, theme); yield* finalise(t, corners, st, r, old);
       Object.assign(t, { seed, theme, style: st, name: opts.name || r.pick(NAMES[theme]) });
       return t;
     }
@@ -329,17 +336,17 @@
     const lo = Math.min(...t.z); t.z = t.z.map(v => v - lo); t.climb = Math.max(...t.z); t.land = (x, y) => raw(x, y) * lift * k;
   }
 
-  function finalise(t, corners, st, r, old) {
+  function* finalise(t, corners, st, r, old) {
     // how fast the road itself turns between nodes, for cars steering relative to it
     t.kr = new Float64Array(N); for (let i = 0; i < N; i++) { const j = (i + 1) % N, a = Math.atan2(t.nx[i] * t.ny[j] - t.ny[i] * t.nx[j], t.nx[i] * t.nx[j] + t.ny[i] * t.ny[j]); t.kr[i] += a / t.ds / 2; t.kr[j] += a / t.ds / 2; }
     t.corners = corners; t.abrasion = st.abrasion * r.range(0.95, 1.06);
     const ref = RM.refCar(); let best = null;
     for (const lam of [0.3, 1, 2.5, 5]) {
       const l = solveLine(t, t.minus, t.lim, lam), q = RM.lapSim(t, l, ref);
-      if (!best || q.time < best.q.time) best = { l, q };
+      if (!best || q.time < best.q.time) best = { l, q }; yield;
     }
     t.curveTime = best.q.time; t.seedLine = best.l;                   // least-curvature line, before anyone practises
-    const l = RM.practice(t, best.l.n, ref, { rounds: 5 }); best = { l, q: RM.lapSim(t, l, ref) };
+    const l = yield* RM.practising(t, best.l.n, ref, { rounds: 5 }); best = { l, q: RM.lapSim(t, l, ref) };
     t.line = best.l; t.ref = best.q; t.centreTime = RM.lapSim(t, finishLine(t, new Float64Array(N)), ref).time;
     t.lapTime = best.q.time;
     // which tyre this circuit works hardest: share of the wear on each corner of the car, 1 is average

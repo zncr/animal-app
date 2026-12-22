@@ -7,19 +7,21 @@
   const clock = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const ty = RM.tyreButton = (k, attrs, on) => `<button class="ty" style="--c:${RM.TYRES[k].col}" aria-pressed="${!!on}" aria-label="${RM.TYRES[k].name}" title="${RM.TYRES[k].name}" ${attrs}>${k}</button>`;
   const seg = (key, names, v) => `<div class="seg" data-key="${key}">${names.map((n, i) => `<button data-i="${i}" aria-pressed="${i === v}">${n}</button>`).join('')}</div>`;
-  const set = (el, v) => { if (el.textContent !== v) el.textContent = v; }, press = (el, v) => el.setAttribute('aria-pressed', !!v);
+  const set = (el, v) => { if (el.textContent !== v) el.textContent = v; }, press = (el, v) => { v = String(!!v); if (el.getAttribute('aria-pressed') !== v) el.setAttribute('aria-pressed', v); };
+  // Parts of a card by name, looked up once. The page is only touched when something is different: that is what costs time on a phone.
+  const part = (el, s) => { const K = el.parts || (el.parts = {}); return K[s] || (K[s] = el.querySelector(s)); }, look = (el, k, v) => { const L = el.looks || (el.looks = {}); if (L[k] !== v) { L[k] = v; k[0] === '-' ? el.style.setProperty(k, v) : el.style[k] = v; } }, cls = (el, v) => { if (el.className !== v) el.className = v; }, off = (el, v) => { if (el.disabled !== v) el.disabled = v; }, hide = (el, v) => { if (el.hidden !== v) el.hidden = v; }, attr = (el, k, v) => { if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
   const P = RM.pitwall = {}, ORDERS = ['free', 'hold', 'swap'], sound = new RM.Sound();
-  let R = null, o = null, view, tape, speed = 1, acc = 0, focus = 0, uiT = 0, shown = 0, tab = 'car0', ahead = 0, play = null, skip = false, lit = 0, ended = false, saved = 0, reelN = -1;
+  let R = null, o = null, view, tape, speed = 1, acc = 0, focus = 0, uiT = 0, shown = 0, tab = 'car0', ahead = 0, play = null, skip = false, lit = 0, ended = false, saved = 0, savedAt = 0, reelN = -1;
   let loud = RM.settings.sound;
 
   // opts: { race, team, goal, done(race), save(race), tape }
   P.open = function (opts) {
-    o = opts; R = opts.race; window.__race = R; tape = opts.tape || new RM.Tape(R); play = null; skip = ended = false; lit = 0; saved = R.time; reelN = -1; view = view || new RM.View($('view')); view.set(R); view.mode = 'follow'; view.zoom = innerWidth < 700 ? 5 : 8;
+    o = opts; R = opts.race; window.__race = R; tape = opts.tape || new RM.Tape(R); play = null; skip = ended = false; lit = 0; dashD = null; saved = R.time; reelN = -1; view = view || new RM.View($('view')); view.set(R); view.mode = 'follow'; view.zoom = innerWidth < 700 ? 5 : 8;
     focus = o.team * 2; shown = R.msgs.length > 12 ? R.msgs.length - 12 : 0; acc = 0; $('msgs').innerHTML = ''; $('reel').hidden = $('replay').hidden = true; $('race').classList.remove('watching'); $('skip').hidden = !R.quali; $('tyres').hidden = !!R.quali; $('race').classList.toggle('qual', !!R.quali); calls = ''; slowed = 0; $('calls').innerHTML = ''; setSpeed(RM.settings.speed); loud = RM.settings.sound; LAST = R.laps > 20 ? 16 : R.laps < 10 ? 6 : 10; sound.toggle(loud); soundBtn();
     R.cars.filter(c => c.player).forEach((c, k) => { c.want = c.want || { tyre: 'M', fuelLaps: Math.round(7 * (R.track.span || 1)) }; c.advT = -9; $('car' + k).dataset.id = c.id; R.quali ? qualiCard(k, c) : raceCard(k, c); });
     $('rows').innerHTML = Array.from({ length: 20 }, () => '<li><button><u></u><s></s><span></span><q></q><i></i><em></em></button></li>').join(''); tabs(); mapBtn(); refresh();
   };
-  P.close = () => { R = null; sound.toggle(false); };
+  P.close = () => { R = null; sound.toggle(false); if (view) view.rest(); };
   P.race = () => R;
 
   /* ---------- controls ---------- */
@@ -36,9 +38,9 @@
   const rubber = () => `<div class="rubber"><p data-t="set"></p>${[0, 1, 2, 3].map(i => `<div class="tc c${i}"><b data-t="w${i}"></b><span data-t="h${i}"></span></div>`).join('')}<svg viewBox="0 0 76 92" aria-hidden="true"><path class="body" d="M35 2h6l3 20 7 12v24l-4 26h-18l-4-26V34l7-12z"/><path class="body" d="M22 3h32v5H22zM22 84h32v5H22z"/>${SPOT.map((p, i) => `<g data-w="${i}"><rect class="tb" x="${p[0]}" y="${p[1]}" width="${i > 1 ? 16 : 14}" height="26" rx="3"/><rect class="tf" x="${p[0]}" y="${p[1]}" width="${i > 1 ? 16 : 14}" height="26" rx="3"/><path class="fs" d="M${p[0]} ${p[1] + 9}h${i > 1 ? 16 : 14}v7h-${i > 1 ? 16 : 14}z"/></g>`).join('')}</svg></div>`;
   const heatWord = h => h < 0.78 ? 'cold' : h > 1.04 ? 'hot' : '';
   function showRubber(el, y) {
-    const q = n => el.querySelector(`[data-t="${n}"]`), notes = [y.grain > 0.2 ? 'torn by pushing cold' : '', y.pick > 0.25 ? 'loose rubber stuck on' : ''].filter(Boolean);
+    const q = n => part(el, `[data-t="${n}"]`), notes = [y.grain > 0.2 ? 'torn by pushing cold' : '', y.pick > 0.25 ? 'loose rubber stuck on' : ''].filter(Boolean);
     set(q('set'), `${RM.TYRES[y.c].name}, ${y.age} ${y.age === 1 ? 'lap' : 'laps'} old${notes.length ? ', ' + notes.join(', ') : ''}`); q('set').classList.toggle('warn', notes.length > 0);
-    for (let i = 0; i < 4; i++) { const left = Math.max(0, 1 - y.w[i]), w = heatWord(y.h[i]), f = y.flat[i] > 0.05, g = el.querySelector(`[data-w="${i}"]`), r = g.children[1]; set(q('w' + i), Math.round(left * 100) + '%'); q('w' + i).classList.toggle('warn', left < 0.3); set(q('h' + i), `${Math.round(y.h[i] * 100)}°${w ? ' ' + w : ''}${f ? (y.flat[i] > 0.4 ? ', bad flat spot' : ', flat spot') : ''}`); g.setAttribute('class', w || 'fine'); r.setAttribute('height', (26 * left).toFixed(1)); r.setAttribute('y', (SPOT[i][1] + 26 * (1 - left)).toFixed(1)); g.children[2].style.display = f ? '' : 'none'; }
+    for (let i = 0; i < 4; i++) { const left = Math.max(0, 1 - y.w[i]), w = heatWord(y.h[i]), f = y.flat[i] > 0.05, g = part(el, `[data-w="${i}"]`), r = g.children[1]; set(q('w' + i), Math.round(left * 100) + '%'); q('w' + i).classList.toggle('warn', left < 0.3); set(q('h' + i), `${Math.round(y.h[i] * 100)}°${w ? ' ' + w : ''}${f ? (y.flat[i] > 0.4 ? ', bad flat spot' : ', flat spot') : ''}`); attr(g, 'class', w || 'fine'); attr(r, 'height', (26 * left).toFixed(1)); attr(r, 'y', (SPOT[i][1] + 26 * (1 - left)).toFixed(1)); look(g.children[2], 'display', f ? '' : 'none'); }
   }
 
   /* How the tyre types compare on this circuit now. One line each, lost seconds a lap against laps run, with both of your cars on it. */
@@ -65,7 +67,7 @@
   $('calls').onclick = e => { const b = e.target.closest('button'); if (!b || !R) return; R.answer(R.cars[b.closest('.call').dataset.id], b.dataset.yes === '1'); refresh(); };
 
   function raceCard(k, c) {
-    const el = $('car' + k);
+    const el = $('car' + k); el.parts = {};
     el.innerHTML = `${header(c)}
       <div class="stat"><div><span>Ahead</span><b data-t="ahead"></b></div><div><span>Behind</span><b data-t="behind"></b></div><div><span>Last lap</span><b data-t="last"></b></div><div><span>Best</span><b data-t="best"></b></div>
       <div><span>Fuel</span><b data-t="fuel"></b><div class="meter"><i data-m="fuel"></i></div></div><div><span>Battery</span><b data-t="soc"></b><div class="meter"><i data-m="soc"></i></div></div><div class="w2"><span>Boost</span><b data-t="boost"></b></div></div>
@@ -91,27 +93,27 @@
     };
   }
   function refreshRaceCard(k) {
-    const el = $('car' + k), c = R.cars[el.dataset.id], q = n => el.querySelector(`[data-t="${n}"]`), m = (n, v, bad) => { const i = el.querySelector(`[data-m="${n}"]`); i.style.setProperty('--v', Math.round(v * 100) + '%'); i.style.background = bad ? 'var(--red)' : ''; }, act = n => el.querySelector(`[data-act="${n}"]`);
+    const el = $('car' + k), c = R.cars[el.dataset.id], q = n => part(el, `[data-t="${n}"]`), m = (n, v, bad) => { const i = part(el, `[data-m="${n}"]`); look(i, '--v', Math.round(v * 100) + '%'); look(i, 'background', bad ? 'var(--red)' : ''); }, act = n => part(el, `[data-act="${n}"]`);
     const up = R.order[c.pos - 2], dn = R.order[c.pos], B = R.track.burnLap, on = live(c);
     set(q('pos'), c.state === 'out' ? 'Out' : 'P' + c.pos); set(q('ahead'), up && c.int != null ? `${up.code} ${c.int.toFixed(1)}` : '–'); set(q('behind'), dn && dn.int != null ? `${dn.code} ${dn.int.toFixed(1)}` : '–'); set(q('last'), pace(c.last)); set(q('best'), pace(c.best));
     showRubber(el, c.tyre);
     const fl = c.fuel / B, left = R.laps - c.laps - 1; set(q('boost'), c.soc <= 0.02 ? 'Battery empty' : R.slow ? 'Not under caution' : c.canBoost ? (c.ers === 2 ? 'On' : 'Ready') : c.ers === 2 ? 'Waiting: 1 s to a car' : 'Needs a car within 1 s'); q('boost').classList.toggle('k-good', !!c.canBoost && c.soc > 0.02); set(q('fuel'), fl.toFixed(1) + ' laps'); m('fuel', c.fuel / RM.PH.tank, fl < 1.3 && left > 0); set(q('soc'), Math.round(c.soc / RM.BATTERY * 100) + '%'); m('soc', c.soc / RM.BATTERY, c.soc < 0.4);
     const hurt = [c.flat ? 'Puncture' : '', c.wing > 0.25 ? 'Front wing broken' : c.wing > 0.04 ? 'Front wing scuffed' : '', c.floor > 0.1 ? 'Floor damaged' : '', c.pen ? `${c.pen} s penalty to serve` : '', c.offs > 1 ? `${c.offs} track-limit strikes, penalty at 4` : ''].filter(Boolean).join('. ');
-    q('hurtBox').hidden = !hurt || !on; set(q('hurt'), hurt); act('nose').hidden = !(c.wing > 0.25); press(act('nose'), c.fixNose !== false);
-    el.querySelectorAll('.ord .seg').forEach(s => s.querySelectorAll('button').forEach((b, i) => { press(b, s.dataset.key === 'team' ? (R.orders[c.team] || 'free') === ORDERS[i] : c[s.dataset.key] === i); b.disabled = !on; }));
+    hide(q('hurtBox'), !hurt || !on); set(q('hurt'), hurt); hide(act('nose'), !(c.wing > 0.25)); press(act('nose'), c.fixNose !== false);
+    el.querySelectorAll('.ord .seg').forEach(s => s.querySelectorAll('button').forEach((b, i) => { press(b, s.dataset.key === 'team' ? (R.orders[c.team] || 'free') === ORDERS[i] : c[s.dataset.key] === i); off(b, !on); }));
     el.querySelectorAll('.pitbox .ty').forEach(b => press(b, b.dataset.ty === (c.order || c.want).tyre)); set(q('want'), Math.round(c.want.fuelLaps) + ' laps');
-    const box = act('box'), use = act('use'); set(box, c.pit ? (c.pit.phase === 'stop' ? 'In the box' : 'In the pit lane') : c.order ? 'Cancel stop' : 'Box this lap'); box.disabled = !on || !!c.pit || R.flag;
+    const box = act('box'), use = act('use'); set(box, c.pit ? (c.pit.phase === 'stop' ? 'In the box' : 'In the pit lane') : c.order ? 'Cancel stop' : 'Box this lap'); off(box, !on || !!c.pit || !!R.flag);
     press(act('auto'), c.auto); press(act('follow'), focus === c.id && view.mode === 'follow');
-    if (!on) { set(q('pit'), c.state === 'out' ? c.name + ' ' + c.why + '.' : 'Race finished.'); set(q('adv'), ''); use.hidden = true; return; }
+    if (!on) { set(q('pit'), c.state === 'out' ? c.name + ' ' + c.why + '.' : 'Race finished.'); set(q('adv'), ''); hide(use, true); return; }
     const j = R.rejoin(c, c.want.fuelLaps); set(q('pit'), c.pit && c.pit.phase === 'stop' ? `Stopped for ${c.pit.t.toFixed(1)} s, adding ${Math.round(c.pit.add)} kg.` : `${j.service.toFixed(1)} s stationary, ${Math.round(j.loss)} s lost in all. Rejoins about P${j.pos}.`);
     if (R.time - c.advT > 1.5) { c.advT = R.time; c.adv = R.advice(c); }
     const a = c.adv; let txt = '', bad = false;
     if (R.phase === 'grid') txt = 'Waiting for the lights.'; else if (c.flat && !c.order) { txt = 'Puncture. Box this lap.'; bad = true; } else if (left > 0 && fl < 1.25 - (c.D / R.track.L % 1) && !c.order) { txt = 'Fuel is critical. Box this lap.'; bad = true; } else if (!a || a.stopIn == null) txt = 'No more stops needed.'; else txt = `Engineer: ${a.stopIn === 0 ? 'box now' : a.stopIn === 1 ? 'box next lap' : 'box in ' + a.stopIn + ' laps'} for ${RM.TYRES[a.next.tyre].name.toLowerCase()}s, ${a.next.laps} laps of fuel${R.easy && a.stopIn === 0 ? '. Stops are cheap right now' : ''}.`;
-    set(q('adv'), txt); q('adv').classList.toggle('warn', bad); use.hidden = !(a && a.next);
+    set(q('adv'), txt); q('adv').classList.toggle('warn', bad); hide(use, !(a && a.next));
   }
 
   function qualiCard(k, c) {
-    const el = $('car' + k); c.want.tyre = R.wet > 0.45 ? 'W' : R.wet > 0.12 ? 'I' : c.raceTyre; c.want.used = null;
+    const el = $('car' + k); el.parts = {}; c.want.tyre = R.wet > 0.45 ? 'W' : R.wet > 0.12 ? 'I' : c.raceTyre; c.want.used = null;
     el.innerHTML = `${header(c)}
       <div class="stat"><div><span>Best lap</span><b data-t="best"></b></div><div><span>Off the best</span><b data-t="gap"></b></div><div><span>New sets</span><b data-t="sets"></b></div><div><span>Race fuel</span><b data-t="fuel"></b></div></div>
       ${rubber()}
@@ -129,23 +131,23 @@
     };
   }
   function refreshQualiCard(k) {
-    const el = $('car' + k), c = R.cars[el.dataset.id], q = n => el.querySelector(`[data-t="${n}"]`), act = n => el.querySelector(`[data-act="${n}"]`), on = live(c), home = c.state === 'garage';
-    set(q('pos'), c.best ? 'P' + c.pos : '–'); set(q('best'), pace(c.best)); set(q('gap'), c.gap == null ? '–' : c.gap ? '+' + c.gap.toFixed(2) : 'Pole'); set(q('sets'), String(c.sets)); set(q('fuel'), c.raceFuel.toFixed(1) + ' laps'); el.querySelector('.rubber').hidden = home; if (!home) showRubber(el, c.tyre); if (!c.sets && c.want.used === null && home) c.want.used = 0;
+    const el = $('car' + k), c = R.cars[el.dataset.id], q = n => part(el, `[data-t="${n}"]`), act = n => part(el, `[data-act="${n}"]`), on = live(c), home = c.state === 'garage';
+    set(q('pos'), c.best ? 'P' + c.pos : '–'); set(q('best'), pace(c.best)); set(q('gap'), c.gap == null ? '–' : c.gap ? '+' + c.gap.toFixed(2) : 'Pole'); set(q('sets'), String(c.sets)); set(q('fuel'), c.raceFuel.toFixed(1) + ' laps'); hide(part(el, '.rubber'), home); if (!home) showRubber(el, c.tyre); if (!c.sets && c.want.used === null && home) c.want.used = 0;
     const kit = c.kit.map((y, i) => `<button class="set" data-kit="${i}" aria-pressed="${home && c.want.used === i}" ${home ? '' : 'disabled'}><i style="background:${RM.TYRES[y.c].col}"></i>${y.c} ${Math.max(0, Math.round((1 - y.wear) * 100))}%</button>`).join(''), K = q('kit'); if (K.dataset.v !== kit) { K.dataset.v = kit; K.innerHTML = kit ? '<span class="lab">Used</span>' + kit : ''; }
     const y = c.bestSet; set(q('first'), !y ? 'You start the race on the tyres that set your best lap.' : RM.TYRES[y.c].wet ? 'Best lap was on wet-weather tyres, so any tyre can start the race.' : `Starts the race on the ${RM.TYRES[y.c].name.toLowerCase()}s from the best lap, ${Math.max(0, Math.round((1 - y.wear) * 100))}% left.`);
     const busy = R.cars.filter(x => live(x) && !x.pit).length, lap = R.track.lapTime;
     set(q('now'), c.state === 'out' ? c.name + ' ' + c.why + '.' : home ? 'In the garage.' : c.pit ? 'In the pit lane.' : c.run === 'out' ? 'Out lap, warming the tyres.' : c.run === 'fly' ? `Flying lap: ${pace(R.time - c.lapT0)}${c.delta == null ? '' : `, ${c.delta > 0 ? '+' : ''}${c.delta.toFixed(2)} s to the best`}` : 'Heading back in.');
-    q('now').className = 'status' + (c.run === 'fly' && c.delta < 0 ? ' k-good' : '');
-    el.querySelectorAll('.seg button').forEach((b, i) => press(b, c.push === i)); el.querySelectorAll('.ty').forEach(b => { press(b, home ? c.want.used === null && b.dataset.ty === c.want.tyre : b.dataset.ty === c.tyre.c); b.disabled = !home || !c.sets; });
-    set(act('go'), home ? 'Send out' : 'Call off the lap'); act('go').disabled = home ? !R.canSend(c) : !on || c.run === 'in'; press(act('auto'), c.auto); press(act('follow'), focus === c.id && view.mode === 'follow');
+    cls(q('now'), 'status' + (c.run === 'fly' && c.delta < 0 ? ' k-good' : ''));
+    el.querySelectorAll('.seg button').forEach((b, i) => press(b, c.push === i)); el.querySelectorAll('.ty').forEach(b => { press(b, home ? c.want.used === null && b.dataset.ty === c.want.tyre : b.dataset.ty === c.tyre.c); off(b, !home || !c.sets); });
+    set(act('go'), home ? 'Send out' : 'Call off the lap'); off(act('go'), home ? !R.canSend(c) : !on || c.run === 'in'); press(act('auto'), c.auto); press(act('follow'), focus === c.id && view.mode === 'follow');
     const latest = R.left - lap * 1.32; set(q('tip'), c.state === 'out' ? 'No more running today.' : !home ? 'Flat out is quickest, but mistakes are more likely.' : !R.canSend(c) ? 'Too late to start another lap.' : `${busy} ${busy === 1 ? 'car' : 'cars'} on track. Leave within ${clock(latest)} to get a lap in.`);
   }
 
   /* ---------- everything that updates five times a second ---------- */
-  function radar() {
+  function radar(open = !!$('rScope').offsetParent) {
     const lap = R.track.lapTime * 1.06; $('rWhen').innerHTML || ($('rWhen').innerHTML = [[0, 'Now'], [1, '+1 lap'], [3, '+3 laps'], [6, '+6 laps']].map(q => `<button data-k="${q[0]}" aria-pressed="${q[0] === ahead}">${q[1]}</button>`).join(''));
     const end = R.quali ? R.length + lap : R.time + Math.max(0, R.laps * R.track.L - R.order[0].D) / R.track.L * lap; if (R.time - (R.outT ?? -99) > 4 || R.outT > R.time) { R.outT = R.time; set($('rOut'), RM.outlook(R.weather, R.time, lap, end)); }
-    if ($('rScope').offsetParent) RM.drawRadar($('rScope'), R.weather, R.track, R.time, ahead * lap);
+    if (open) RM.drawRadar($('rScope'), R.weather, R.track, R.time, ahead * lap);
   }
   $('rWhen').onclick = e => { const b = e.target.closest('button'); if (!b) return; ahead = +b.dataset.k; $('rWhen').querySelectorAll('button').forEach(q => press(q, q === b)); radar(); };
   $('rHide').onclick = () => { const h = !$('rBody').hidden; $('rBody').hidden = h; set($('rHide'), h ? 'Show' : 'Hide'); $('rHide').setAttribute('aria-expanded', !h); radar(); };
@@ -155,32 +157,34 @@
     return c.state === 'out' ? 'Out' : c.pit ? 'Pit' : i === 0 ? (R.time < R.green + 5 ? '' : 'Leader') : c.lapsDown ? '+' + c.lapsDown + ' lap' : c.int == null ? '' : '+' + c.int.toFixed(1);
   }
   function refresh() {
-    if (!R) return; const lap = R.leadLap(); $('skip').disabled = skip;
-    set($('rLap'), R.quali ? `Qualifying ${clock(R.left)}` : R.phase === 'over' ? 'Finished' : `Lap ${lap}/${R.laps}`); radar();
+    if (!R) return; const lap = R.leadLap(), narrow = innerWidth <= 1020, sees = { scope: !!$('rScope').offsetParent, trace: !!$('trace').offsetParent, rows: !narrow || tab === 'tower', card: k => !narrow || tab === 'car' + k }; compare(); off($('skip'), skip);      // ask the page about sizes before changing anything on it, or it has to be laid out twice
+    set($('rLap'), R.quali ? `Qualifying ${clock(R.left)}` : R.phase === 'over' ? 'Finished' : `Lap ${lap}/${R.laps}`); radar(sees.scope);
     const soon = R.weather.chance(R.time + 180, R.time); set($('rWx'), (R.rain > 0.05 ? (R.rain > 0.5 ? 'Heavy rain' : 'Light rain') : 'Dry sky') + (R.wet > 0.05 ? `, track ${Math.round(R.wet * 100)}% wet` : '') + (R.rain <= 0.05 && soon > 0.1 ? `, ${Math.round(soon * 100)}% rain in 2 laps` : ''));
-    const S = R.sc, flag = R.quali ? (R.left <= 0 ? 'Chequered flag' : '') : R.flag ? 'Chequered flag' : S ? (S.phase === 'in' ? 'Safety car in this lap' : S.phase === 'leave' ? 'Green flag' : 'Safety car') : R.vsc ? 'Virtual safety car' : ''; $('rFlag').hidden = !flag; set($('rFlag'), flag); $('rFlag').classList.toggle('green', flag === 'Green flag');
-    const G = o.goal; $('rGoal').hidden = !G; if (G) { const ok = RM.targetMet(G, R); set($('rGoal'), `Sponsor: ${RM.targetText(G)}. ${ok ? 'On target' : 'Not yet'}`); $('rGoal').classList.toggle('ok', ok); }
-    const rows = $('rows').children; R.order.forEach((c, i) => {
-      const b = rows[i].firstChild, [u, s, n, q, age, em] = b.children; b.dataset.id = c.id; b.className = (c.player ? 'me ' : '') + (c.id === focus ? 'fol ' : '') + (c.state === 'out' || (R.quali && c.state === 'garage') ? 'dim' : '') + (R.quali && c.run === 'fly' ? (c.delta < 0 ? 'fast' : 'fly') : '');
-      set(u, String(i + 1)); s.style.background = c.tm.col; set(n, c.code + (c.pen ? ' +' + c.pen : '')); set(q, c.tyre.c); q.style.borderColor = RM.TYRES[c.tyre.c].col; set(age, c.state === 'garage' || c.state === 'out' ? '' : String(c.tyre.age)); set(em, towerCell(c, i));
+    const S = R.sc, flag = R.quali ? (R.left <= 0 ? 'Chequered flag' : '') : R.flag ? 'Chequered flag' : S ? (S.phase === 'in' ? 'Safety car in this lap' : S.phase === 'leave' ? 'Green flag' : 'Safety car') : R.vsc ? 'Virtual safety car' : ''; hide($('rFlag'), !flag); set($('rFlag'), flag); $('rFlag').classList.toggle('green', flag === 'Green flag');
+    const G = o.goal; hide($('rGoal'), !G); if (G) { const ok = RM.targetMet(G, R); set($('rGoal'), `Sponsor: ${RM.targetText(G)}. ${ok ? 'On target' : 'Not yet'}`); $('rGoal').classList.toggle('ok', ok); }
+    const rows = $('rows').children; if (sees.rows) R.order.forEach((c, i) => {
+      const b = rows[i].firstChild, [u, s, n, q, age, em] = b.children; attr(b, 'data-id', String(c.id)); cls(b, (c.player ? 'me ' : '') + (c.id === focus ? 'fol ' : '') + (c.state === 'out' || (R.quali && c.state === 'garage') ? 'dim' : '') + (R.quali && c.run === 'fly' ? (c.delta < 0 ? 'fast' : 'fly') : ''));
+      set(u, String(i + 1)); look(s, 'background', c.tm.col); set(n, c.code + (c.pen ? ' +' + c.pen : '')); set(q, c.tyre.c); look(q, 'borderColor', RM.TYRES[c.tyre.c].col); set(age, c.state === 'garage' || c.state === 'out' ? '' : String(c.tyre.age)); set(em, towerCell(c, i));
     });
-    for (const k of [0, 1]) R.quali ? refreshQualiCard(k) : refreshRaceCard(k); compare(); radioCalls();
+    for (const k of [0, 1]) if (sees.card(k)) R.quali ? refreshQualiCard(k) : refreshRaceCard(k); radioCalls();      // a card that is not on the screen is brought up to date when its tab is opened
     if (R.msgs.length > shown) {
       const add = R.msgs.slice(shown); shown = R.msgs.length; let cue = '';
       for (const x of add) { const li = document.createElement('li'); li.className = 'k-' + x.kind; const b = document.createElement('b'); b.textContent = R.quali ? clock(R.length - x.t) : 'L' + x.lap; li.append(b, x.text); $('msgs').prepend(li); if (x.kind === 'bad') cue = 'bad'; else if (!cue && (x.kind === 'pit' || x.kind === 'good' || x.kind === 'flag')) cue = 'radio'; }
       while ($('msgs').children.length > 60) $('msgs').lastChild.remove(); if (cue && speed <= 2 && !skip) sound.cue(cue);
     }
-    const L = $('lights'), t0 = R.green - R.time; L.hidden = !!R.quali || !(R.phase === 'grid' || t0 > -0.5); let n = 0; [...L.children].forEach((x, i) => { const y = R.phase === 'grid' && R.time > 0.8 + i * 0.85; if (y) n++; x.classList.toggle('lit', y); }); if (!L.hidden && n !== lit) sound.cue(n ? 'light' : 'go'); lit = n;
-    const c = R.cars[focus], z = $('trace'); if (z.offsetParent) P.trace(z, R.track, [{ v: c.lastTrace, col: '#8d9296' }, { v: c.trace, col: '#fff', to: c.state === 'garage' ? 0 : R.node(c.D) }], false, c.name + ', speed in km/h. Grey is their best lap.');
+    const L = $('lights'), t0 = R.green - R.time; hide(L, !!R.quali || !(R.phase === 'grid' || t0 > -0.5)); let n = 0; [...L.children].forEach((x, i) => { const y = R.phase === 'grid' && R.time > 0.8 + i * 0.85; if (y) n++; x.classList.toggle('lit', y); }); if (!L.hidden && n !== lit) sound.cue(n ? 'light' : 'go'); lit = n;
+    const c = R.cars[focus], z = $('trace'); if (sees.trace) P.trace(z, R.track, [{ v: c.lastTrace, col: '#8d9296' }, { v: c.trace, col: '#fff', to: c.state === 'garage' ? 0 : R.node(c.D) }], false, c.name + ', speed in km/h. Grey is their best lap.');
     if (!$('reel').hidden) reel();
     if (R.phase === 'over' && !ended && !play) { ended = true; const mine = R; setTimeout(() => { if (R === mine) o.done(mine, tape); }, skip ? 400 : 2600); }
   }
+  // Speed, pedals and forces of the car being followed. The boxes are made once and only the words in them change.
+  let dashD = null;
   function dash(c, G) {
-    if (c.state === 'garage' && !G) { $('dash').innerHTML = `<small>${c.name} is in the garage.</small>`; return; }
-    const v = Math.round(c.v * 3.6), up = R.track.sl[R.node(c.D)], slope = Math.abs(up) > 0.012 ? `, ${Math.round(Math.abs(up) * 100)}% ${up > 0 ? 'uphill' : 'downhill'}` : '';
-    if (G) { $('dash').innerHTML = `<div><b>${v}</b> km/h, gear ${RM.gear(v)}</div><small>${c.name}, P${c.pos}</small>`; return; }
-    const gl = Math.abs(c.ay || 0) / 9.81, gb = (c.ax || 0) / 9.81;
-    $('dash').innerHTML = `<div><b>${v}</b> km/h, gear ${c.v < 1 ? 'N' : RM.gear(v)}</div><div class="ped" aria-hidden="true"><i style="--v:${Math.round(c.thr * 100)}%;--c:#46c36f"></i><i style="--v:${Math.round(c.brk * 100)}%;--c:#ff4b3a"></i></div><small>${c.name}. ${gl.toFixed(1)} g cornering, ${Math.abs(gb).toFixed(1)} g ${gb < 0 ? 'braking' : 'accelerating'}${slope}${c.drs ? ' <span class="on">DRS open</span>' : ''}${c.ers === 2 && c.canBoost && c.soc > 0 ? ' <span class="on">Boost</span>' : ''}</small>`;
+    const D = $('dash'), kind = G ? 'replay' : c.state === 'garage' ? 'garage' : 'live'; if (!dashD || dashD.kind !== kind) { dashD = { kind, at: -1 }; D.innerHTML = kind === 'garage' ? '<small></small>' : `<div><b></b><span></span></div>${kind === 'live' ? '<div class="ped" aria-hidden="true"><i style="--c:#46c36f"></i><i style="--c:#ff4b3a"></i></div>' : ''}<small><span></span> <span class="on" hidden>DRS open</span> <span class="on" hidden>Boost</span></small>`; }
+    if (kind === 'garage') return set(D.firstChild, `${c.name} is in the garage.`); if (!G && dashD.at === R.time && dashD.id === c.id) return; dashD.at = R.time; dashD.id = c.id;      // nothing has moved since the last frame
+    const v = Math.round(c.v * 3.6), top = D.firstChild, sm = D.lastChild; set(top.firstChild, String(v)); set(top.lastChild, ' km/h, gear ' + (!G && c.v < 1 ? 'N' : RM.gear(v))); if (G) return set(sm.firstChild, `${c.name}, P${c.pos}`);
+    const up = R.track.sl[R.node(c.D)], slope = Math.abs(up) > 0.012 ? `, ${Math.round(Math.abs(up) * 100)}% ${up > 0 ? 'uphill' : 'downhill'}` : '', gl = Math.abs(c.ay || 0) / 9.81, gb = (c.ax || 0) / 9.81, ped = D.children[1].children;
+    look(ped[0], '--v', Math.round(c.thr * 100) + '%'); look(ped[1], '--v', Math.round(c.brk * 100) + '%'); set(sm.firstChild, `${c.name}. ${gl.toFixed(1)} g cornering, ${Math.abs(gb).toFixed(1)} g ${gb < 0 ? 'braking' : 'accelerating'}${slope}`); hide(sm.children[1], !c.drs); hide(sm.children[2], !(c.ers === 2 && c.canBoost && c.soc > 0));
   }
   const css = RM.css = v => { const s = document.createElement('i'); s.style.color = `var(${v})`; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
   P.trace = function (cv, t, sets, light, name) {
@@ -220,7 +224,7 @@
     v.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.offsetX - p[0], dy = e.offsetY - p[1]; pts.set(e.pointerId, [e.offsetX, e.offsetY]); moved += Math.hypot(dx, dy); if (pts.size === 2) { const [a, b] = [...pts.values()], q = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(q / pinch); pinch = q; return; } if (moved > 8) { view.pan = view.pan || { x: view.cam.x, y: view.cam.y, z: view.cam.z }; view.pan.x -= dx / view.cam.z; view.pan.y -= dy / view.cam.z; } });
     const up = e => { pts.delete(e.pointerId); if (e.type === 'pointerup' && moved < 8) { const id = view.hit(e.offsetX, e.offsetY); if (id != null) { focus = id; view.mode = 'follow'; } view.pan = null; mapBtn(); } }; v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up); }
   addEventListener('keydown', e => { if (!R || $('race').hidden || e.target.closest('input,textarea') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && play) return unwatch(); const k = { ' ': 0, 1: 1, 2: 2, 3: 4, 4: 8 }[e.key]; if (e.key === ' ' && e.target.closest('button')) return; if (k !== undefined) { e.preventDefault(); setSpeed(k === 0 && speed === 0 ? 1 : k); } else if (e.key === 'm') $('cMap').click(); else if (e.key === 's') $('snd').click(); });
-  const keep = () => { if (R && o.save && !R.quali && !play && R.phase === 'race') { saved = R.time; o.save(R); } };
+  const keep = () => { if (R && o.save && !R.quali && !play && R.phase === 'race') { saved = R.time; savedAt = performance.now(); o.save(R); } };
   addEventListener('pagehide', keep); document.addEventListener('visibilitychange', () => { if (document.hidden) { keep(); sound.update({ live: false }); } });
 
   /* ---------- one frame ---------- */
@@ -234,9 +238,9 @@
     if (!R) return; const inset = view.mode === 'map' && innerWidth < 1020 ? { t: 54, b: 54 } : null;
     if (play) { play.t += dt * play.rate; if (play.t > play.to) play.t = play.to; const u = tape.show(play.G, play.t); view.draw(u, dt, focus, inset); dash(play.G.cars[focus], true); hear(); return; }
     const t0 = performance.now();
-    if (skip) { while (performance.now() - t0 < 40 && R.phase !== 'over') { R.step(); tape.push(); } acc = 0; }
+    if (skip) { while (performance.now() - t0 < 100 && R.phase !== 'over') { R.step(); tape.push(); } acc = 0; }
     else { acc = Math.min(acc + dt * speed, 0.6 * Math.max(1, speed)); while (acc >= RM.DT) { R.step(); tape.push(); acc -= RM.DT; if (performance.now() - t0 > 45) { acc = 0; break; } } }
-    view.draw(acc / RM.DT, dt, focus, inset); hear(); if (R.time - saved > 20) keep();
+    view.draw(acc / RM.DT, dt, focus, inset); hear(); if (R.time - saved > 20 && t0 - savedAt > 6000) keep();      // at 8x, twenty seconds of racing pass in two and a half
     uiT -= dt; if (uiT <= 0) { uiT = 0.2; refresh(); } if (R) dash(R.cars[focus]);
   };
 })();

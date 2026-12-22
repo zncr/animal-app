@@ -17,69 +17,72 @@
     return 2 * (ax * by - ay * bx) / Math.sqrt((ax * ax + ay * ay) * (bx * bx + by * by) * (cx * cx + cy * cy));
   };
 
-  RM.practice = function (t, n0, car, opts) {
+  // Work that is written to pause now and then, done in one go.
+  RM.inOneGo = it => { for (;;) { const q = it.next(); if (q.done) return q.value; } };
+  RM.practice = (t, n0, car, opts) => RM.inOneGo(RM.practising(t, n0, car, opts));
+  // One driver's practice: a first guess of their own, then as good a line as they find in their own car.
+  RM.practiceOf = (track, seed, e) => { const wide = RM.rng(seed * 31 + e.id * 977).range(0.88, 1); return RM.practising(track, track.seedLine.n.map(n => n * wide), RM.carSpec(RM.CARS[e.team], 38, 0.985 * RM.driverGrip(e.skill)), { rounds: 5, shy: 0.25 * (1 - e.skill) }); };
+  // The same as RM.practice in small pieces, a few milliseconds each, so that a page can carry on in between.
+  RM.practising = function* (t, n0, car, opts) {
     const o = Object.assign({ rounds: 5, shy: 0 }, opts), lim = t.lim.map(v => v - o.shy);      // shy: how far this driver stays from the edge of the road
     const n = Float64Array.from(n0), x = new Float64Array(N), y = new Float64Array(N), k = new Float64Array(N), ds = new Float64Array(N);
     const E = new Float64Array(N), F = new Float64Array(N), C = new Float64Array(N), V = t.kv, Z = t.sl;
-    const tx = t.x, ty = t.y, tnx = t.nx, tny = t.ny, corner = RM.cornerSpeed, brake = RM.brakeAcc, drive = RM.driveAcc;
-    const put = i => { x[i] = tx[i] + n[i] * tnx[i]; y[i] = ty[i] + n[i] * tny[i]; };
-    const geo = i => { const b = (i + 1) & M, dx = x[b] - x[i], dy = y[b] - y[i]; k[i] = kink(x, y, (i - 1) & M, i, b); ds[i] = Math.sqrt(dx * dx + dy * dy); };
-    const back = i => { const j = (i + 1) & M; if (C[i] <= E[j]) return C[i]; const w = Math.sqrt(E[j] * E[j] + 2 * brake(car, E[j], k[j], V[j], Z[j]) * ds[i]); return w < C[i] ? w : C[i]; };
-    const fwd = i => { const w = Math.sqrt(Math.max(9, F[i] * F[i] + 2 * drive(car, F[i], k[i], null, V[i], Z[i]) * ds[i])), j = (i + 1) & M; return w < E[j] ? w : E[j]; };
-    // time over one step, plus a small charge for snapping the steering from one lock to the other
-    const cost = i => { const j = (i + 1) & M, v = (F[i] + F[j]) / 2, jerk = v * v * (k[j] - k[i]) / 25; return ds[i] / v + jerk * jerk * 0.06; };
+    const tx = t.x, ty = t.y, tnx = t.nx, tny = t.ny, cst = new Float64Array(N);      // cst: seconds over each step, and what snapping the steering costs
+    // The car, as constants for the formulas of physics.js (peak, cornerSpeed, brakeAcc, driveAcc), which are written out below: they run many millions of times.
+    const PH = RM.PH, G = PH.G, im = 1 / car.mass, A = G, dn = RM.HALF_RHO * PH.ClA * car.aero * im, dr = RM.HALF_RHO * PH.CdA * car.drag * im, s = PH.loadSens * car.mass / 7350, mu = PH.mu * car.grip, bs = PH.brakeShare * car.brake, ts = PH.tractionShare * car.trac, pw = PH.power * car.power * im, a0 = 1 + PH.loadSens, least = 0.35 * G, roll = PH.roll * G, B = Float64Array.from(V, v => dn + v), GZ = Float64Array.from(Z, v => G * v);      // everything per kilogram of car
+    const corner = (kn, Bn) => { kn = kn < 0 ? -kn : kn; if (kn < 1e-4) return VCAP; const b = s * Bn, qa = mu * Bn * b, qb = kn - mu * (Bn * (a0 - s * A) - A * b), qc = -mu * A * (a0 - s * A), q = qb * qb - 4 * qa * qc, w = qa < 1e-15 && qa > -1e-15 ? -qc / qb : 2 * -qc / (qb + Math.sqrt(q > 0 ? q : 0)); return !(w > 0) || w > VCAP * VCAP ? VCAP : Math.sqrt(w); };
+    // Speed before a step that still allows speed v after it, and speed after a step begun at speed v. k1, B1 and z1 belong to the node where the speed is v.
+    // What is left of grip p once cornering takes q of it is the root of p*p - q*q.
+    const slow = (v, k1, B1, z1, d) => { const w = v * v; let L = A + B1 * w; if (L < least) L = least; const p = mu * (a0 - s * L) * L, q = w * k1, r = p * p - q * q; return Math.sqrt(w + 2 * ((r > 0 ? bs * Math.sqrt(r) : 0) + dr * w + z1) * d); };
+    const gain = (v, k1, B1, z1, d) => { const w = v * v; let L = A + B1 * w; if (L < least) L = least; const p = mu * (a0 - s * L) * L, q = w * k1, r = p * p - q * q, g = r > 0 ? ts * Math.sqrt(r) : 0, e = pw / (v > 8 ? v : 8), u = w + 2 * ((g < e ? g : e) - dr * w - roll - z1) * d; return Math.sqrt(u > 9 ? u : 9); };
+    const cost = (v0, v1, k0, k1, d) => { const v = (v0 + v1) * 0.5, jerk = v * v * (k1 - k0); return d / v + jerk * jerk * 9.6e-5; };
     const full = () => {
-      for (let i = 0; i < N; i++) put(i);
-      for (let i = 0; i < N; i++) geo(i);
-      for (let i = 0; i < N; i++) { C[i] = corner(car, k[i], V[i]); E[i] = C[i]; }
-      for (let q = 2 * N - 1; q >= 0; q--) E[q & M] = back(q & M);
-      F.set(E); for (let q = 0; q < 2 * N; q++) F[(q + 1) & M] = fwd(q & M);
-      let s = 0; for (let i = 0; i < N; i++) s += cost(i); return s;
+      for (let i = 0; i < N; i++) { x[i] = tx[i] + n[i] * tnx[i]; y[i] = ty[i] + n[i] * tny[i]; }
+      for (let i = 0; i < N; i++) { const b = (i + 1) & M, dx = x[b] - x[i], dy = y[b] - y[i]; k[i] = kink(x, y, (i - 1) & M, i, b); ds[i] = Math.sqrt(dx * dx + dy * dy); }
+      for (let i = 0; i < N; i++) E[i] = C[i] = corner(k[i], B[i]);
+      for (let q = 2 * N - 1; q >= 0; q--) { const i = q & M, j = (i + 1) & M; E[i] = C[i]; if (C[i] > E[j]) { const w = slow(E[j], k[j], B[j], GZ[j], ds[i]); if (w < C[i]) E[i] = w; } }
+      F.set(E); for (let q = 0; q < 2 * N; q++) { const i = q & M, j = (i + 1) & M, w = gain(F[i], k[i], B[i], GZ[i], ds[i]); F[j] = w < E[j] ? w : E[j]; }
+      for (let i = 0; i < N; i++) { const j = (i + 1) & M; cst[i] = cost(F[i], F[j], k[i], k[j], ds[i]); }
     };
-    let total = full();
-    // the last accepted line, copied node by node: eight plain arrays, because this runs a million times
-    const nS = new Float64Array(N), xS = new Float64Array(N), yS = new Float64Array(N), kS = new Float64Array(N), dS = new Float64Array(N), ES = new Float64Array(N), FS = new Float64Array(N), CS = new Float64Array(N);
-    const keep = q => { q &= M; nS[q] = n[q]; xS[q] = x[q]; yS[q] = y[q]; kS[q] = k[q]; dS[q] = ds[q]; ES[q] = E[q]; FS[q] = F[q]; CS[q] = C[q]; };
-    const undo = (a, b) => { for (let i = a; i <= b; i++) { const q = i & M; n[q] = nS[q]; x[q] = xS[q]; y[q] = yS[q]; k[q] = kS[q]; ds[q] = dS[q]; E[q] = ES[q]; F[q] = FS[q]; C[q] = CS[q]; } };
+    full();
+    // what a change would give, worked out beside the accepted line and copied over only if it is quicker
+    const n2 = new Float64Array(N), x2 = new Float64Array(N), y2 = new Float64Array(N), k2 = new Float64Array(N), d2 = new Float64Array(N), E2 = new Float64Array(N), F2 = new Float64Array(N), C2 = new Float64Array(N), t2 = new Float64Array(N);
     const step = {}, bump = {};
     /* Try moving a bump of half-width h centred on node i by d metres. Only the affected stretch is
      * re-simulated: back to where braking is unchanged, forward to where speed has converged. */
     const attempt = (i, h, d) => {
-      const a = i - h, b = i + h, B = bump[h] || (bump[h] = Float64Array.from({ length: 2 * h + 1 }, (_, q) => { const c = Math.cos((q - h) / h * Math.PI / 2); return c; })); let lo = a - 1, hi = b + 1;
-      for (let q = lo - 1; q <= hi + 1; q++) keep(q);
-      let old = 0, now = 0, moved = false;
-      for (let q = a + 1; q < b; q++) { const j = q & M, c = B[q - a], w = lim[j], u = n[j] + d * c * c, v = u > w ? w : u < -w ? -w : u; if (v !== n[j]) { n[j] = v; put(j); moved = true; } }
+      const a = i - h, b = i + h, U = bump[h] || (bump[h] = Float64Array.from({ length: 2 * h + 1 }, (_, q) => Math.cos((q - h) / h * Math.PI / 2))); let moved = false;
+      for (let q = a + 1; q < b; q++) { const j = q & M, c = U[q - a], w = lim[j], was = n[j], u = was + d * c * c, v = u > w ? w : u < -w ? -w : u; n2[j] = v; if (v !== was) moved = true; x2[j] = tx[j] + v * tnx[j]; y2[j] = ty[j] + v * tny[j]; }
       if (!moved) return 0;
-      for (let q = a - 1; q <= b; q++) { const j = q & M; geo(j); C[j] = corner(car, k[j], V[j]); }
-      for (let q = b; ; q--) {
-        const j = q & M; if (q < lo) { lo = q; keep(q - 1); }
-        const e = back(j), same = q < a - 1 && Math.abs(e - E[j]) < 1e-6; E[j] = e; if (same || b - q > 300) break;
-      }
-      for (let q = lo; ; q++) {
-        const j = (q + 1) & M; if (q + 1 > hi) { hi = q + 1; keep(q + 2); }
-        const f = fwd(q & M), same = q > b && Math.abs(f - F[j]) < 1e-5; F[j] = f; if (same || q - lo > 700) break;
-      }
-      for (let q = lo; q < hi; q++) now += cost(q & M);
-      for (let q = lo; q < hi; q++) { const u = q & M, w = (q + 1) & M, v = (FS[u] + FS[w]) / 2, jerk = v * v * (kS[w] - kS[u]) / 25; old += dS[u] / v + jerk * jerk * 0.06; }
-      if (now < old - 1e-6) return old - now;
-      undo(lo - 1, hi + 1); return 0;
+      const a1 = (a - 1) & M, aa = a & M, bb = b & M, b1 = (b + 1) & M; x2[a1] = x[a1]; y2[a1] = y[a1]; x2[aa] = x[aa]; y2[aa] = y[aa]; x2[bb] = x[bb]; y2[bb] = y[bb]; x2[b1] = x[b1]; y2[b1] = y[b1]; k2[a1] = k[a1]; d2[a1] = ds[a1]; C2[a1] = C[a1]; k2[b1] = k[b1]; E2[b1] = E[b1];
+      { let g = a1, j = aa, ax = x2[j] - x2[g], ay = y2[j] - y2[g], al = ax * ax + ay * ay; for (let q = a; q <= b; q++) { const e = (q + 1) & M, bx = x2[e] - x2[j], by = y2[e] - y2[j], bl = bx * bx + by * by, cx = ax + bx, cy = ay + by, kn = 2 * (ax * by - ay * bx) / Math.sqrt(al * bl * (cx * cx + cy * cy)); k2[j] = kn; d2[j] = Math.sqrt(bl); C2[j] = corner(kn, B[j]); g = j; j = e; ax = bx; ay = by; al = bl; } }
+      let e = E[b1], j1 = b1, lo = b;
+      for (; lo >= a - 1; lo--) { const j = lo & M, c = C2[j]; if (c > e) { const w = slow(e, k2[j1], B[j1], GZ[j1], d2[j]); e = w < c ? w : c; } else e = c; E2[j] = e; j1 = j; }
+      for (; ; lo--) { const j = lo & M, c = C[j]; if (c > e) { const w = slow(e, k[j1], B[j1], GZ[j1], ds[j]); e = w < c ? w : c; } else e = c; E2[j] = e; j1 = j; if (Math.abs(e - E[j]) < 1e-6 || b - lo > 300) break; }
+      let v = F[j1], old = 0, now = 0, j = j1, q = lo; F2[j] = v;
+      for (; q < a - 1; q++) { const o = (q + 1) & M, w = gain(v, k[j], B[j], GZ[j], ds[j]), f = w < E2[o] ? w : E2[o]; F2[o] = f; old += cst[j]; now += t2[j] = cost(v, f, k[j], k[o], ds[j]); v = f; j = o; }
+      for (; q <= b; q++) { const o = (q + 1) & M, w = gain(v, k2[j], B[j], GZ[j], d2[j]), f = w < E2[o] ? w : E2[o]; F2[o] = f; old += cst[j]; now += t2[j] = cost(v, f, k2[j], k2[o], d2[j]); v = f; j = o; }
+      for (; ; q++) { const o = (q + 1) & M, w = gain(v, k[j], B[j], GZ[j], ds[j]), f = w < E[o] ? w : E[o]; F2[o] = f; old += cst[j]; now += t2[j] = cost(v, f, k[j], k[o], ds[j]); v = f; j = o; if (Math.abs(f - F[o]) < 1e-5 || q - lo > 700) break; }
+      if (!(now < old - 1e-6)) return 0;
+      const hi = q + 1; for (let p = a + 1; p < b; p++) { const i = p & M; n[i] = n2[i]; x[i] = x2[i]; y[i] = y2[i]; }
+      for (let p = a; p <= b; p++) { const i = p & M; k[i] = k2[i]; ds[i] = d2[i]; C[i] = C2[i]; }
+      for (let p = lo; p <= b; p++) E[p & M] = E2[p & M];
+      for (let p = lo; p < hi; p++) { cst[p & M] = t2[p & M]; F[(p + 1) & M] = F2[(p + 1) & M]; }
+      { const i = hi & M, o = (hi + 1) & M; cst[i] = cost(F[i], F[o], k[i], k[o], ds[i]); }
+      return old - now;
     };
-    const run = round => {
-      for (const h of o.bumps || [18, 10, 6, 4]) {
-        const gap = Math.max(2, h >> 1);
-        for (let i = (round * 3) % gap; i < N; i += gap) {
-          const id = h * 4096 + i; let d = step[id] ?? (step[id] = h > 10 ? 1.2 : 0.5);
-          let g = attempt(i, h, d); if (!g) { d = -d; g = attempt(i, h, d); }
-          if (g) { total -= g; let z = 0; while (z++ < 4 && (g = attempt(i, h, d))) total -= g; step[id] = d * 1.25; } else step[id] = d * 0.45;
-        }
+    const run = (round, h) => {                                // bumps of one width, all the way round
+      const gap = Math.max(2, h >> 1);
+      for (let i = (round * 3) % gap; i < N; i += gap) {
+        const id = h * 4096 + i; let d = step[id] ?? (step[id] = h > 10 ? 1.2 : 0.5), g = attempt(i, h, d); if (!g) { d = -d; g = attempt(i, h, d); }
+        if (g) { let z = 0; while (z++ < 4 && attempt(i, h, d)); step[id] = d * 1.25; } else step[id] = d * 0.45;
       }
-      total = full();
     };
     const out = () => {
       let time = 0; for (let i = 0; i < N; i++) time += ds[i] / ((F[i] + F[(i + 1) & M]) / 2);
       return { n, x, y, k, ds, kv: V, sl: Z, v: F, env: E, time, L: ds.reduce((p, q) => p + q, 0) };
     };
-    for (let q = 0; q < o.rounds; q++) run(q);
+    for (let q = 0; q < o.rounds; q++) { for (const h of o.bumps || [18, 10, 6, 4]) { run(q, h); yield; } full(); }
     return out();
   };
 
@@ -103,7 +106,7 @@
      * home line. Minimises bending relative to the home line (or absolute bending when squeezed)
      * by solving a five-diagonal system, adding stiff springs wherever a limit is broken. */
     // the driver's own line, unchanged
-    straight(i0) { const o = new Float64Array(H + 4); for (let q = 0; q < H + 4; q++) o[q] = this.home.n[(i0 + q) & M]; return o; }
+    straight(i0) { const o = this.own || (this.own = new Float64Array(H + 4)); for (let q = 0; q < H + 4; q++) o[q] = this.home.n[(i0 + q) & M]; return o; }
 
     solve(i0, v, out, m1, n0, n1) {
       const t = this.t, h = this.home.n, lo = this.lo, hi = this.hi, reach = Math.max(15, Math.min(RCH * 85, v * RCH)) / t.ds;
@@ -156,23 +159,24 @@
       for (let q = 0; q < H; q++) { const j = (i0 + q) & M; X[q] = tx[j] + path[q] * tnx[j]; Y[q] = ty[j] + path[q] * tny[j]; }
       for (let q = 0; q < H - 1; q++) { const dx = X[q + 1] - X[q], dy = Y[q + 1] - Y[q]; S[q] = Math.sqrt(dx * dx + dy * dy); } S[H - 1] = t.ds;
       for (let q = 1; q < H - 1; q++) K[q] = kink(X, Y, q - 1, q, q + 1); K[0] = K[1]; K[H - 1] = this.home.k[(i0 + H - 1) & M];
-      // cornerSpeed, brakeAcc and driveAcc of physics.js, written out: this is where a race spends its time
-      const g = cond.grip, loose = cond.loose, plan = g * 0.982, m = cond.mass, A = m * G, dn = RM.HALF_RHO * PH.ClA * cond.aero, dr = RM.HALF_RHO * PH.CdA * cond.drag, ls = PH.loadSens, bs = PH.brakeShare * cond.brake, ts = PH.tractionShare * cond.trac, pw = PH.power * cond.power, a0 = 1 + ls - ls * A / 7350, least = 0.35 * m * G, roll = PH.roll * G;      // drivers aim just inside the limit, so there is something left to correct with
+      // cornerSpeed, brakeAcc and driveAcc of physics.js, written out per kilogram of car as in RM.practice above: this is where a race spends its time
+      const im = 1 / cond.mass, g = cond.grip, loose = cond.loose, dn = RM.HALF_RHO * PH.ClA * cond.aero * im, dr = RM.HALF_RHO * PH.CdA * cond.drag * im, s = PH.loadSens * cond.mass / 7350, a0 = 1 + PH.loadSens, aa = a0 - s * G, bs = PH.brakeShare * cond.brake, ts = PH.tractionShare * cond.trac, pw = PH.power * cond.power * im, least = 0.35 * G, roll = PH.roll * G, plan = PH.mu * g * 0.982;      // drivers aim just inside the limit, so there is something left to correct with
+      let k1 = 0, Bn1 = 0, z1 = 0, e = 0;                      // the node after the one being worked out
       for (let q = H - 1; q >= 0; q--) {
-        const j = (i0 + q) & M, off = Math.abs(path[q] - h[j]), grip = plan * (1 - (loose ? 0.004 + 0.016 * loose[j >> 3] : 0.010) * Math.min(1, off / 3.5));     // less grip off line, and less still where loose rubber has gathered
-        const ks = Math.abs(q > 0 && q < H - 1 ? (K[q - 1] + 2 * K[q] + K[q + 1]) / 4 : K[q]); let c = VCAP; const m0 = PH.mu * grip;
-        if (ks >= 1e-4) { const B = dn + m * kv[j], b = ls * B / 7350, qa = m0 * B * b, qb = m * ks - m0 * (B * a0 - A * b), qc = -m0 * A * a0, x = Math.abs(qa) < 1e-12 ? -qc / qb : 2 * -qc / (qb + Math.sqrt(Math.max(0, qb * qb - 4 * qa * qc))); c = !(x > 0) || x > VCAP * VCAP ? VCAP : Math.sqrt(x); }
+        const j = (i0 + q) & M, d = path[q] - h[j], off = (d < 0 ? -d : d) / 3.5, m0 = plan * (1 - (loose ? 0.004 + 0.016 * loose[j >> 3] : 0.010) * (off < 1 ? off : 1)), Bn = dn + kv[j];     // less grip off line, and less still where loose rubber has gathered
+        let ks = q > 0 && q < H - 1 ? (K[q - 1] + 2 * K[q] + K[q + 1]) * 0.25 : K[q], c = VCAP; if (ks < 0) ks = -ks;
+        if (ks >= 1e-4) { const b = s * Bn, qa = m0 * Bn * b, qb = ks - m0 * (Bn * aa - G * b), qc = -m0 * G * aa, r = qb * qb - 4 * qa * qc, x = qa < 1e-15 && qa > -1e-15 ? -qc / qb : 2 * -qc / (qb + Math.sqrt(r > 0 ? r : 0)); if (x > 0 && x < VCAP * VCAP) c = Math.sqrt(x); }
         if (q === H - 1) c = Math.min(c, env[j]);
-        else if (c > E[q + 1]) {
-          const j1 = (j + 1) & M, v = E[q + 1], load = Math.max(least, A + (dn + m * kv[j1]) * v * v), p = m0 * (1 - ls * (load / 7350 - 1)) * load / m, u = Math.min(1, v * v * Math.abs(K[q + 1]) / p);
-          c = Math.min(c, Math.sqrt(v * v + 2 * (bs * p * Math.sqrt(1 - u * u) + dr * v * v / m + G * sl[j1]) * S[q]));
+        else if (c > e) {
+          const w = e * e; let L = G + Bn1 * w; if (L < least) L = least; const p = m0 * (a0 - s * L) * L, y = w * k1, r = p * p - y * y, x = w + 2 * ((r > 0 ? bs * Math.sqrt(r) : 0) + dr * w + z1) * S[q];
+          if (x < c * c) c = Math.sqrt(x);
         }
-        E[q] = c;
+        E[q] = e = c; k1 = K[q]; Bn1 = Bn; z1 = G * sl[j];
       }
-      const mg = PH.mu * g; T[0] = now; V[0] = Math.max(4, v);
+      const mg = PH.mu * g; let w = v > 4 ? v : 4; T[0] = now; V[0] = w;
       for (let q = 0; q < H - 1; q++) {
-        const j = (i0 + q) & M, w = V[q], load = Math.max(least, A + (dn + m * kv[j]) * w * w), p = mg * (1 - ls * (load / 7350 - 1)) * load / m, u = Math.min(1, w * w * Math.abs(K[q]) / p), a = Math.min(ts * p * Math.sqrt(1 - u * u), pw / Math.max(w, 8) / m) - dr * w * w / m - roll - G * sl[j];
-        V[q + 1] = Math.max(4, Math.min(Math.sqrt(Math.max(16, w * w + 2 * a * S[q])), Math.max(E[q + 1], w - 3))); T[q + 1] = T[q] + 2 * S[q] / (w + V[q + 1]);
+        const j = (i0 + q) & M, y = w * w; let L = G + (dn + kv[j]) * y; if (L < least) L = least; const p = mg * (a0 - s * L) * L, u = y * K[q], r = p * p - u * u, f = r > 0 ? ts * Math.sqrt(r) : 0, en = pw / (w > 8 ? w : 8), x = y + 2 * ((f < en ? f : en) - dr * y - roll - G * sl[j]) * S[q], top = E[q + 1] > w - 3 ? E[q + 1] : w - 3; let n = Math.sqrt(x > 16 ? x : 16); if (n > top) n = top; if (n < 4) n = 4;
+        T[q + 1] = T[q] + 2 * S[q] / (w + n); V[q + 1] = w = n;
       }
       if (write) for (let q = 0; q < H; q++) { const j = (i0 + q) & M; this.n[j] = path[q]; if (q) this.k[j] = q < H - 1 ? (K[q - 1] + 2 * K[q] + K[q + 1]) / 4 : K[q]; this.str[j] = S[q] / t.ds; this.env[j] = E[q]; this.at[j] = T[q]; }
       if (write) for (let q = 0; q < 6; q++) { const j = (i0 + H + q) & M; this.n[j] = h[j]; }

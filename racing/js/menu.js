@@ -35,10 +35,12 @@
       ['The race', 'You start on the tyres that did your best lap, as worn as they are. From there you give the orders and call the stops. Points go to the top ten.']]],
     ['Tyres', [
       ['Types', 'Softs are quickest and wear out soonest, hards last longest. In the rain you need intermediates, or wets when it pours.'],
+      ['Two types', 'In a dry race each car must use two different types of dry tyre, so it has to stop at least once. Finishing on one type adds 30 seconds. If you have used a rain tyre, the rule no longer counts.'],
       ['Looking after them', 'Pushing cold tyres tears them, overheating blisters them, and a locked wheel leaves a flat spot that stays until you change them.'],
       ['Off the line', 'Loose rubber gathers beside the racing line. It sticks to the tyres and costs grip.']]],
     ['Fuel and pit stops', [
       ['Fuel', 'Weight costs time on every lap. It goes in at 9 kg a second while the tyres are changed, so a big load means a longer stop.'],
+      ['Your second car', 'The engineer runs it: pace, battery and stops. Give it any order and you take over, for that race or until you hand it back. You can hand over the first car too.'],
       ['When to stop', 'Your engineer says when to stop, wait or attack, and how sure they are. They can be wrong, so accept or ignore each call.'],
       ['Safety car', 'A stop costs about half as much. The field bunches up, and nobody may pass until the line at the restart.']]],
     ['Battery and DRS', [

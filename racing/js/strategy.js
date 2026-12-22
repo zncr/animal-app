@@ -106,7 +106,7 @@
   /* What is wrong with stopping for `tyre` and fuel for `laps`: a sentence, or '' if nothing is. */
   RM.orderNote = function (R, c, tyre, laps) {
     if (!RM.needsOther(R, c) || tyre !== RM.onlyTyre(c)) return ''; const left = R.laps - c.laps - 1, name = RM.TYRES[tyre].name.toLowerCase();
-    return laps >= left ? `Only ${name} tyres so far, so finishing on them adds ${RM.ONE_TYRE} s. Every car must use two dry compounds.` : `That is ${name} tyres again. You still need another dry compound before the end.`;
+    return laps >= left ? `Only ${name} tyres so far, so finishing on them adds ${RM.ONE_TYRE} s. Every car must use two types of dry tyre.` : `Those are ${name} tyres again. You still need a second type of dry tyre before the end.`;
   };
 
   /* Mid-race call. `left` = laps still to run after the current one; wear and fuel are

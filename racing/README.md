@@ -25,7 +25,7 @@ A top-down racing management game. You start your own two-car team in a series t
 | `js/office.js` | Screens for founding a team, drivers, pit crew, buildings and the record book |
 | `js/ui.js` | The season: home screen, briefing, results |
 
-Tests: `node --test racing/test/*.test.js` (under a minute). They check acceleration and braking against published F1 figures, run full races while watching for phantom braking, jerky pedals and overlapping cars, check that the field files through the first corners without surging, play whole seasons of development, build a dozen worlds and check their books add up, and cover the start rules, battery boost, tyre damage, the engineer, safety car, damage, penalties, team orders, qualifying, saving, contracts and awards.
+Tests: `node --test racing/test/*.test.js` (under a minute). They check acceleration and braking against published F1 figures, run full races while watching for phantom braking, jerky pedals and overlapping cars, check that the field files through the first corners without surging, play whole seasons of development, build a dozen worlds and check their books add up, and cover the start rules, battery boost, tyre damage, the engineer, safety car, damage, penalties, team orders, qualifying, saving, contracts, awards, the start screen, special parts, the two-type tyre rule and the second car.
 
 ## Start screen and settings
 
@@ -43,7 +43,7 @@ Everyone costs 0.06m a race, parts included, and that counts towards a cost cap 
 
 **Winter.** Most of what a team has found carries over. The rules change in season 3 and every third season after it. Then almost nothing carries over, special parts are forbidden, and work already done on next year's car counts about twice as much.
 
-`RM.income`, `RM.catchUp`, `RM.specialOdds` and `RM.nextGain` in `js/develop.js` set the balance. In simulated careers a well-run new team wins its first race by season 2 about half the time and its first title most often in seasons 4 and 5; one that never touches the factory stays last.
+`RM.income`, `RM.catchUp`, `RM.specialOdds` and `RM.nextGain` in `js/develop.js` set the balance. In 50 simulated careers a well-run new team won its first race by season 2 in 70% and took its first title most often in season 4; one that never touches the factory stays last.
 
 ## Race weekends
 
@@ -52,6 +52,14 @@ Race fuel is chosen before qualifying and carried in it. The race starts on the 
 Each corner of the car has its own tyre with its own wear and temperature. Lock-ups leave flat spots, pushing cold tyres tears them and overheating blisters them. Rubber builds up on the racing line, loose rubber gathers beside it, and rain washes both away.
 
 DRS opens within a second of the car ahead, in marked zones; twisty circuits have more of them. Battery boost works only within a second of a car ahead, so it is for attacking and never for defending.
+
+**Two types of dry tyre.** In a dry race every car has to use two of soft, medium and hard, so it stops at least once. Finishing on one type adds 30 seconds. A car that has used a rain tyre is free of the rule. The engineer warns in time, and rivals keep to it.
+
+**The second car** is run by the engineer: runs in qualifying, then pace, battery and stops. Giving it any order takes it over (`R.take`), and either car can be handed to the engineer (`R.give`).
+
+**Mistakes.** Besides the odd slide or spin, drivers get wheelspin or run a little wide a few times a race. It is likelier under pressure, in dirty air, in the wet, on worn tyres and when pushing. They are then slow onto the next straight, so a car close behind can pass. Cars run side by side through corners, each keeping to its own half of the road.
+
+**How the races come out**, over 120 simulated weekends: the quickest car wins 44% (48% in the dry, 33% in the wet), with about 65 passes, 2.5 touches and 1.2 retirements a race. A safety car comes out in about one race in four.
 
 ## The world
 

@@ -228,7 +228,7 @@
   function setupCards() {
     const t = cur.t, max = RM.maxFuelLaps(t), E = RM.entrants(), g = cur.grid, least = RM.qualiCost(t, 'S', RM.MIN_FUEL), rain = cur.wet0 > 0.12;
     $('bStartH').textContent = g ? 'On the grid' : 'Race fuel and tyres';
-    $('bStartN').textContent = g ? (rain ? 'It is raining at the start, so everyone may choose any tyre. The fuel stays as it was in qualifying.' : 'You start on the tyres that did your best lap, with the fuel you qualified on.') : 'Choose before qualifying. You qualify with this fuel aboard and start the race with it. A light car is quicker in qualifying but has to stop sooner.' + (rain ? ' Rain is due at the start, so tyres should be free for everyone then.' : '');
+    $('bStartN').textContent = g ? (rain ? 'It is raining at the start, so everyone may choose any tyre. The fuel stays as it was in qualifying.' : 'You start on the tyres that did your best lap, with the fuel you qualified on. In a dry race each car has to use a second type of dry tyre before the end.') : 'Choose before qualifying. You qualify with this fuel aboard and start the race with it. A light car is quicker in qualifying but has to stop sooner.' + (rain ? ' Rain is due at the start, so tyres should be free for everyone then.' : '');
     $('bCars').innerHTML = [0, 1].map(k => {
       const id = S.team * 2 + k, step = v => `<span class="step"><button data-f="-1" aria-label="Less fuel" ${v <= RM.MIN_FUEL ? 'disabled' : ''}>&minus;</button><output>${v.toFixed(1)} laps</output><button data-f="1" aria-label="More fuel" ${v >= max ? 'disabled' : ''}>+</button></span>`, tyres = (keys, on) => keys.map(q => ty(q, `data-ty="${q}"`, on === q)).join('');
       if (g) {

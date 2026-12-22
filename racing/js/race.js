@@ -218,7 +218,7 @@
       if (!c.best || T < c.best) c.best = T;
       if (!this.fast || T < this.fast.t) this.fast = { t: T, id: c.id };
       if (c.laps >= this.laps && !this.flag) { this.flag = true; this.say(c.name + ' takes the chequered flag.', 'flag', c); }
-      if (this.flag) { const one = RM.needsOther(this, c); c.state = 'done'; c.finish = now + c.pen; c.pit = null; c.flat = false; c.drs = false; if (one) this.penalise(c, RM.ONE_TYRE, 'using only one dry compound'); }
+      if (this.flag) { const one = RM.needsOther(this, c); c.state = 'done'; c.finish = now + c.pen; c.pit = null; c.flat = false; c.drs = false; if (one) this.penalise(c, RM.ONE_TYRE, 'using only one type of dry tyre'); }
     }
     rank() {
       const key = c => c.state === 'out' ? -1e9 + c.D : c.state === 'done' ? 1e9 + c.laps * 1e6 - c.finish : c.D;

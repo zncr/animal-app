@@ -33,6 +33,9 @@
   const live = c => c.state === 'race';
   function header(c) { return `<header><i class="sw" style="background:${c.tm.col};height:26px;margin:0"></i><b data-t="pos"></b><h3>${c.name}</h3><button data-act="follow">Follow</button></header>`; }
 
+  // A car the engineer runs says so at the top of its card. Any order given to it takes it over.
+  const minder = quali => `<div class="who" data-t="who" hidden><p><b>Your engineer is running this car.</b> ${quali ? 'Change anything here' : 'Give any order'} and you take over.</p><button data-act="take">Take over</button></div>`;
+  const HAND = 'Let the engineer run this car';
   // The four tyres of one car, front at the top: what is left of each, its temperature and any flat spot.
   const SPOT = [[4, 6], [58, 6], [2, 62], [58, 62]];
   const rubber = () => `<div class="rubber"><p data-t="set"></p>${[0, 1, 2, 3].map(i => `<div class="tc c${i}"><b data-t="w${i}"></b><span data-t="h${i}"></span></div>`).join('')}<svg viewBox="0 0 76 92" aria-hidden="true"><path class="body" d="M35 2h6l3 20 7 12v24l-4 26h-18l-4-26V34l7-12z"/><path class="body" d="M22 3h32v5H22zM22 84h32v5H22z"/>${SPOT.map((p, i) => `<g data-w="${i}"><rect class="tb" x="${p[0]}" y="${p[1]}" width="${i > 1 ? 16 : 14}" height="26" rx="3"/><rect class="tf" x="${p[0]}" y="${p[1]}" width="${i > 1 ? 16 : 14}" height="26" rx="3"/><path class="fs" d="M${p[0]} ${p[1] + 9}h${i > 1 ? 16 : 14}v7h-${i > 1 ? 16 : 14}z"/></g>`).join('')}</svg></div>`;
@@ -68,7 +71,7 @@
 
   function raceCard(k, c) {
     const el = $('car' + k); el.parts = {};
-    el.innerHTML = `${header(c)}
+    el.innerHTML = `${header(c)}${minder(false)}
       <div class="stat"><div><span>Ahead</span><b data-t="ahead"></b></div><div><span>Behind</span><b data-t="behind"></b></div><div><span>Last lap</span><b data-t="last"></b></div><div><span>Best</span><b data-t="best"></b></div>
       <div><span>Fuel</span><b data-t="fuel"></b><div class="meter"><i data-m="fuel"></i></div></div><div><span>Battery</span><b data-t="soc"></b><div class="meter"><i data-m="soc"></i></div></div><div class="w2"><span>Boost</span><b data-t="boost"></b></div></div>
       ${rubber()}
@@ -76,17 +79,18 @@
       <div class="ord"><span class="lab">Pace</span>${seg('pace', RM.PACE.map(p => p.name), c.pace)}<span class="lab">Engine</span>${seg('engine', RM.ENGINE.map(p => p.name), c.engine)}<span class="lab">Battery</span>${seg('ers', RM.ERS.map(p => p.name), c.ers)}<span class="lab">Racing</span>${seg('stance', RM.STANCE, c.stance)}<span class="lab">Team</span>${seg('team', ['Race freely', 'Hold places', 'Swap'], 0)}</div>
       <div class="pitbox"><div class="row">${['S', 'M', 'H', 'I', 'W'].map(q => ty(q, `data-ty="${q}"`, q === c.want.tyre)).join('')}</div>
       <div class="row"><span class="step"><button data-f="-1" aria-label="Less fuel">&minus;</button><output data-t="want"></output><button data-f="1" aria-label="More fuel">+</button></span><button data-act="box" class="main" style="flex:1"></button></div>
-      <p data-t="pit" class="note"></p><div class="advise"><p data-t="adv"></p><button data-act="use">Use this</button></div>
-      <button data-act="auto" aria-pressed="false">Let the engineer call the stops</button></div>`;
+      <p data-t="rule" class="note"></p><p data-t="pit" class="note"></p><div class="advise"><p data-t="adv"></p><button data-act="use">Use this</button></div>
+      <button data-act="give">${HAND}</button></div>`;
     el.onclick = e => {
       const b = e.target.closest('button'); if (!b || !R) return; const g = b.parentElement.dataset.key, max = RM.maxFuelLaps(R.track), act = b.dataset.act;
+      if (c.auto && g !== 'team' && !['follow', 'give'].includes(act)) { const o = c.order, was = c.adv; R.take(c); if (o) c.want = { tyre: o.tyre, fuelLaps: Math.max(1, Math.round(o.fuelLaps - 0.3)) }; else if (was && was.next) c.want = { tyre: was.next.tyre, fuelLaps: was.next.laps }; tabs(); }      // start from what the engineer had in mind
       if (g === 'team') R.teamOrder(c.team, ORDERS[b.dataset.i]);
       else if (g) { c[g] = +b.dataset.i; if (g !== 'ers') c.think = 0; }
       else if (b.dataset.ty) { c.want.tyre = b.dataset.ty; if (c.order) c.order.tyre = b.dataset.ty; }
       else if (b.dataset.f) { c.want.fuelLaps = Math.max(1, Math.min(max, Math.round(c.want.fuelLaps + +b.dataset.f))); if (c.order) c.order.fuelLaps = c.want.fuelLaps + 0.3; }
       else if (act === 'follow') { focus = c.id; view.mode = 'follow'; view.pan = null; mapBtn(); }
       else if (act === 'box') c.order = c.order ? null : { tyre: c.want.tyre, fuelLaps: Math.min(max, c.want.fuelLaps + 0.3) };
-      else if (act === 'auto') c.auto = !c.auto;
+      else if (act === 'give') { R.give(c); tabs(); }
       else if (act === 'nose') c.fixNose = c.fixNose === false;
       else if (act === 'use' && c.adv && c.adv.next) { c.want = { tyre: c.adv.next.tyre, fuelLaps: c.adv.next.laps }; if (c.adv.stopIn === 0) c.order = { tyre: c.want.tyre, fuelLaps: Math.min(max, c.want.fuelLaps + 0.4) }; }
       refresh();
@@ -103,18 +107,20 @@
     el.querySelectorAll('.ord .seg').forEach(s => s.querySelectorAll('button').forEach((b, i) => { press(b, s.dataset.key === 'team' ? (R.orders[c.team] || 'free') === ORDERS[i] : c[s.dataset.key] === i); off(b, !on); }));
     el.querySelectorAll('.pitbox .ty').forEach(b => press(b, b.dataset.ty === (c.order || c.want).tyre)); set(q('want'), Math.round(c.want.fuelLaps) + ' laps');
     const box = act('box'), use = act('use'); set(box, c.pit ? (c.pit.phase === 'stop' ? 'In the box' : 'In the pit lane') : c.order ? 'Cancel stop' : 'Box this lap'); off(box, !on || !!c.pit || !!R.flag);
-    press(act('auto'), c.auto); press(act('follow'), focus === c.id && view.mode === 'follow');
-    if (!on) { set(q('pit'), c.state === 'out' ? c.name + ' ' + c.why + '.' : 'Race finished.'); set(q('adv'), ''); hide(use, true); return; }
+    hide(q('who'), !c.auto || !on); hide(act('give'), c.auto || !on); press(act('follow'), focus === c.id && view.mode === 'follow');
+    if (!on) { hide(q('rule'), true); set(q('pit'), c.state === 'out' ? c.name + ' ' + c.why + '.' : 'Race finished.'); set(q('adv'), ''); hide(use, true); return; }
+    const plan = c.order || { tyre: c.want.tyre, fuelLaps: c.want.fuelLaps }, wrong = c.auto || c.pit ? '' : RM.orderNote(R, c, plan.tyre, plan.fuelLaps), due = RM.needsOther(R, c) && left > 0;
+    hide(q('rule'), !due); set(q('rule'), wrong || (due ? `Still to come: a second type of dry tyre. Only ${RM.TYRES[RM.onlyTyre(c)].name.toLowerCase()}s used so far.` : '')); q('rule').classList.toggle('warn', !!wrong);
     const j = R.rejoin(c, c.want.fuelLaps); set(q('pit'), c.pit && c.pit.phase === 'stop' ? `Stopped for ${c.pit.t.toFixed(1)} s, adding ${Math.round(c.pit.add)} kg.` : `${j.service.toFixed(1)} s stationary, ${Math.round(j.loss)} s lost in all. Rejoins about P${j.pos}.`);
     if (R.time - c.advT > 1.5) { c.advT = R.time; c.adv = R.advice(c); }
     const a = c.adv; let txt = '', bad = false;
     if (R.phase === 'grid') txt = 'Waiting for the lights.'; else if (c.flat && !c.order) { txt = 'Puncture. Box this lap.'; bad = true; } else if (left > 0 && fl < 1.25 - (c.D / R.track.L % 1) && !c.order) { txt = 'Fuel is critical. Box this lap.'; bad = true; } else if (!a || a.stopIn == null) txt = 'No more stops needed.'; else txt = `Engineer: ${a.stopIn === 0 ? 'box now' : a.stopIn === 1 ? 'box next lap' : 'box in ' + a.stopIn + ' laps'} for ${RM.TYRES[a.next.tyre].name.toLowerCase()}s, ${a.next.laps} laps of fuel${R.easy && a.stopIn === 0 ? '. Stops are cheap right now' : ''}.`;
-    set(q('adv'), txt); q('adv').classList.toggle('warn', bad); hide(use, !(a && a.next));
+    set(q('adv'), txt); q('adv').classList.toggle('warn', bad); hide(use, !(a && a.next) || c.auto);
   }
 
   function qualiCard(k, c) {
     const el = $('car' + k); el.parts = {}; c.want.tyre = R.wet > 0.45 ? 'W' : R.wet > 0.12 ? 'I' : c.raceTyre; c.want.used = null;
-    el.innerHTML = `${header(c)}
+    el.innerHTML = `${header(c)}${minder(true)}
       <div class="stat"><div><span>Best lap</span><b data-t="best"></b></div><div><span>Off the best</span><b data-t="gap"></b></div><div><span>New sets</span><b data-t="sets"></b></div><div><span>Race fuel</span><b data-t="fuel"></b></div></div>
       ${rubber()}
       <p class="status" data-t="now" aria-live="polite"></p>
@@ -122,11 +128,11 @@
       <div class="pitbox"><div class="row"><span class="lab">New set</span>${['S', 'M', 'H', 'I', 'W'].map(q => ty(q, `data-ty="${q}"`, q === c.want.tyre)).join('')}</div>
       <div class="row used" data-t="kit"></div><p data-t="first" class="note"></p>
       <button data-act="go" class="main"></button><p data-t="tip" class="note"></p>
-      <button data-act="auto" aria-pressed="false">Let the engineer plan the runs</button></div>`;
+      <button data-act="give">${HAND}</button></div>`;
     el.onclick = e => {
-      const b = e.target.closest('button'); if (!b || !R) return; const act = b.dataset.act;
+      const b = e.target.closest('button'); if (!b || !R) return; const act = b.dataset.act; if (c.auto && !['follow', 'give'].includes(act)) { R.take(c); tabs(); }
       if (b.parentElement.dataset.key) { c.push = +b.dataset.i; if (live(c)) c.pace = RM.PUSH[c.push].pace; } else if (b.dataset.kit) c.want.used = +b.dataset.kit; else if (b.dataset.ty) { c.want.tyre = b.dataset.ty; c.want.used = null; }
-      else if (act === 'follow') { focus = c.id; view.mode = 'follow'; view.pan = null; mapBtn(); } else if (act === 'auto') c.auto = !c.auto;
+      else if (act === 'follow') { focus = c.id; view.mode = 'follow'; view.pan = null; mapBtn(); } else if (act === 'give') { R.give(c); tabs(); }
       else if (act === 'go') { if (c.state === 'garage') { if (R.send(c, c.want.used !== null ? { used: c.want.used, push: c.push } : { tyre: c.want.tyre, push: c.push })) { focus = c.id; view.mode = 'follow'; mapBtn(); } } else R.abort(c); } refresh();
     };
   }
@@ -139,7 +145,7 @@
     set(q('now'), c.state === 'out' ? c.name + ' ' + c.why + '.' : home ? 'In the garage.' : c.pit ? 'In the pit lane.' : c.run === 'out' ? 'Out lap, warming the tyres.' : c.run === 'fly' ? `Flying lap: ${pace(R.time - c.lapT0)}${c.delta == null ? '' : `, ${c.delta > 0 ? '+' : ''}${c.delta.toFixed(2)} s to the best`}` : 'Heading back in.');
     cls(q('now'), 'status' + (c.run === 'fly' && c.delta < 0 ? ' k-good' : ''));
     el.querySelectorAll('.seg button').forEach((b, i) => press(b, c.push === i)); el.querySelectorAll('.ty').forEach(b => { press(b, home ? c.want.used === null && b.dataset.ty === c.want.tyre : b.dataset.ty === c.tyre.c); off(b, !home || !c.sets); });
-    set(act('go'), home ? 'Send out' : 'Call off the lap'); off(act('go'), home ? !R.canSend(c) : !on || c.run === 'in'); press(act('auto'), c.auto); press(act('follow'), focus === c.id && view.mode === 'follow');
+    set(act('go'), home ? 'Send out' : 'Call off the lap'); off(act('go'), home ? !R.canSend(c) : !on || c.run === 'in'); hide(q('who'), !c.auto || !(on || home) || skip); hide(act('give'), c.auto || !(on || home)); press(act('follow'), focus === c.id && view.mode === 'follow');
     const latest = R.left - lap * 1.32; set(q('tip'), c.state === 'out' ? 'No more running today.' : !home ? 'Flat out is quickest, but mistakes are more likely.' : !R.canSend(c) ? 'Too late to start another lap.' : `${busy} ${busy === 1 ? 'car' : 'cars'} on track. Leave within ${clock(latest)} to get a lap in.`);
   }
 
@@ -211,8 +217,8 @@
   $('pBack').onclick = unwatch; $('pAgain').onclick = () => { if (play) play.t = play.from; }; $('pSlow').onclick = () => { if (play) { play.rate = play.rate === 1 ? 0.35 : 1; press($('pSlow'), play.rate !== 1); } };
 
   /* ---------- tabs, camera, keys ---------- */
-  function tabs() { if (R.quali && tab === 'tyres') tab = 'car0'; const c = R.cars.filter(q => q.player); $('tabs').innerHTML = [['car0', c[0].code], ['car1', c[1].code], ['tower', 'Order'], ...(R.quali ? [] : [['tyres', 'Tyres']]), ['radar', 'Radar'], ['radio', 'Radio']].map(q => `<button data-tab="${q[0]}" aria-pressed="${tab === q[0]}">${q[1]}</button>`).join(''); document.querySelectorAll('.pane').forEach(p => p.classList.toggle('show', p.id === tab)); }
-  $('tabs').onclick = e => { if (e.target.dataset.tab) { tab = e.target.dataset.tab; const k = { car0: 0, car1: 1 }[tab]; if (k !== undefined && !play) { focus = o.team * 2 + k; view.pan = null; } tabs(); refresh(); } };
+  function tabs() { if (R.quali && tab === 'tyres') tab = 'car0'; const c = R.cars.filter(q => q.player); $('tabs').innerHTML = [...c.map((q, k) => ['car' + k, q.code + (q.auto && !skip ? '<small>Auto</small>' : '')]), ['tower', 'Order'], ...(R.quali ? [] : [['tyres', 'Tyres']]), ['radar', 'Radar'], ['radio', 'Radio']].map(q => `<button data-tab="${q[0]}" aria-pressed="${tab === q[0]}">${q[1]}</button>`).join(''); document.querySelectorAll('.pane').forEach(p => p.classList.toggle('show', p.id === tab)); }
+  $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.tab; const k = { car0: 0, car1: 1 }[tab]; if (k !== undefined && !play) { focus = o.team * 2 + k; view.pan = null; } tabs(); refresh(); } };
   $('rows').onclick = e => { const b = e.target.closest('button'); if (b) { focus = +b.dataset.id; view.mode = 'follow'; view.pan = null; mapBtn(); refresh(); } };
   const mapBtn = () => { press($('cMap'), view.mode === 'map'); press($('cPlan'), view.showPlan); };
   $('cMap').onclick = () => { view.mode = view.mode === 'map' ? 'follow' : 'map'; view.pan = null; mapBtn(); }; $('cPlan').onclick = () => { view.showPlan = !view.showPlan; mapBtn(); };

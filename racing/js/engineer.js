@@ -30,12 +30,12 @@
     // The second dry compound: said while a stop still fits, once the fuel would last to the end or time is running out.
     other(c, left) {
       if (!RM.needsOther(this, c) || (left > 2 && c.fuel < (left + 0.9) * this.track.burnLap)) return null; const a = this.advice(c), n = a && (a.nowNext || a.next); if (!n || (left > 2 && a.stopIn > 1) || n.tyre === c.tyre.c) return null;
-      return { kind: 'other', text: `You have only used ${low(c.tyre.c)}. Without a second dry compound there is a ${RM.ONE_TYRE} second penalty at the flag. Box ${left > 2 ? 'soon' : 'now'} for ${low(n.tyre)}.`, sure: 2, stop: true, act: { box: { tyre: n.tyre, laps: n.laps } }, yes: 'Box this lap', no: 'Stay out' };
+      return { kind: 'other', text: `You have only used ${low(c.tyre.c)}. Without a second type of dry tyre there is a ${RM.ONE_TYRE} second penalty at the flag. Box ${left > 2 ? 'soon' : 'now'} for ${low(n.tyre)}.`, sure: 2, stop: true, act: { box: { tyre: n.tyre, laps: n.laps } }, yes: 'Box this lap', no: 'Stay out' };
     },
     // An order for the same tyre again, with nothing left to put it right later.
     same(c) {
       const o = c.order, left = this.laps - c.laps - 1; if (!o || c.auto || o.told || o.tyre !== RM.onlyTyre(c) || o.fuelLaps < left - 0.1) return null; o.told = true; const a = this.advice(c), n = a && (a.nowNext || a.next); if (!n || n.tyre === o.tyre) return null;
-      return { kind: 'same', text: `Those are ${low(o.tyre)} again, and there is a ${RM.ONE_TYRE} second penalty for using only one dry compound. Fit ${low(n.tyre)} instead?`, sure: 2, act: { box: { tyre: n.tyre, laps: n.laps } }, yes: `Fit ${low(n.tyre)}`, no: `Keep ${low(o.tyre)}` };
+      return { kind: 'same', text: `Those are ${low(o.tyre)} again, and there is a ${RM.ONE_TYRE} second penalty for using only one type of dry tyre. Fit ${low(n.tyre)} instead?`, sure: 2, act: { box: { tyre: n.tyre, laps: n.laps } }, yes: `Fit ${low(n.tyre)}`, no: `Keep ${low(o.tyre)}` };
     },
     // The most pressing thing to say to this car right now, if there is one.
     idea(c) {

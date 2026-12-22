@@ -97,12 +97,11 @@
     O.works = function () {
       const s = S(), el = $('works'), f = F(), me = RM.CARS[own()], rank = k => RM.CARS.filter(c => c[k] > me[k] + 1e-9).length + 1, slip = RM.stopSlips(me); el.hidden = app.over(); if (el.hidden) return;
       el.innerHTML = `<div class="cols"><div><h3>Pit crew</h3><dl class="traits"><dt>Speed</dt><dd>${bar(me.crew, 0.5, 1.08)}<b>${p100(me.crew)}</b></dd><dt>Clean stops</dt><dd>${bar(me.sure, 0.5, 1.02)}<b>${p100(me.sure)}</b></dd></dl><p>A short stop takes them about ${RM.stopMean(me).toFixed(1)} s, ${rank('crew') === 1 ? 'the best' : place(rank('crew')) + ' best'} in the pit lane. Something goes wrong in ${slip < 0.034 ? 'very few' : `1 stop in ${Math.round(1 / slip)}`}.</p>
-        <p class="lab2">Practice between races</p>${seg('drill', RM.DRILLS.map(q => q.name), f.drill || 0)}<p class="note">${RM.DRILLS[f.drill || 0].cost ? `Costs ${m1(RM.DRILLS[f.drill].cost)} a race.` : 'Free, but a crew that never practises slowly gets worse.'} The pit crew counts towards the cost cap.</p>
-        <button data-chief="1" ${f.chief || s.money < RM.CHIEF.cost ? 'disabled' : ''}>${f.chief ? 'New crew chief hired this season' : `Hire a better crew chief, ${m1(RM.CHIEF.cost)}`}</button></div>
+        <p class="note">People you put on the pit crew make it quicker and surer. With nobody on it, it slowly gets worse.</p></div>
         <div><h3>Buildings</h3><p class="note">Paid for in cash, outside the cost cap. They keep working season after season, and cost ${m2(RM.SITE_RUN)} a race to run for each level.</p><ul class="jobs">${RM.SITES.map(q => { const lv = RM.level(f, q.key), wait = RM.building(f, q.key), c = RM.SITE_COST[lv]; return `<li><div><h4>${q.name}${lv ? `, level ${lv}` : ''}</h4><p>${q.text}.</p></div>${wait ? `<span class="note">Level ${lv + 1} opens in ${wait === 1 ? '1 race' : wait + ' races'}</span>` : c === undefined ? '<span class="note">Finished</span>' : `<button class="wide" data-site="${q.key}" ${s.money < c ? 'disabled' : ''}>Build level ${lv + 1}, ${m1(c)}<small>Opens in ${RM.SITE_TIME} races</small></button>`}</li>`; }).join('')}</ul></div></div>`;
     };
     $('works').onclick = e => {
-      const b = e.target.closest('button'); if (!b) return; const s = S(), f = F(); if (b.parentElement.dataset.key === 'drill') f.drill = +b.dataset.i; else if (b.dataset.chief) { if (f.chief || s.money < RM.CHIEF.cost) return; s.money -= RM.hireChief(f); RM.fitParts(s.dev); } else if (b.dataset.site) { const k = b.dataset.site; if (RM.building(f, k) || s.money < RM.SITE_COST[RM.level(f, k)]) return; s.money -= RM.build(f, k); } app.save(); app.redraw();
+      const b = e.target.closest('button'); if (!b) return; const s = S(), f = F(); if (b.dataset.site) { const k = b.dataset.site; if (RM.building(f, k) || s.money < RM.SITE_COST[RM.level(f, k)]) return; s.money -= RM.build(f, k); } app.save(); app.redraw();
     };
 
     /* ---------- the record book ---------- */

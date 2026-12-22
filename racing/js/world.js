@@ -12,7 +12,7 @@
   'use strict';
   const RM = root.RM, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   RM.PAST = 99;
-  const T = 0, W = 1, POD = 2, POLE = 3, ST = 4, PTS = 5, FROM = 6, TO = 7, KEEP = 14, ROUNDS = 8;
+  const T = 0, W = 1, POD = 2, POLE = 3, ST = 4, PTS = 5, FROM = 6, TO = 7, KEEP = 16, ROUNDS = 10;
   const NEW_TEAMS = [['Halcyon', '#2f86d1', '#ffffff'], ['Corvane', '#8c1d40', '#f1d9a7'], ['Redstart', '#e2442f', '#1d1d1f'], ['Argent', '#a9b2ba', '#c8102e'], ['Tessera', '#1b998b', '#ffd166'], ['Bluefin', '#123f7a', '#5fd0ff'], ['Ostara', '#7ab648', '#ffffff'], ['Quillon', '#5b2a86', '#ffb000'], ['Vesper', '#2b2d42', '#ef8354'], ['Ironbridge', '#7d4f2a', '#f3e9d2'], ['Zephyr', '#64c7e8', '#0b2545'], ['Calder', '#d97a00', '#ffffff'], ['Monarch', '#c9a227', '#101820'], ['Falkirk', '#14532d', '#ffffff'], ['Nordlys', '#0e7490', '#c8ff4d'], ['Peregrine', '#4a5568', '#ffcf33'], ['Cinder', '#9b2226', '#ffb703'], ['Lumen', '#f2d024', '#0b3d91'], ['Harrow', '#3a5a40', '#e9c46a'], ['Tidewater', '#00687a', '#ffffff'], ['Basalt', '#2f3437', '#7dd3fc'], ['Kingfisher', '#0077b6', '#ff9f1c'], ['Larkspur', '#5a4fcf', '#ffffff'], ['Marlowe', '#6b1e1e', '#ffffff'], ['Pinnacle', '#c71f66', '#111111'], ['Sable Works', '#1e1b1b', '#e5383b'], ['Rosso Alto', '#b3001b', '#ffe066'], ['Verdant', '#2a9d3f', '#111111'], ['Copperline', '#b4632d', '#111111'], ['Aurelio', '#e09f3e', '#540b0e'], ['Winterbourne', '#89a7c2', '#1b263b'], ['Solstice', '#ff6b35', '#ffffff'], ['Mistral', '#4895ef', '#f1faee'], ['Obsidian', '#25232a', '#b388eb']];
   const LAND = {
     parkland: [['Ash', 'Elder', 'Marlow', 'Thorn', 'Beck', 'Oak', 'Wester', 'Fern', 'Haver', 'Lang'], ['combe Park', 'field', 'bury Vale', ' Heath', 'ley Park', 'wick Green']],
@@ -31,7 +31,7 @@
   const plain = c => Object.assign({ n: c.n, s: c.s, st: c.st, th: c.th, from: c.from }, c.old ? { old: 1 } : null);
   const famous = c => Object.values(c.c).reduce((a, b) => a + b, 0) + (c.mine ? 6 : 0);
   const mix = (r, n) => { const a = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  /* Eight circuits for a season: some that have been raced before, the rest new. New ones join the book
+  /* Ten circuits for a season: some that have been raced before, the rest new. New ones join the book
    * as soon as they are raced. Returns records like those in W.circ. */
   RM.calendar = function (W, r, year, back) {
     const old = W.circ.map(c => [c, famous(c) * 0.12 + (c.mine ? 1.2 : 0) + r() * 3 - (c.last === year - 1 ? 1.5 : 0)]).sort((a, b) => b[1] - a[1]).slice(0, back).map(q => q[0]), used = new Set(W.circ.map(c => c.n)), out = old.slice(), s = mix(r, 5), h = mix(r, 5);

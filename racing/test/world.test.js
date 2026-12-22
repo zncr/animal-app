@@ -10,7 +10,7 @@ test('ninety-nine seasons: a full grid, honest books and a different world every
     for (const d of D) { assert.ok(d.age >= 17 && d.age <= 41 && d.skill >= 0.66 && d.skill <= 0.99 && d.left >= 1 && d.wage > 0, JSON.stringify(d)); }
     const won = {}; W.champs.forEach(c => { won[c[1]] = (won[c[1]] || 0) + 1; }); for (const n in won) assert.equal(W.drv[n][0], won[n], n);      // titles agree with the list of champions
     assert.ok(Math.max(...Object.values(won)) >= 3 && Object.keys(won).length > 25, 'some greats, many champions'); assert.ok(Object.keys(W.tm).length > 11, 'teams come and go');
-    assert.ok(teams[0].aero > teams[9].aero && teams[0].power > teams[9].power - 0.004); assert.ok(W.circ.length === 14 && W.circ.some(c => c.from > 60) && new Set(W.circ.map(c => c.n)).size === 14);
+    assert.ok(teams[0].aero > teams[9].aero && teams[0].power > teams[9].power - 0.004); assert.ok(W.circ.length === 16 && W.circ.some(c => c.from > 60) && new Set(W.circ.map(c => c.n)).size === 16);
     assert.ok(JSON.stringify({ W, P, teams }).length < 40000, 'small enough to save');
   }
   assert.ok(lead.size > 9); home();
@@ -21,7 +21,7 @@ test('an existing grid gets a past that leads up to it', () => {
   for (const k of P.seats) { const d = P.people[k], q = W.drv[d.name]; assert.ok(q && q[7] === 99 && q[6] >= 99 - d.age + 17 && d.since === q[6], d.name); } home();
 });
 test('calendars mix circuits that return with new ones, and lap records are times once the circuit exists', () => {
-  const { W } = RM.makeWorld({ seed: 77 }), r = RM.rng(4), cal = RM.calendar(W, r, 100, 3), back = cal.filter(c => RM.circuitRecord(W, c)); assert.equal(cal.length, 8); assert.equal(back.length, 3); assert.equal(new Set(cal.map(c => c.n)).size, 8);
+  const { W } = RM.makeWorld({ seed: 77 }), r = RM.rng(4), cal = RM.calendar(W, r, 100, 3), back = cal.filter(c => RM.circuitRecord(W, c)); assert.equal(cal.length, 10); assert.equal(back.length, 3); assert.equal(new Set(cal.map(c => c.n)).size, 10);
   const t = RM.makeTrack(back[0].s, RM.circuitOpts(back[0])), again = RM.makeTrack(back[0].s, RM.circuitOpts(back[0])); assert.equal(t.name, back[0].n); assert.deepEqual(t.x, again.x); const rec = RM.lapRecord(RM.circuitRecord(W, back[0]).rec, t); assert.ok(rec > t.lapTime && rec < t.lapTime * 1.03); home();
 });
 test('contracts: they run out, the best teams choose first, and yours can be tempted away', () => {
@@ -34,14 +34,14 @@ test('contracts: they run out, the best teams choose first, and yours can be tem
 });
 test('market: free drivers are cheap, contracts are not, and wages follow skill', () => {
   const { P } = RM.makeWorld({ seed: 12 }), L = RM.market(P, 9, 1); for (const q of L) assert.ok(q.fee >= 0.5 && !q.no); const good = { skill: 0.95, age: 28 }, poor = { skill: 0.76, age: 28 }; assert.ok(RM.wage(good, 1) > 3 * RM.wage(poor, 1)); assert.ok(RM.wage({ skill: 0.8, age: 20 }, 3) > RM.wage({ skill: 0.8, age: 20 }, 1));
-  const free = L.find(q => q.team === null), rival = L.find(q => q.team !== null), was = rival.team; RM.sign(P, 18, free.key, 2); assert.equal(P.people[free.key].left, Math.min(2, RM.longest(P.people[free.key]))); const sub = RM.sign(P, 19, rival.key, 3); assert.ok(sub && P.seats.indexOf(sub) >> 1 === was); assert.equal(new Set(P.seats).size, 20); assert.ok(RM.payOff({ wage: 1, left: 2 }, 8) === 8); home();
+  const free = L.find(q => q.team === null), rival = L.find(q => q.team !== null), was = rival.team; RM.sign(P, 18, free.key, 2); assert.equal(P.people[free.key].left, Math.min(2, RM.longest(P.people[free.key]))); const sub = RM.sign(P, 19, rival.key, 3); assert.ok(sub && P.seats.indexOf(sub) >> 1 === was); assert.equal(new Set(P.seats).size, 20); assert.ok(RM.payOff({ wage: 1, left: 2 }, 10) === 10); home();
 });
 test('young drivers: improve race by race, faster with practice and a simulator', () => {
   const grow = (sim, ran) => { let up = 0; for (let s = 1; s <= 20; s++) { const { P } = RM.makeWorld({ seed: s }), r = RM.rng(s); RM.scout(P, r, new Set(), 0); const k = P.scouts[0], d = P.people[k]; assert.ok(d.seen[0] <= d.pot + 1e-9 && d.seen[1] >= d.pot - 1e-9 && d.age < 19); d.pot = 0.99; P.juniors.push(k); const was = d.skill; for (let i = 0; i < 8; i++) RM.schoolRace(P, r, sim, ran ? k : null); up += d.skill - was; } return up / 20; };
   const a = grow(0, false), b = grow(0, true), c = grow(3, true); assert.ok(a > 0.015 && b > a * 1.5 && c > b * 1.3, [a, b, c].join()); home();
 });
-test('pit crew: practice makes stops quicker and cleaner, inside the cap; buildings are outside it', () => {
-  const F = RM.freshFactory(), tm = Object.assign({}, RM.FIRST_TEAMS[8]); F.drill = 3; const was = RM.stopMean(tm); let cost = 0; for (let i = 0; i < 8; i++) cost += RM.drillCrew(F, tm); assert.ok(Math.abs(F.spent - cost) < 1e-9 && cost > 5);
-  const now = Object.assign({}, tm, { crew: tm.crew + F.fix.crew, sure: tm.sure + F.fix.sure }); assert.ok(RM.stopMean(now) < was - 0.25); assert.ok(RM.stopSlips(now) < RM.stopSlips(tm)); F.drill = 0; const c = F.fix.crew; RM.drillCrew(F, tm); assert.ok(F.fix.crew < c);
-  const spent = F.spent, odds = RM.jobOdds(F, 1, 0, 4); assert.equal(RM.build(F, 'tunnel'), RM.SITE_COST[0]); assert.equal(F.spent, spent); for (let i = 0; i < RM.SITE_TIME; i++) { assert.equal(RM.level(F, 'tunnel'), 0); RM.raiseSites(F); } assert.equal(RM.level(F, 'tunnel'), 1); assert.ok(RM.jobOdds(F, 1, 0, 4) > odds);
+test('pit crew: people on it make stops quicker and cleaner; buildings are paid outside the cap', () => {
+  home(); const dev = RM.freshDev(), F = dev[8], r = RM.rng(2); RM.fitParts(dev); const was = Object.assign({}, RM.CARS[8]); RM.move(F, 'pit', 10); for (let i = 0; i < 10; i++) { RM.workRace(F, 8, r); RM.fitParts(dev); } const now = RM.CARS[8]; assert.ok(RM.stopMean(now) < RM.stopMean(was) - 0.2, 'quicker'); assert.ok(RM.stopSlips(now) < RM.stopSlips(was)); assert.ok(now.crew <= RM.crewTop(F) + 1e-9);
+  RM.move(F, 'pit', 0); const c = now.crew; RM.workRace(F, 8, r); RM.fitParts(dev); assert.ok(RM.CARS[8].crew < c, 'nobody practises, and it slips');
+  const spent = F.spent, odds = RM.oddsNow(F, 0), next = RM.nextWork(F); assert.equal(RM.build(F, 'tunnel'), RM.SITE_COST[0]); assert.equal(F.spent, spent); for (let i = 0; i < RM.SITE_TIME; i++) { assert.equal(RM.level(F, 'tunnel'), 0); RM.raiseSites(F); } assert.equal(RM.level(F, 'tunnel'), 1); assert.ok(RM.oddsNow(F, 0) > odds && RM.nextWork(F) > next); home();
 });

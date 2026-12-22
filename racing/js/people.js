@@ -61,7 +61,7 @@
   // Contracts for people who have none yet, in seasons saved before there were any.
   RM.contracts = P => { P.seats.forEach((k, i) => { const d = P.people[k]; if (d.left === undefined) sign(d, 1 + (i * 7 + d.age) % 3); }); P.free.forEach(k => { P.people[k].left = 0; }); };
   // Ending a contract early costs half of what was left on it. `races` is how many remain this season.
-  RM.payOff = (d, races) => half((d.wage || 0) * (races + ((d.left || 1) - 1) * 8) * 0.5);
+  RM.payOff = (d, races) => half((d.wage || 0) * (races + ((d.left || 1) - 1) * 10) * 0.5);
   // Everyone the player could talk to, with the price and any reason they say no.
   RM.market = function (P, own, rank) {
     const seats = P.seats.map((k, i) => [k, i]).filter(q => q[1] >> 1 !== own).concat(P.free.map(k => [k, -1]));
@@ -94,8 +94,8 @@
     const E = RM.expected(track), mine = [own * 2, own * 2 + 1].map(i => E[i]).sort((a, b) => a - b), teams = RM.TEAMS.map((t, i) => ({ i, best: Math.min(E[i * 2], E[i * 2 + 1]) })).filter(q => q.i !== own), foe = teams.filter(q => q.best < mine[1] + 2).sort((a, b) => b.best - a.best)[0] || teams[0];
     const up = (v, by) => clamp(Math.round(v - by), 1, 18);
     const all = [
-      { kind: 'one', n: up(mine[0], 2), pay: 4 }, { kind: 'one', n: up(mine[0], 4), pay: 6.5 }, { kind: 'both', n: clamp(mine[1] + 1, 4, 17), pay: 4.5 }, { kind: 'both', n: clamp(mine[1] - 1, 3, 15), pay: 6 }, { kind: 'beat', n: foe.i, pay: 5 },
-      { kind: 'fast', pay: mine[0] < 5 ? 4 : 7 }, { kind: 'clean', pay: 2.5 }, { kind: 'gain', n: 4, pay: 4 }, { kind: 'grid', n: up(mine[0], 2), pay: 3.5 }, { kind: 'lead', pay: mine[0] < 4 ? 3 : 6.5 }
+      { kind: 'one', n: up(mine[0], 2), pay: 2.5 }, { kind: 'one', n: up(mine[0], 4), pay: 4 }, { kind: 'both', n: clamp(mine[1] + 1, 4, 17), pay: 2.5 }, { kind: 'both', n: clamp(mine[1] - 1, 3, 15), pay: 3.5 }, { kind: 'beat', n: foe.i, pay: 3 },
+      { kind: 'fast', pay: mine[0] < 5 ? 2.5 : 4 }, { kind: 'clean', pay: 1.5 }, { kind: 'gain', n: 4, pay: 2.5 }, { kind: 'grid', n: up(mine[0], 2), pay: 2 }, { kind: 'lead', pay: mine[0] < 4 ? 2 : 4 }
     ];
     const out = []; while (out.length < 3) { const q = r.pick(all); if (!out.some(o => o.kind === q.kind)) out.push(Object.assign({}, q)); } return out.sort((a, b) => a.pay - b.pay);
   };

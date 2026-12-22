@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pit wall manager</title>
-<meta name="claude:search" content="A motor racing management game. You found a two-car open-wheel team in a world with 99 seasons of simulated history, and run it from the pit wall over seasons of eight randomly generated circuits: choose race fuel, send cars out in qualifying, start on the tyres that set your best lap, then manage tyres, fuel, pit stops, pace, engine, battery boost and team orders while 20 cars race live in a top-down view, with a safety car, damage, penalties, rain radar, engine sound and replays. Between races you put engineers on new car parts that may or may not work, within a cost cap, plan next year's car, train the pit crew, put up buildings, sign drivers and juniors on contracts, and meet sponsor targets. A record book keeps champions, wins and lap records. Bright trackside scenery with TV-style timing graphics. Similar to a Formula 1 manager or race strategy simulator.">
+<meta name="claude:search" content="A motor racing management game. You found a two-car open-wheel team in a world with 99 seasons of simulated history, and run it from the pit wall over seasons of ten randomly generated circuits: choose race fuel, send cars out in qualifying, start on the tyres that set your best lap, then manage tyres, fuel, pit stops, pace, engine, battery boost and team orders while 20 cars race live in a top-down view, with a safety car, damage, penalties, rain radar, engine sound and replays. Between races you put engineers on new car parts that may or may not work, within a cost cap, plan next year's car, train the pit crew, put up buildings, sign drivers and juniors on contracts, and meet sponsor targets. A record book keeps champions, wins and lap records. Bright trackside scenery with TV-style timing graphics. Similar to a Formula 1 manager or race strategy simulator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -60,7 +60,6 @@
       <h2 class="gh">Grid</h2><p id="bNoGrid" class="note">Decided in qualifying: twelve minutes, three sets of tyres for each car, best lap counts.</p><ol id="bGrid" class="grid"></ol></section>
     <section class="prep">
       <div id="prac"><h2>Practice</h2><p id="pracT"></p><progress id="pracP" max="20" value="0"></progress></div>
-      <div id="bParts" hidden></div>
       <h2>Weather</h2><div class="wxrow"><canvas id="bRadar" class="scope" role="img" aria-label="Rain radar around the circuit"></canvas><div><p id="bOut"></p><div id="bWx" class="wx"></div><p id="bWxN" class="wxnote"></p><p id="bQx" class="wxnote"></p><label class="when" for="bWhen"><span id="bWhenT">Radar now</span><input id="bWhen" type="range" min="0" max="14" value="0"></label></div></div>
       <div id="bStart" hidden><h2 id="bStartH">Race fuel and tyres</h2><p id="bStartN" class="note"></p><div id="bCars" class="setup"></div></div>
       <h2>Sponsor target</h2><p id="bDealN" class="note"></p><div id="bDeals" class="deals"></div>
@@ -95,7 +94,7 @@
 
 <main id="result" class="screen" hidden>
   <header class="bar"><h1 id="fName"></h1><button id="next" class="main">Continue</button></header>
-  <section class="band"><p id="fSum" class="lead"></p><p id="fDeal" class="lead"></p><p id="fCost" class="lead"></p><p id="fNews" class="lead"></p><p id="fEng" class="lead"></p><section id="fReel" hidden><h2>Watch again</h2><div id="fMoments" class="moments"></div></section><div class="scroll"><table id="fTab"></table></div></section>
+  <section class="band"><p id="fSum" class="lead"></p><p id="fDeal" class="lead"></p><p id="fCost" class="lead"></p><p id="fNews" class="lead"></p><p id="fEng" class="lead"></p><section id="fUp" hidden></section><section id="fReel" hidden><h2>Watch again</h2><div id="fMoments" class="moments"></div></section><div class="scroll"><table id="fTab"></table></div></section>
 </main>
 <script src="js/physics.js"></script>
 <script src="js/track.js"></script>

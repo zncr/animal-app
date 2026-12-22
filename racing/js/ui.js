@@ -178,7 +178,7 @@
     $('bWx').innerHTML = ch.map((c, k) => `<div title="Lap ${k + 1}: ${Math.round(c * 100)}%"><i style="height:${Math.round(c * 52)}px"></i><span>${k + 1}</span></div>`).join('');
     $('bOut').textContent = RM.outlook(W, 0, t.lapTime * 1.04, LAPS * t.lapTime * 1.04); $('bWxN').textContent = hi < 0.03 ? 'Chance of rain on each lap: none.' : `Chance of rain on each lap, up to ${Math.round(hi * 100)}%.`;
     $('bQx').textContent = 'Qualifying: ' + RM.outlook(Q, 0, t.lapTime, RM.QUALI).replace(' before the finish', ' during the session').replace('to the finish', 'to the end');
-    $('bWhen').value = 0; bRadar(); [0, 1].forEach(k => usePlan(S.team * 2 + k, cur.plans[Math.min(k, cur.plans.length - 1)])); deals(); stage(false); learn();
+    $('bWhen').value = 0; bRadar(); [0, 1].forEach(k => usePlan(S.team * 2 + k, cur.plans[k && cur.plans[1] && cur.plans[1].cost - cur.plans[0].cost < 3 ? 1 : 0])); deals(); stage(false); learn();
   }
   // Practice: each driver works out their own line, one per slice. Lines are kept, so coming back is quick.
   function learn(then) {

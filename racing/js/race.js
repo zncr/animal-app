@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const RM = root.RM = root.RM || {};
-  const N = RM.N, PH = RM.PH, CP = 32, SEG = 128;
+  const N = RM.N, PH = RM.PH, CP = 32, SEG = 128, SPLIT = 14;      // SPLIT: s between team-mates below which the second would have to wait for the first at a stop
   RM.DT = 0.05; RM.CAR_LEN = 5.4;
 
   RM.TEAMS = [
@@ -72,13 +72,13 @@
         const tm = RM.CARS[e.team], pos = o.grid.indexOf(e.id), st = (o.start && o.start[e.id]) || this.aiStart(t);
         const side = pos % 2 ? -1 : 1, D = -(9 + pos * 8), n = side * Math.min(3.2, t.width / 4);
         const car = Object.assign({}, e, {
-          tm, D, v: 0, n, gn: n, pn: n, pD: D, psi: 0, pp: 0, kc: 0, a: 0, use: 0, tT: new Float64Array(N), tV: new Float32Array(N), join: 0, lane: false, launch: 0.93 + 0.07 * this.r() * (0.6 + 0.4 * e.steady), dmg: 0, wing: 0, floor: 0, flat: false, pen: 0, pens: [], offs: 0, led: false, gave: 0, morale: e.morale ?? 0.6, mood: e.mood || 0, rival: e.rival ?? -1, lets: -1, block: -1, keep: false, coolK: 1, hw: 0.4, held: 0, waving: 0, wide: false, player: e.team === o.playerTeam, auto: e.team === o.playerTeam && (o.auto || [1]).includes(e.id & 1),      // auto: the engineer looks after this car. Unless told otherwise that is the player's second one, until they give it an order
+          tm, D, v: 0, n, gn: n, pn: n, pD: D, psi: 0, pp: 0, kc: 0, a: 0, use: 0, tT: new Float64Array(N), tV: new Float32Array(N), join: 0, lane: false, launch: 0.93 + 0.07 * this.r() * (0.6 + 0.4 * e.steady), dmg: 0, wing: 0, floor: 0, flat: false, pen: 0, pens: [], offs: 0, led: false, gave: 0, morale: e.morale ?? 0.6, mood: e.mood || 0, rival: e.rival ?? -1, lets: -1, block: -1, keep: false, coolK: 1, queued: 0, stood: 0, hw: 0.4, held: 0, waving: 0, wide: false, player: e.team === o.playerTeam, auto: e.team === o.playerTeam && (o.auto || [1]).includes(e.id & 1),      // auto: the engineer looks after this car. Unless told otherwise that is the player's second one, until they give it an order
           tyre: RM.newTyre(st.tyre, 0.7, st.set), canBoost: false, lock: 0, fuel: Math.min(PH.tank, st.fuelLaps * t.burnLap),
           pace: 1, engine: 1, stance: 1, ers: 1, soc: RM.BATTERY * 0.75, drs: false, drsOK: -1, state: 'race', order: null, stops: 0,
           lapT0: 0, laps: 0, lapTimes: [], best: null, cond: RM.carSpec(tm, 0, 1),
           plan: new RM.Planner(t, o.lines[e.id]), think: this.r() * 0.1, move: null, brave: 0, form: 1, slip: 0, slipT: 0, cornerIdx: -1,
           react: 0.18 + this.r() * 0.16, grid: pos + 1, pos: pos + 1, cp: -1, thr: 0, brk: 0, pit: null, dirty: 0, tow: 0,
-          blind: this.r.gauss(), stints: [st.tyre], gap: 0, int: 0, ahead: null, aGap: 1e9, near: [], fwd: [], ax: 0, ay: 0, trace: new Float32Array(N), lastTrace: null
+          blind: this.r.gauss(), stints: [st.tyre], gap: 0, int: 0, ahead: null, aGap: 1e9, near: [], fwd: [], ax: 0, ay: 0, trace: new Float32Array(N), lastTrace: null, lost: Array(12).fill(0)      // seconds lost so far, by cause (gaps.js)
         });
         return car;
       });
@@ -128,7 +128,7 @@
         this.pairUp(run, dt); this.fileIn(run);
         for (const c of run) { c.think -= dt; if (!c.pit && c.think <= 0) { this.decide(c); c.think = c.near.length || c.aGap < 40 ? 0.1 : 0.2; } }
         for (let i = 0; i < run.length; i++) this.drive(run, i, dt);
-        this.touch(run);
+        this.touch(run); if (this.account) this.account(run, dt);
       }
       for (const c of this.cars) if (c.state === 'out') this.stranded(c, dt);
       this.rank(); this.engineer(dt);
@@ -176,8 +176,8 @@
       const box = P.boxX(c.team), mate = run.find(o => o !== c && o.team === c.team && o.pit && this.rel(o, c) > 0 && this.x(o) <= box + LEN + 1), mark = mate ? box - 8 : box, left = mark - x0; c.pit.mark = mark; c.pit.wait = !!mate && c.pit.phase === 'in' && left < 1;      // second in the queue: tucked in behind, out of the lane
       if (c.pit.phase === 'in') {
         if (left < 40) res.lim = Math.min(res.lim, Math.sqrt(13 * Math.max(0, left)) + 0.5);      // creep up when the box ahead clears, rather than overshoot it
-        if (!mate && left < 0.6 && c.v < 1.6) this.beginStop(c);
-        else if (left < c.v * c.v / 15 + 0.5) { res.lim = 0; res.stop = true; res.dist = left; }
+        if (c.pit.wait || (mate && c.v < 2)) c.queued += dt; if (!mate && left < 0.6 && c.v < 1.6) this.beginStop(c);
+        else if (left < c.v * c.v / 15 + 0.5 && x0 >= line && c.v < P.limit + 1) { res.lim = 0; res.stop = true; res.dist = left; }
       } else if (c.pit.phase === 'stop') { res.lim = 0; c.pit.t += dt; if (c.pit.t >= c.pit.need) this.endStop(c); }
       for (const o of run) {                                    // queue behind whoever is in the same lane
         if (o === c || (o.pit ? (o.pit.phase === 'stop' || o.pit.wait) && o.team !== c.team : !(this.pitThisLap(o) && this.x(o) > line - 300 && this.x(o) < line))) continue; const g = this.rel(o, c) - LEN;
@@ -204,7 +204,7 @@
       if (this.cars.some(o => o !== c && o.pit && o.pit.phase !== 'stop' && !o.pit.wait && this.rel(o, c) >= 0 && this.rel(o, c) < LEN + 2)) { p.need = p.t + 0.15; return; }      // nowhere to go yet
       if (coming && !p.rash) { if (!p.held && this.r() < 0.05) p.rash = true; else { p.held = true; p.need = p.t + 0.15; return; } }      // held until the lane is clear, or not
       if (p.rash) this.penalise(c, 5, 'an unsafe release'); if (p.nose) this.hurt(c, -c.wing); c.flat = false;
-      p.phase = 'out'; c.fuel += p.add; c.tyre = RM.newTyre(p.new, 0.6); c.stops++; c.stints.push(p.new); c.order = null; c.lastStop = p.t;
+      p.phase = 'out'; c.fuel += p.add; c.tyre = RM.newTyre(p.new, 0.6); c.stops++; c.stood += p.t - (p.pen || 0); c.stints.push(p.new); c.order = null; c.lastStop = p.t;
       this.say(`${c.name}: ${p.t.toFixed(1)} s stop, ${RM.TYRES[p.new].name.toLowerCase()} tyres, ${Math.round(p.add)} kg of fuel${p.nose ? ', new front wing' : ''}${p.pen ? `, after a ${p.pen} s penalty` : ''}${p.slow > 1.5 ? '. Slow stop, a wheel stuck' : ''}.`, c.player ? 'pit' : 'info', c);
     }
     checkpoints(c, D0) {
@@ -250,7 +250,7 @@
       return RM.advise(t, { left: this.laps - done - 1, tyre: c.tyre.c, wear: c.tyre.wear + part * t.abrasion * pw / T.life, fuel: Math.max(0, c.fuel - part * t.burnLap * RM.ENGINE[c.engine].burn), wet: this.wetAhead(), lossMul: this.easy ? 0.55 : 1, wearMul: Math.max(0.8, hard), need: RM.onlyTyre(c), extra: (opts && opts.extra) || 0 });
     }
     call(c) {                                                    // the AI pit wall thinks once a lap, before pit entry
-      const left = this.laps - c.laps - 1;
+      const left = this.laps - c.laps - 1, t = this.track;
       if (c.player && !c.auto) {
         if (!c.order && left > 0 && c.flat) this.say(c.name + ' has a puncture. Box now!', 'bad', c);
         else if (!c.order && left > 0 && c.fuel < this.track.burnLap * 1.25) this.say(c.name + ' will run out of fuel next lap. Box now!', 'bad', c);
@@ -259,9 +259,11 @@
       if (c.player && c.stay > c.laps && !c.flat && c.wing < 0.55 && c.fuel > this.track.burnLap * 1.25) return;      // told to wait for the rain
       const mate = this.cars.find(o => o !== c && o.team === c.team), clash = mate.order && Math.abs(mate.D - c.D) < 500 && mate.D > c.D ? 6 : 0;
       const a = this.advice(c, { extra: clash });
-      if (a && !c.order && (a.stopIn === 0 || (a.nowCost !== undefined && a.nowCost < 0.6 + 0.5 * c.blind))) {
-        const r = a.stopIn === 0 ? a : null, nx = (r || a).next;
-        if (nx) { let laps = Math.min(left, r ? nx.laps : Math.min(left, nx.laps + 1)); c.order = { tyre: nx.tyre, fuelLaps: Math.min(laps + 0.45, RM.maxFuelLaps(this.track)) }; if (c.player) this.say(`Boxing ${c.name} this lap for ${RM.TYRES[nx.tyre].name.toLowerCase()} tyres${this.easy ? ', while stops cost less' : !!RM.TYRES[nx.tyre].wet !== !!RM.TYRES[c.tyre.c].wet ? ', the right ones for this road' : ''}.`, 'pit', c); }
+      // Both cars due on the next lap: the second would have to wait for the first, so one comes in now.
+      let split = false; if (a && !c.order && !mate.order && !mate.pit && mate.state === 'race' && a.stopIn === 1 && a.nowNext && a.nowCost < 4 && !this.slow && Math.abs(mate.D - c.D) < SPLIT * t.L / t.lapTime) { const b = this.advice(mate); split = !!b && b.stopIn === 1 && (mate.D < c.D || (mate.player && !mate.auto)); }
+      if (a && !c.order && (split || a.stopIn === 0 || (a.nowCost !== undefined && a.nowCost < 0.6 + 0.5 * c.blind))) {
+        const r = a.stopIn === 0 ? a : null, nx = split ? a.nowNext : (r || a).next;
+        if (nx) { let laps = Math.min(left, r || split ? nx.laps : Math.min(left, nx.laps + 1)); c.order = { tyre: nx.tyre, fuelLaps: Math.min(laps + 0.45, RM.maxFuelLaps(this.track)) }; if (c.player) this.say(`Boxing ${c.name} this lap for ${RM.TYRES[nx.tyre].name.toLowerCase()} tyres${this.easy ? ', while stops cost less' : !!RM.TYRES[nx.tyre].wet !== !!RM.TYRES[c.tyre.c].wet ? ', the right ones for this road' : ''}.`, 'pit', c); }
       }
       if (!c.order && left > 0 && (c.flat || c.wing > 0.55)) this.emergency(c);
       if (!c.player) this.aiOrders(c); this.manage(c, left);
@@ -288,9 +290,12 @@
     }
     // Where would this car come out if it stopped at the end of the lap?
     rejoin(c, fuelLaps) {
-      const add = Math.max(0, fuelLaps * this.track.burnLap - Math.max(0, c.fuel - 0.5 * this.track.burnLap)), loss = this.track.pit.loss * (this.easy ? 0.55 : 1) + Math.max(RM.serviceTime(add), c.wing > 0.25 && c.fixNose !== false ? RM.WING_TIME : 0) + c.pen;
+      const add = Math.max(0, fuelLaps * this.track.burnLap - Math.max(0, c.fuel - 0.5 * this.track.burnLap)); let loss = this.track.pit.loss * (this.easy ? 0.55 : 1) + Math.max(RM.serviceTime(add), c.wing > 0.25 && c.fixNose !== false ? RM.WING_TIME : 0) + c.pen;
+      // Both cars in on the same lap: whichever comes second waits until the first has gone.
+      const m = this.cars[c.id ^ 1], apart = (m.D - c.D) / this.track.L * this.track.lapTime, both = m.state === 'race' && (m.order || (m.pit && m.pit.phase !== 'out')) && Math.abs(apart) < SPLIT, first = both && (apart > 0 ? m.order || { fuelLaps: 0 } : { fuelLaps }), car = apart > 0 ? m : c;
+      const wait = both ? Math.max(0, RM.serviceTime(Math.max(0, first.fuelLaps * this.track.burnLap - car.fuel)) + 4 - Math.abs(apart)) : 0; if (apart > 0) loss += wait;
       let p = 1; for (const o of this.order) { if (o === c || o.state !== 'race') continue; if (o.pos < c.pos) p++; else if (o.gap !== null && c.gap !== null && o.gap - c.gap < loss) p++; }
-      return { pos: p, loss, service: Math.max(RM.serviceTime(add), c.wing > 0.25 && c.fixNose !== false ? RM.WING_TIME : 0) + c.pen, add };
+      return { pos: p, loss, wait, first: apart <= 0, service: Math.max(RM.serviceTime(add), c.wing > 0.25 && c.fixNose !== false ? RM.WING_TIME : 0) + c.pen, add };
     }
   }
   RM.Race = Race;

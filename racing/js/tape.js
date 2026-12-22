@@ -26,7 +26,7 @@
   };
 
   /* ---------- saving a race in progress ---------- */
-  const SKIP = new Set(['tm', 'plan', 'cond', 'ahead', 'behind', 'near', 'fwd', 'tT', 'tV', 'trace', 'lastTrace', 'cpl', 'name', 'code']);
+  const SKIP = new Set(['tm', 'plan', 'cond', 'ahead', 'behind', 'near', 'fwd', 'tT', 'tV', 'trace', 'lastTrace', 'cpl', 'name', 'code', 'own', 'ownT']);
   const RACE = ['time', 'green', 'phase', 'passes', 'contacts', 'vsc', 'slow', 'drsD', 'cases', 'clashes', 'orders', 'flag', 'fast', 'rain', 'wet', 'bumps', 'pairs', 'won', 'scUsed', 'restart', 'laid', 'calls', 'stopLog', 'bestPass'];
   const neat = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1e6) / 1e6 : v;
   RM.packLines = lines => lines.map(l => Array.from(l.n, v => Math.round(v * 1e4)));
@@ -41,7 +41,7 @@
   // `o` is what the race was created with; `f` is what freeze returned.
   RM.thaw = function (o, f) {
     const R = new RM.Race(o), L = R.track.L, copy = v => JSON.parse(JSON.stringify(v)); R.moments = []; R.msgs = f.msgs;
-    const fill = () => { for (const k of RACE) if (f[k] !== undefined) R[k] = copy(f[k]); R.sc = copy(f.sc); R.r.state(f.rng); if (f.erng !== undefined) R.er.state(f.erng); f.cars.forEach((s, i) => { const c = R.cars[i], q = copy(s); delete q.best4; delete q.trail; delete q.next; if (q.tyre && !q.tyre.w) q.tyre = RM.newTyre(q.tyre.c, q.tyre.heat, q.tyre); Object.assign(c, q); if (c.aGap === null) c.aGap = 1e9; if (c.bGap === null) c.bGap = 1e9; c.pD = c.D; c.pn = c.n; c.pp = c.psi; }); };
+    const fill = () => { for (const k of RACE) if (f[k] !== undefined) R[k] = copy(f[k]); R.sc = copy(f.sc); R.r.state(f.rng); if (f.erng !== undefined) R.er.state(f.erng); f.cars.forEach((s, i) => { const c = R.cars[i], q = copy(s); delete q.best4; delete q.trail; delete q.next; if (q.tyre && !q.tyre.w) q.tyre = RM.newTyre(q.tyre.c, q.tyre.heat, q.tyre); Object.assign(c, q); if (!q.lost) c.lost = null; if (c.aGap === null) c.aGap = 1e9; if (c.bGap === null) c.bGap = 1e9; c.pD = c.D; c.pn = c.n; c.pp = c.psi; }); };
     fill(); if (f.road) { R.rub.set(f.road[0]); R.marb.set(f.road[1]); } R.order = f.order.map(id => R.cars[id]); f.cp.forEach((v, i) => { if (v) R.cpT[f.from + i] = Float64Array.from(v); });
     f.cars.forEach((s, i) => { const c = R.cars[i], w = s.trail || []; if (s.best4) c.lastTrace = Float32Array.from(s.best4, v => v / 10); for (let q = 0; q < w.length; q += 2) { const j = (R.node(c.D) - q / 2 + RM.N) % RM.N; c.tT[j] = R.time - w[q] / 100; c.tV[j] = w[q + 1] / 10; } (s.next || []).forEach((v, q) => { c.tV[(R.node(c.D) + 1 + q) % RM.N] = v / 10; }); });
     // Plans are not stored. Let everyone think twice, the second time knowing what the others intend, then put back whatever that changed.

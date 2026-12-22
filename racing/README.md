@@ -25,7 +25,7 @@ A top-down racing management game. You start your own two-car team in a series t
 | `js/office.js` | Screens for founding a team, drivers, pit crew, buildings and the record book |
 | `js/ui.js` | The season: home screen, briefing, results |
 
-Tests: `node --test racing/test/*.test.js` (under a minute). They check acceleration and braking against published F1 figures, run full races while watching for phantom braking, jerky pedals and overlapping cars, check that the field files through the first corners without surging, play whole seasons of development, build a dozen worlds and check their books add up, and cover the start rules, battery boost, tyre damage, the engineer, safety car, damage, penalties, team orders, qualifying, saving, contracts, awards, the start screen, special parts, the two-type tyre rule and the second car.
+Tests: `node --test racing/test/*.test.js` (under a minute). They check acceleration and braking against published F1 figures, run full races while watching for phantom braking, jerky pedals and overlapping cars, check that the field files through the first corners without surging, play whole seasons of development, build a dozen worlds and check their books add up, and cover the start rules, battery boost, tyre damage, the engineer, safety car, damage, penalties, team orders, qualifying, saving, contracts, awards, the start screen, special parts, the two-type tyre rule, the second car, the time breakdown and backups.
 
 ## Start screen and settings
 
@@ -59,7 +59,15 @@ DRS opens within a second of the car ahead, in marked zones; twisty circuits hav
 
 **Mistakes.** Besides the odd slide or spin, drivers get wheelspin or run a little wide a few times a race. It is likelier under pressure, in dirty air, in the wet, on worn tyres and when pushing. They are then slow onto the next straight, so a car close behind can pass. Cars run side by side through corners, each keeping to its own half of the road.
 
+**Both cars in together.** The second car waits behind the first at the box, which costs 5 to 18 seconds. Pit walls bring one of them in a lap earlier when they can, and the pit box warns you when your own orders would cause it.
+
+**Where you won and lost time.** After each race, each of your cars is compared with the winner, the car ahead or your other car, and the gap is split by cause: grid place, car, driver, tyres, fuel weight, orders, other cars, mistakes, pit stops, safety car and penalties. `js/gaps.js` compares every step of the race with a clean lap of the same piece of road, so the parts always add up to the real gap. Pit stops, safety cars, traffic and penalties are timed; the car, driver, tyres and fuel are worked out from the same formulas that drive the cars. About 2.5 s of a typical 40 s gap stays under "Everything else".
+
 **How the races come out**, over 120 simulated weekends: the quickest car wins 44% (48% in the dry, 33% in the wet), with about 65 passes, 2.5 touches and 1.2 retirements a race. A safety car comes out in about one race in four.
+
+## Backing up a career
+
+*Back up or load* on the start screen saves the career, and any race in progress, to a file, or copies it as text. Either can be loaded on any device. A copy is checked before it is let in: damaged or foreign files are refused, and text in them cannot carry code on to the page (`js/backup.js`). In a Claude artifact, saving a file needs the page's `downloads` capability; where that is missing the button is hidden and copying as text is offered instead.
 
 ## The world
 

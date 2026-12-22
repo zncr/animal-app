@@ -12,7 +12,7 @@
 <body>
 <main id="menu" class="screen" data-view="main" hidden>
   <header><h1>Pit wall manager</h1></header>
-  <nav aria-label="Start"><button id="mGo" class="main" hidden></button><button id="mNew">New career</button><button id="mReset" hidden>Reset career</button><button id="mSet">Settings</button><button id="mHelp">How to play</button></nav>
+  <nav aria-label="Start"><button id="mGo" class="main" hidden></button><button id="mNew">New career</button><button id="mKeep">Back up or load</button><button id="mReset" hidden>Reset career</button><button id="mSet">Settings</button><button id="mHelp">How to play</button></nav>
   <section id="mPane"></section>
 </main>
 
@@ -100,7 +100,7 @@
 
 <main id="result" class="screen" hidden>
   <header class="bar"><h1 id="fName"></h1><button id="next" class="main">Continue</button></header>
-  <section class="band"><p id="fSum" class="lead"></p><p id="fDeal" class="lead"></p><p id="fCost" class="lead"></p><p id="fNews" class="lead"></p><p id="fEng" class="lead"></p><section id="fUp" hidden></section><section id="fReel" hidden><h2>Watch again</h2><div id="fMoments" class="moments"></div></section><div class="scroll"><table id="fTab"></table></div></section>
+  <section class="band"><p id="fSum" class="lead"></p><p id="fDeal" class="lead"></p><p id="fCost" class="lead"></p><p id="fNews" class="lead"></p><p id="fEng" class="lead"></p><section id="fUp" hidden></section><section id="fGap" hidden></section><section id="fReel" hidden><h2>Watch again</h2><div id="fMoments" class="moments"></div></section><div class="scroll"><table id="fTab"></table></div></section>
 </main>
 <script src="js/physics.js"></script>
 <script src="js/track.js"></script>
@@ -111,6 +111,7 @@
 <script src="js/control.js"></script>
 <script src="js/quali.js"></script>
 <script src="js/engineer.js"></script>
+<script src="js/gaps.js"></script>
 <script src="js/weather.js"></script>
 <script src="js/develop.js"></script>
 <script src="js/people.js"></script>
@@ -120,6 +121,7 @@
 <script src="js/sound.js"></script>
 <script src="js/pitwall.js"></script>
 <script src="js/office.js"></script>
+<script src="js/backup.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

@@ -57,6 +57,7 @@
       ['Factory', 'Share your people out over six areas. Upgrades arrive by themselves and some fail. More people make them sooner and likelier.'],
       ['Special parts', 'Now and then a team finds a gap in the rules and is a step ahead. Put people on copying it, and you have it in about five races. Work on next year\'s car raises your own chance of finding one.'],
       ['New rules', 'They come in season 3 and every third season after it. Everyone starts again, and early work on the new car counts for most.'],
+      ['Where the time went', 'After every race, each car\'s gap to the winner, the car ahead or your other car is split into what caused it. Look there first when you wonder what to change.'],
       ['Money', 'Results and sponsors pay for people, drivers and buildings. What people cost counts towards the cost cap, and going over it brings a fine and lost points.'],
       ['Rain radar', 'Shows real showers moving with the wind. The forecast gets surer as rain gets closer.']]]
   ];
@@ -64,9 +65,10 @@
 
   /* ---------- the screen ---------- */
   /* `app` is what the season file lends it: career() describes the saved career or returns null, and
-   * show, carryOn, begin and wipe do what their buttons say. */
+   * show, carryOn, begin and wipe do what their buttons say. copy() packs the career up, peek(q) describes
+   * a copy and put(q) makes it the career, or returns false and changes nothing. */
   RM.menu = function (app) {
-    const $ = id => document.getElementById(id), M = {}; let view = 'main';
+    const $ = id => document.getElementById(id), M = {}; let view = 'main', found = null, note = '', packed = null, short = '', saver;      // found: a copy that has been read; saver: how a file is saved here, null if it cannot be
     const seasons = n => n === 1 ? '1 season' : n + ' seasons', title = (t, back) => `<header><h2 tabindex="-1">${t}</h2>${back ? '<button data-to="main" class="back">Back</button>' : ''}</header>`;
     const PAGES = {
       main(c) {
@@ -75,6 +77,10 @@
       },
       new: c => `${title('Start a new career?', true)}<p class="lead">You will found a new team in a new world with its own history. It takes the place of ${c.team}, your career of ${seasons(c.seasons)}.</p><p>${c.team} stays saved until you press the start button on the next page, so you can still turn back there.</p><p class="row"><button id="mNewYes" class="main">New career</button><button data-to="main">Keep ${c.team}</button></p>`,
       reset: c => `${title('Reset your career?', true)}<p class="lead">This deletes ${c.team} for good: ${seasons(c.seasons)} of results, the money, both drivers, the factory and the record book${c.lap ? `, and the race saved on lap ${c.lap}` : ''}.</p><p>Your settings stay as they are. A reset cannot be undone.</p><p class="row"><button id="mResetYes" class="main">Delete ${c.team}</button><button data-to="main">Keep ${c.team}</button></p>`,
+      backup: c => `${title(c ? 'Back up or load' : 'Load a career', true)}${c ? `<section class="setting"><h3>Keep a copy</h3><p>Your career is stored in this browser only. With a copy you can get it back if that is ever cleared, or carry on with it on another device.${c.lap ? ` The race saved on lap ${c.lap} goes with it.` : ''}</p><p class="row"><button id="bSave" class="main">Save to a file</button><button id="bCopy">Copy as text</button></p><p id="bSaid" class="note" role="status"></p><textarea id="bText" rows="4" readonly hidden aria-label="Your career as text"></textarea></section>` : ''}<section class="setting"><h3>Load a copy</h3><p>Choose a file you saved, or paste a career you copied as text. You will see what is in it before anything changes.</p><p class="row"><label class="btn">Choose a file<input type="file" id="bFile"></label></p><label for="bPaste" class="note">Copied text</label><textarea id="bPaste" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><p class="row"><button id="bRead">Read the text</button></p><p id="bErr" class="k-bad" role="alert"></p></section>`,
+      load(c) {
+        const q = app.peek(found), day = new Date(found.saved); return `${title(`Load ${q.team}?`, true)}<p class="lead">Season ${q.season}, ${q.over ? 'finished' : `race ${q.race} of ${q.races}`}${q.lap ? `, saved on lap ${q.lap}` : ''}, with ${q.debt ? `a debt of ${q.money}` : `${q.money} in the bank`}.${isNaN(day) ? '' : ` The copy was made on ${day.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}.`}</p>${c ? `<p>It takes the place of ${c.team}, your career of ${seasons(c.seasons)}. Save a copy of ${c.team} first if you may want it back.</p>` : ''}<p class="row"><button id="mLoadYes" class="main">Load ${q.team}</button><button data-to="${c ? 'main' : 'backup'}">${c ? `Keep ${c.team}` : 'Not now'}</button></p>`;
+      },
       settings(c) {
         return title('Settings', true) + WHAT.map(w => `<section class="setting"><h3 id="set-${w[0]}">${w[1]}</h3><div class="seg" role="group" aria-labelledby="set-${w[0]}" data-set="${w[0]}">${CHOICES[w[0]].map((q, i) => `<button data-i="${i}" aria-pressed="${RM.settings[w[0]] === q[0]}">${q[1]}${q[2] ? `<small>${q[2]}</small>` : ''}</button>`).join('')}</div>${w[2] ? `<p class="note">${w[2]}</p>` : ''}${w[0] === 'laps' && c && c.fixed && c.fixed !== RM.settings.laps ? `<p class="note"><b>Race ${c.race} stays at ${c.fixed} laps, because its qualifying is done.</b></p>` : ''}</section>`).join('');
       },
@@ -85,21 +91,34 @@
       const g = cv.getContext('2d'); g.scale(d, d); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, h - 10); g.lineTo(w, h - 10); g.stroke(); g.translate(w / 2, h / 2 - 3); g.scale(k, k); RM.drawCar(g, { tyre: { c: 'S' }, id: 0 }, { col: c ? c.col : '#d3122a', alt: c ? c.alt : '#f4f2ec' }, null);
     }
     function draw(focus) {
-      const c = app.career(), has = !!c; if (!has && (view === 'new' || view === 'reset')) view = 'main';
+      const c = app.career(), has = !!c; if (!has && (view === 'new' || view === 'reset')) view = 'main'; if (view === 'load' && !found) view = 'backup';
       $('menu').dataset.view = view; $('mGo').hidden = $('mReset').hidden = !has; $('mNew').classList.toggle('main', !has); $('mGo').innerHTML = `Continue career${has ? `<small>${c.lap ? `Race ${c.race} is saved on lap ${c.lap}` : `Season ${c.season}, ${c.over ? 'finished' : `race ${c.race} of ${c.races}`}`}</small>` : ''}`;
-      for (const [id, v] of [['mNew', 'new'], ['mReset', 'reset'], ['mSet', 'settings'], ['mHelp', 'help']]) $(id).setAttribute('aria-expanded', view === v);
-      $('mPane').innerHTML = PAGES[view](c); if (view === 'main') car(c); if (focus) { const h = $('mPane').querySelector('h2'); if (h) h.focus({ preventScroll: true }); root.scrollTo(0, 0); }
+      for (const [id, v] of [['mNew', 'new'], ['mKeep', 'backup'], ['mReset', 'reset'], ['mSet', 'settings'], ['mHelp', 'help']]) $(id).setAttribute('aria-expanded', view === v);
+      $('mKeep').textContent = has ? 'Back up or load' : 'Load a career'; $('mPane').innerHTML = PAGES[view](c); if (view === 'main') { car(c); if (note) { $('mPane').querySelector('header').insertAdjacentHTML('afterend', '<p class="k-good" role="status"></p>'); $('mPane').querySelector('.k-good').textContent = note; note = ''; } } if (view === 'backup' && has) ready(); if (focus) { const h = $('mPane').querySelector('h2'); if (h) h.focus({ preventScroll: true }); root.scrollTo(0, 0); }
     }
-    const go = v => { const was = view; view = v; draw(v !== 'main'); if (v === 'main' && was !== 'main') { const b = $({ new: 'mNew', reset: 'mReset', settings: 'mSet', help: 'mHelp' }[was]); if (b && !b.hidden) b.focus(); } };
+    const go = v => { const was = view; view = v; draw(v !== 'main'); if (v === 'main' && was !== 'main') { const b = $({ new: 'mNew', backup: 'mKeep', load: 'mKeep', reset: 'mReset', settings: 'mSet', help: 'mHelp' }[was]); if (b && !b.hidden) b.focus(); } };
     // Making a world takes a moment, so say so first.
     const begin = () => { $('mNew').disabled = true; $('mPane').innerHTML = `${title('Setting up the world')}<p class="lead" role="status">99 seasons are being raced before you arrive.</p>`; $('menu').dataset.view = 'wait'; setTimeout(() => { $('mNew').disabled = false; view = 'main'; app.begin(); }, 60); };
+    /* Backing up. Inside Claude a page may only save files with the viewer's help, and in some places not at
+     * all; opened on its own, the game saves them like any other page. Copying as text works everywhere. */
+    const claude = root.claude; if (!claude) saver = q => { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([q.data], { type: 'application/json' })); a.href = u; a.download = q.filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); return Promise.resolve(); };
+    else if (typeof claude.use !== 'function') saver = null; else Promise.resolve(claude.use('downloads')).catch(() => null).then(d => { saver = d ? q => d.save(q) : null; offer(); });
+    const offer = () => { const a = $('bSave'), b = $('bCopy'); if (a) { a.hidden = !saver; b.classList.toggle('main', !saver); } }, said = (t, sour) => { const p = $('bSaid'); if (p) { p.textContent = t; p.className = sour ? 'k-bad' : 'note'; } };
+    // Pack the career before a button is pressed, because browsers only allow saving and copying at the moment of the press.
+    const ready = () => { offer(); packed = app.copy(); short = packed.text; const was = packed; RM.squeeze(packed.text).then(t => { if (packed === was) short = t; }, () => { /* the long form will do */ }); };
+    const keep = () => { said('Saving'); saver({ filename: packed.file, data: packed.text }).then(() => said(`Saved as ${packed.file}. Keep it somewhere you can find again.`), e => { const k = e && e.code; if (k === 'declined') return said('Not saved.'); if (k === 'rate_limited') return said('Something else is being saved. Try again in a moment.', true); saver = null; offer(); said('Files cannot be saved here. Use “Copy as text”, then paste it into a note or an email to yourself.', true); }); };
+    const copy = () => { const byHand = () => { const t = $('bText'); if (!t) return; t.hidden = false; t.value = short; t.focus(); t.select(); said('Select all of this text and copy it, then paste it somewhere safe.'); }, c = root.navigator.clipboard; if (!c) return byHand(); try { c.writeText(short).then(() => said('Copied. Paste it into a note or an email to yourself.'), byHand); } catch (e) { byHand(); } };
+    const read = async get => { const err = $('bErr'); err.textContent = ''; try { const q = RM.readCareer(await RM.expand(await get())); app.peek(q); found = q; if (view === 'backup') go('load'); } catch (e) { if (err.isConnected) err.textContent = e instanceof Error && /\.$/.test(e.message) ? e.message : 'That file could not be read.'; } };
+    const load = () => { const q = found, name = app.peek(q).team; found = null; if (app.put(q)) { note = `${name} is loaded.`; view = 'main'; app.show(); draw(true); } else { view = 'backup'; draw(true); $('bErr').textContent = 'This copy could not be opened, so nothing was changed.'; } };
+    $('menu').addEventListener('change', e => { const f = e.target.id === 'bFile' && e.target.files[0]; if (f) { read(() => f.size > 2e7 ? Promise.reject(new Error('That file is far too big to be a career.')) : f.text()); e.target.value = ''; } });
+
     M.open = v => { view = v || 'main'; app.show(); draw(!!v); };
     M.redraw = () => draw(false);
     $('menu').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return; const s = b.parentElement.dataset.set;
       if (s) { RM.choose(s, CHOICES[s][b.dataset.i][0]); draw(false); const n = $('mPane').querySelector(`[data-set="${s}"] [data-i="${b.dataset.i}"]`); if (n) n.focus({ preventScroll: true }); }
       else if (b.dataset.to) go(b.dataset.to); else if (b.id === 'mGo') app.carryOn(); else if (b.id === 'mNew') app.career() ? go('new') : begin(); else if (b.id === 'mNewYes') begin();
-      else if (b.id === 'mReset') go('reset'); else if (b.id === 'mResetYes') { app.wipe(); view = 'main'; draw(true); } else if (b.id === 'mSet') go('settings'); else if (b.id === 'mHelp') go('help');
+      else if (b.id === 'mKeep') go('backup'); else if (b.id === 'bSave') keep(); else if (b.id === 'bCopy') copy(); else if (b.id === 'bRead') { const t = $('bPaste').value; if (t.trim()) read(() => t); else $('bErr').textContent = 'Paste the text into the box first.'; } else if (b.id === 'mLoadYes') load(); else if (b.id === 'mReset') go('reset'); else if (b.id === 'mResetYes') { app.wipe(); view = 'main'; draw(true); } else if (b.id === 'mSet') go('settings'); else if (b.id === 'mHelp') go('help');
     });
     $('menu').addEventListener('keydown', e => { if (e.key === 'Escape' && view !== 'main') go('main'); });
     root.addEventListener('resize', () => { if (!$('menu').hidden && view === 'main') car(app.career()); });

@@ -41,19 +41,35 @@
   const rankOf = i => { if (S.round) return standings().teams.findIndex(q => q.i === i) + 1; return tracks[0] ? RM.paceRank(tracks[0])[i] : i + 1; };
   const nameOf = k => (S.P.people[k] || { name: k }).name;
 
-  function makeTracks() {                                      // one circuit per frame so the page stays alive, the next race first
-    const my = ++gen; tracks = []; const r = RM.rng(S.seed), mix = () => { const a = [0, 1, 2, 3, 4]; for (let i = 4; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  /* Long sums are done in small pieces, so that buttons and pictures keep working on a slow phone. While
+   * a race is on they get a sliver of each moment, and while drivers are practising they wait. Circuits
+   * for later races (`later`) also wait for the practice done ahead of time. */
+  const slices = (it, alive, then, later) => { const go = () => { if (!alive()) return; const wait = learning ? it !== learning : later && early && early.on; if (!wait) { const end = performance.now() + (screen === 'race' ? 4 : 22); do { const q = it.next(); if (q.done) return then(q.value); } while (performance.now() < end); } setTimeout(go, wait ? 120 : screen === 'race' ? 20 : 0); }; setTimeout(go, 0); };
+  let learning = null, early = null;                           // the practice being waited for, and practice done ahead of time
+
+  function makeTracks() {                                      // the next race first, then the ones after it
+    const my = ++gen; tracks = []; early = null; const r = RM.rng(S.seed), mix = () => { const a = [0, 1, 2, 3, 4]; for (let i = 4; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const st = mix(), th = mix(), more = a => { const b = mix(); if (b[0] === a[4]) b.push(b.shift()); return a.concat(b); }, ST = more(st), TH = more(th), themes = ['parkland', 'desert', 'coast', 'autumn', 'highland'];
-    const now = Math.min(S.rounds - 1, S.round), order = [now]; for (let i = 0; i < S.rounds; i++) if (i !== now) order.push(i);
+    const now = Math.min(S.rounds - 1, S.round), order = [now], rest = Array.from({ length: S.rounds }, (_, i) => i).filter(i => i !== now); order.push(...S.cal ? rest.filter(i => i > now).concat(rest.filter(i => i < now)) : rest);      // without a calendar the names depend on the order they are made in
     const next = q => {
-      if (my !== gen) return; if (q === order.length) { if (!S.cal) { S.cal = tracks.map((t, k) => ({ n: t.name, s: t.seed, st: ST[k], th: TH[k], from: yr(), old: 1 })); save(); } if (screen === 'home') { develop(); if (page === 'book') O.book(); } return; } const i = order[q]; const c = S.cal && S.cal[i]; tracks[i] = c ? RM.makeTrack(c.s, RM.circuitOpts(c)) : RM.makeTrack((S.seed + i * 7919) >>> 0, { style: ST[i], theme: themes[TH[i]], old: true });
-      const C = c && RM.circuitRecord(S.W, c); if (C && C.rec && !C.rec.t) C.rec.t = RM.lapRecord(C.rec, tracks[i]);
-      if (!c) for (let k = 0; k < S.rounds; k++) if (k !== i && tracks[k] && tracks[k].name === tracks[i].name) tracks[i].name = tracks[i].name + ' Park';
-      calendar(); if (!q) { setGoal(); if (screen === 'home') { develop(); offices(); startDemo(); } } setTimeout(next, 20, q + 1);
+      if (my !== gen) return; if (q === order.length) { if (!S.cal) { S.cal = tracks.map((t, k) => ({ n: t.name, s: t.seed, st: ST[k], th: TH[k], from: yr(), old: 1 })); save(); } if (screen === 'home') { develop(); if (page === 'book') O.book(); } return; }
+      const i = order[q], c = S.cal && S.cal[i]; slices(c ? RM.trackSteps(c.s, RM.circuitOpts(c)) : RM.trackSteps((S.seed + i * 7919) >>> 0, { style: ST[i], theme: themes[TH[i]], old: true }), () => my === gen, t => {
+        tracks[i] = t; const C = c && RM.circuitRecord(S.W, c); if (C && C.rec && !C.rec.t) C.rec.t = RM.lapRecord(C.rec, t);
+        if (!c) for (let k = 0; k < S.rounds; k++) if (k !== i && tracks[k] && tracks[k].name === t.name) t.name = t.name + ' Park';
+        calendar(); if (!q) { setGoal(); if (screen === 'home') { develop(); offices(); startDemo(); } } next(q + 1);
+      }, q > 0);
     };
-    calendar(); setTimeout(next, 30, 0);
+    calendar(); next(0);
   }
-  function setGoal() { if (S.goal || S.round || !S.founded) return; const n = Math.max(1, RM.paceRank(tracks[0])[S.team] - 1); S.goal = { n, pay: Math.round(6 + n * 0.6) }; save(); }
+  /* The next race's practice starts while you are still on the home screen. A line only counts if the driver
+   * and the car are still the same when the weekend begins. */
+  const carOf = e => JSON.stringify([e.skill, RM.carSpec(RM.CARS[e.team], 38, 1)]);
+  function* practiceAll(t, seed, A) { for (const e of RM.entrants()) { const s = carOf(e), was = A.lines[e.id]; if (!was || was.s !== s) A.lines[e.id] = { s, line: yield* RM.practiceOf(t, seed, e) }; yield e.id; } }
+  function practiseAhead() {
+    const i = S.round, t = tracks[i], kept = t && fetchKey(LINES); if (!t || !S.founded || over() || learning || (kept && kept.key === lineKey(i)) || (early && early.t === t && early.on)) return;
+    if (!early || early.t !== t) early = { t, lines: [] }; const A = early; A.on = true; slices(practiceAll(t, S.seed + i, A), () => early === A && screen === 'home' ? true : (A.on = false), () => { A.on = false; });
+  }
+  function setGoal() { if (S.goal || S.round || !S.founded || !tracks[0]) return; const n = Math.max(1, RM.paceRank(tracks[0])[S.team] - 1); S.goal = { n, pay: Math.round(6 + n * 0.6) }; save(); }
 
   /* ---------- home ---------- */
   // What has happened at a circuit before, for the calendar and the briefing.
@@ -135,11 +151,11 @@
     save(); develop(); $('purse').innerHTML = `<b>${m1(S.money)}</b> in the bank`; O.works(); const f = again && $('devel').querySelector(again); if (f && !f.disabled) f.focus({ preventScroll: true });
   };
   function startDemo() {                                       // a real race, run by the AI, behind the title
-    const t = tracks[Math.min(S.rounds - 1, S.round)]; if (!t) return;
+    const t = tracks[Math.min(S.rounds - 1, S.round)]; if (!t) return; if (!demoView.cv.clientWidth) return practiseAhead();      // small phones hide the picture on the other pages
     const r = RM.rng(S.seed), E = RM.entrants(), lines = E.map(() => t.line);
-    demo = new RM.Race({ track: t, lines, laps: 40, seed: S.seed, grid: E.map(e => e.id).sort(() => r() - 0.5), weather: { rain: () => 0, chance: () => 0 }, playerTeam: -1, start: Object.fromEntries(E.map(e => [e.id, { tyre: 'M', fuelLaps: 9 }])) });
-    for (let i = 0; i < 620; i++) demo.step();
-    demoView.set(demo); demoView.zoom = innerWidth < 700 ? 6 : 9; demoView.showPlan = false;
+    const D = new RM.Race({ track: t, lines, laps: 40, seed: S.seed, grid: E.map(e => e.id).sort(() => r() - 0.5), weather: { rain: () => 0, chance: () => 0 }, playerTeam: -1, start: Object.fromEntries(E.map(e => [e.id, { tyre: 'M', fuelLaps: 9 }])) });
+    demoView.set(D); demoView.zoom = innerWidth < 700 ? 6 : 9; demoView.showPlan = false; demo = D; D.lead = true;
+    slices((function* () { for (let q = 0; q < 620; q++) { D.step(); yield; } })(), () => demo === D, () => { D.lead = false; practiseAhead(); });      // the first half minute, before there is anything to look at
   }
   const demoView = new RM.View($('demo'));
 
@@ -165,8 +181,9 @@
   function learn(then) {
     const i = S.round, me = cur, t = cur.t, key = lineKey(i), kept = fetchKey(LINES), done = () => { me.ready = true; if (then) return then(); $('prac').querySelector('p').textContent = 'Every driver has worked out their own line.' + (S.run && S.P.people[S.run.key] ? ` ${S.P.people[S.run.key].name} drove in place of ${S.P.people[S.P.seats[S.team * 2 + S.run.seat]].name}, who starts the weekend a little rusty.` : ''); $('pracP').hidden = true; stage(true); };
     if (kept && kept.key === key) { me.lines = RM.unpackLines(t, kept.lines); return done(); }
-    const it = RM.practiceSession(t, S.seed + i); let n = 0; $('pracP').hidden = false; $('pracP').value = 0; $('pracT').textContent = 'Drivers are heading out.';
-    const tick = () => { if (cur !== me) return; const q = it.next(); if (q.done) { store(LINES, { key, lines: RM.packLines(me.lines) }); return done(); } me.lines[q.value.id] = q.value.line; n++; $('pracP').value = n; $('pracT').textContent = `${RM.entrants()[q.value.id].name} has found a line: ${pace(q.value.line.time)}. ${20 - n} drivers still learning the circuit.`; setTimeout(tick, 12); }; setTimeout(tick, 50);
+    if (!early || early.t !== t) early = { t, lines: [] }; const A = early, all = practiceAll(t, S.seed + i, A); let n = 0; $('pracP').hidden = false; $('pracP').value = 0; $('pracT').textContent = 'Drivers are heading out.';
+    const it = learning = (function* () { for (const id of all) { if (id !== undefined) { me.lines[id] = A.lines[id].line; n++; $('pracP').value = n; $('pracT').textContent = `${RM.entrants()[id].name} has found a line: ${pace(me.lines[id].time)}. ${20 - n} drivers still learning the circuit.`; } yield; } })();
+    const stop = () => { if (learning === it) learning = null; }; slices(it, () => cur === me || stop(), () => { stop(); early = null; store(LINES, { key, lines: RM.packLines(me.lines) }); done(); });
   }
   function stage(ready) {                                      // before qualifying, or between it and the race
     const E = RM.entrants(), g = cur.grid; $('start').disabled = !ready; $('start').textContent = g ? 'Start race' : 'Go to qualifying'; $('bStart').hidden = !ready; if (g) lineUp(); setupCards(); $('bNoGrid').hidden = !!g;
@@ -284,8 +301,10 @@
   /* ---------- wiring ---------- */
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; requestAnimationFrame(frame);
-    if (screen === 'home' && demo && scrollY < innerHeight) { acc = Math.min(acc + (RM.calm ? 0 : dt), 0.3); while (acc >= RM.DT) { demo.step(); acc -= RM.DT; } demoView.draw(acc / RM.DT, dt, demo.order[Math.min(6, demo.order.length - 1)].id, innerWidth < 700 ? null : { l: 420 }); if (demo.phase === 'over') startDemo(); }
-    else if (screen === 'race') P.frame(dt);
+    if (screen === 'home' && demo && !demo.lead && scrollY < innerHeight && demoView.cv.clientWidth) {
+      acc = Math.min(acc + (RM.calm ? 0 : dt), 0.3); while (acc >= RM.DT) { demo.step(); acc -= RM.DT; } demoView.draw(acc / RM.DT, dt, demo.order[Math.min(6, demo.order.length - 1)].id, innerWidth < 700 ? null : { l: 420 }); if (demo.phase === 'over') startDemo();
+    } else if (screen === 'home' && !demo && tracks[Math.min(S.rounds - 1, S.round)] && demoView.cv.clientWidth) startDemo();
+    else if (screen === 'race') { if (demo) { demo = null; demoView.rest(); } P.frame(dt); }
   }
   $('go').onclick = () => over() ? nextSeason() : savedRace() ? resume() : briefing(); $('again').onclick = () => { store(RACE, null); S.grid = null; save(); briefing(); };
   $('back').onclick = () => { cur = null; home(); }; $('start').onclick = () => cur.grid ? enter(new RM.Race(raceOpts())) : qualify(); $('next').onclick = () => { P.close(); lastRace = null; cur = null; home(); startDemo(); };

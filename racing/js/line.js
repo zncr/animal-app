@@ -17,7 +17,13 @@
     return 2 * (ax * by - ay * bx) / Math.sqrt((ax * ax + ay * ay) * (bx * bx + by * by) * (cx * cx + cy * cy));
   };
 
-  RM.practice = function (t, n0, car, opts) {
+  // Work that is written to pause now and then, done in one go.
+  RM.inOneGo = it => { for (;;) { const q = it.next(); if (q.done) return q.value; } };
+  RM.practice = (t, n0, car, opts) => RM.inOneGo(RM.practising(t, n0, car, opts));
+  // One driver's practice: a first guess of their own, then as good a line as they find in their own car.
+  RM.practiceOf = (track, seed, e) => { const wide = RM.rng(seed * 31 + e.id * 977).range(0.88, 1); return RM.practising(track, track.seedLine.n.map(n => n * wide), RM.carSpec(RM.CARS[e.team], 38, 0.985 * RM.driverGrip(e.skill)), { rounds: 5, shy: 0.25 * (1 - e.skill) }); };
+  // The same as RM.practice in small pieces, a few milliseconds each, so that a page can carry on in between.
+  RM.practising = function* (t, n0, car, opts) {
     const o = Object.assign({ rounds: 5, shy: 0 }, opts), lim = t.lim.map(v => v - o.shy);      // shy: how far this driver stays from the edge of the road
     const n = Float64Array.from(n0), x = new Float64Array(N), y = new Float64Array(N), k = new Float64Array(N), ds = new Float64Array(N);
     const E = new Float64Array(N), F = new Float64Array(N), C = new Float64Array(N), V = t.kv, Z = t.sl;
@@ -36,9 +42,9 @@
       for (let i = 0; i < N; i++) E[i] = C[i] = corner(k[i], B[i]);
       for (let q = 2 * N - 1; q >= 0; q--) { const i = q & M, j = (i + 1) & M; E[i] = C[i]; if (C[i] > E[j]) { const w = slow(E[j], k[j], B[j], GZ[j], ds[i]); if (w < C[i]) E[i] = w; } }
       F.set(E); for (let q = 0; q < 2 * N; q++) { const i = q & M, j = (i + 1) & M, w = gain(F[i], k[i], B[i], GZ[i], ds[i]); F[j] = w < E[j] ? w : E[j]; }
-      let s = 0; for (let i = 0; i < N; i++) { const j = (i + 1) & M; s += cst[i] = cost(F[i], F[j], k[i], k[j], ds[i]); } return s;
+      for (let i = 0; i < N; i++) { const j = (i + 1) & M; cst[i] = cost(F[i], F[j], k[i], k[j], ds[i]); }
     };
-    let total = full();
+    full();
     // what a change would give, worked out beside the accepted line and copied over only if it is quicker
     const n2 = new Float64Array(N), x2 = new Float64Array(N), y2 = new Float64Array(N), k2 = new Float64Array(N), d2 = new Float64Array(N), E2 = new Float64Array(N), F2 = new Float64Array(N), C2 = new Float64Array(N), t2 = new Float64Array(N);
     const step = {}, bump = {};
@@ -65,22 +71,18 @@
       { const i = hi & M, o = (hi + 1) & M; cst[i] = cost(F[i], F[o], k[i], k[o], ds[i]); }
       return old - now;
     };
-    const run = round => {
-      for (const h of o.bumps || [18, 10, 6, 4]) {
-        const gap = Math.max(2, h >> 1);
-        for (let i = (round * 3) % gap; i < N; i += gap) {
-          const id = h * 4096 + i; let d = step[id] ?? (step[id] = h > 10 ? 1.2 : 0.5);
-          let g = attempt(i, h, d); if (!g) { d = -d; g = attempt(i, h, d); }
-          if (g) { total -= g; let z = 0; while (z++ < 4 && (g = attempt(i, h, d))) total -= g; step[id] = d * 1.25; } else step[id] = d * 0.45;
-        }
+    const run = (round, h) => {                                // bumps of one width, all the way round
+      const gap = Math.max(2, h >> 1);
+      for (let i = (round * 3) % gap; i < N; i += gap) {
+        const id = h * 4096 + i; let d = step[id] ?? (step[id] = h > 10 ? 1.2 : 0.5), g = attempt(i, h, d); if (!g) { d = -d; g = attempt(i, h, d); }
+        if (g) { let z = 0; while (z++ < 4 && attempt(i, h, d)); step[id] = d * 1.25; } else step[id] = d * 0.45;
       }
-      total = full();
     };
     const out = () => {
       let time = 0; for (let i = 0; i < N; i++) time += ds[i] / ((F[i] + F[(i + 1) & M]) / 2);
       return { n, x, y, k, ds, kv: V, sl: Z, v: F, env: E, time, L: ds.reduce((p, q) => p + q, 0) };
     };
-    for (let q = 0; q < o.rounds; q++) run(q);
+    for (let q = 0; q < o.rounds; q++) { for (const h of o.bumps || [18, 10, 6, 4]) { run(q, h); yield; } full(); }
     return out();
   };
 

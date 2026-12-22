@@ -278,7 +278,9 @@
     return out;
   }
 
-  RM.makeTrack = function (seed, opts) {
+  RM.makeTrack = (seed, opts) => RM.inOneGo(RM.trackSteps(seed, opts));
+  // The same in small pieces, so that a page can carry on in between.
+  RM.trackSteps = function* (seed, opts) {
     opts = opts || {};
     const r = RM.rng(seed), st = STYLES[(opts.style ?? Math.floor(r() * STYLES.length)) % STYLES.length];
     const theme = opts.theme || r.pick(THEMES), target = r.range(88, 93);
@@ -291,11 +293,11 @@
         t = buildCentre(P, R, f, width); if (!t) break;
         widen(t, old); const l = solveLine(t, t.minus, t.lim, 1), raw = RM.lapSim(t, l, RM.refCar()).time; lap = raw * gain;
         if (Math.abs(lap - target) < 0.5) {
-          const p = RM.practice(t, l.n, RM.refCar(), { rounds: 5 }), real = p.time; v = p.v;
+          const p = yield* RM.practising(t, l.n, RM.refCar(), { rounds: 5 }), real = p.time; v = p.v;
           lap = real; if (Math.abs(real - target) < 0.9) break;
           gain = real / raw;
         }
-        f *= Math.pow(target / lap, 1.35);
+        f *= Math.pow(target / lap, 1.35); yield;
       }
       if (!t || Math.abs(lap - target) > 1 || t.straight < 620 || !clear(t)) continue;
       const corners = findCorners(t);
@@ -310,7 +312,7 @@
         [t.x[i], t.y[i]] = [t.x[i] * c - t.y[i] * s, t.x[i] * s + t.y[i] * c];
         [t.nx[i], t.ny[i]] = [t.nx[i] * c - t.ny[i] * s, t.nx[i] * s + t.ny[i] * c];
       }
-      hills(t, seed, theme); finalise(t, corners, st, r, old);
+      hills(t, seed, theme); yield* finalise(t, corners, st, r, old);
       Object.assign(t, { seed, theme, style: st, name: opts.name || r.pick(NAMES[theme]) });
       return t;
     }
@@ -334,17 +336,17 @@
     const lo = Math.min(...t.z); t.z = t.z.map(v => v - lo); t.climb = Math.max(...t.z); t.land = (x, y) => raw(x, y) * lift * k;
   }
 
-  function finalise(t, corners, st, r, old) {
+  function* finalise(t, corners, st, r, old) {
     // how fast the road itself turns between nodes, for cars steering relative to it
     t.kr = new Float64Array(N); for (let i = 0; i < N; i++) { const j = (i + 1) % N, a = Math.atan2(t.nx[i] * t.ny[j] - t.ny[i] * t.nx[j], t.nx[i] * t.nx[j] + t.ny[i] * t.ny[j]); t.kr[i] += a / t.ds / 2; t.kr[j] += a / t.ds / 2; }
     t.corners = corners; t.abrasion = st.abrasion * r.range(0.95, 1.06);
     const ref = RM.refCar(); let best = null;
     for (const lam of [0.3, 1, 2.5, 5]) {
       const l = solveLine(t, t.minus, t.lim, lam), q = RM.lapSim(t, l, ref);
-      if (!best || q.time < best.q.time) best = { l, q };
+      if (!best || q.time < best.q.time) best = { l, q }; yield;
     }
     t.curveTime = best.q.time; t.seedLine = best.l;                   // least-curvature line, before anyone practises
-    const l = RM.practice(t, best.l.n, ref, { rounds: 5 }); best = { l, q: RM.lapSim(t, l, ref) };
+    const l = yield* RM.practising(t, best.l.n, ref, { rounds: 5 }); best = { l, q: RM.lapSim(t, l, ref) };
     t.line = best.l; t.ref = best.q; t.centreTime = RM.lapSim(t, finishLine(t, new Float64Array(N)), ref).time;
     t.lapTime = best.q.time;
     // which tyre this circuit works hardest: share of the wear on each corner of the car, 1 is average

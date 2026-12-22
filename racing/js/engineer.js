@@ -13,9 +13,10 @@
       this.judge(); for (const c of this.cars) if (c.player) this.listen(c);
     },
     listen(c) {
-      const q = c.call; if (q && (this.time > q.until || c.state !== 'race' || c.pit || (q.stop && c.order))) { c.call = null; c.callT = this.time; }
+      const q = c.call; if (q && (this.time > q.until || c.state !== 'race' || c.pit || (q.stop && c.order))) { c.call = null; c.callT = this.time; if (q.kind !== 'must' && q.kind !== 'other') (c.deaf || (c.deaf = {}))[q.kind] = c.laps + (q.kind === 'attack' ? 4 : 2); }      // no answer is an answer too: do not ask the same thing again at once
       if ((c.call && c.call.kind === 'must') || c.state !== 'race' || c.pit || this.flag) return;
-      const must = this.must(c); if (!must && (c.call || this.time < this.green + 45 || this.time - (c.callT || -99) < REST)) return;
+      if (c.auto) { const n = this.time > this.green + 45 && this.idea(c); if (n && n.act.pace !== undefined) { c.pace = n.act.pace; this.say(`Engineer: ${n.text.replace(/ Ease off.*| Pushing now.*/, '')} ${c.name} is told to ease off.`, 'info', c); } return; }      // looked after: done, not asked
+      const must = this.must(c) || this.same(c); if (!must && (c.call || this.time < this.green + 45 || this.time - (c.callT || -99) < REST)) return;
       const n = must || this.idea(c); if (!n || (c.deaf && c.deaf[n.kind] > c.laps)) return;
       c.call = Object.assign({ at: this.time, until: this.time + LAST }, n); if (n.claim) this.calls.push(Object.assign({ car: c.id, lap: c.laps + 1, right: null }, n.claim));
       this.say(`Engineer to ${c.name.split(' ')[0]}: ${n.text}`, 'call', c);
@@ -23,8 +24,18 @@
     // No choice about this one: the car will not make another lap.
     must(c) {
       const t = this.track, part = (c.D / t.L) % 1, left = this.laps - c.laps - 1; if (c.auto || c.order || c.D < 0 || left < 1 || part > 0.8) return null;
-      const dry = c.fuel / t.burnLap - (1 - part) < 1.04; if (!dry && !c.flat) return null; const a = this.advice(c), n = (a && (a.nowNext || a.next)) || { tyre: this.wet > 0.45 ? 'W' : this.wet > 0.12 ? 'I' : 'M', laps: left };
+      const dry = c.fuel / t.burnLap - (1 - part) < 1.04; if (!dry && !c.flat) return this.other(c, left); const a = this.advice(c), n = (a && (a.nowNext || a.next)) || { tyre: this.wet > 0.45 ? 'W' : this.wet > 0.12 ? 'I' : 'M', laps: left };
       return { kind: 'must', text: c.flat ? 'You have a puncture. Box this lap.' : `There is no fuel for another lap. Box now for ${low(n.tyre)}.`, sure: 2, stop: true, act: { box: { tyre: n.tyre, laps: n.laps } }, yes: 'Box this lap', no: 'Stay out' };
+    },
+    // The second dry compound: said while a stop still fits, once the fuel would last to the end or time is running out.
+    other(c, left) {
+      if (!RM.needsOther(this, c) || (left > 2 && c.fuel < (left + 0.9) * this.track.burnLap)) return null; const a = this.advice(c), n = a && (a.nowNext || a.next); if (!n || (left > 2 && a.stopIn > 1) || n.tyre === c.tyre.c) return null;
+      return { kind: 'other', text: `You have only used ${low(c.tyre.c)}. Without a second dry compound there is a ${RM.ONE_TYRE} second penalty at the flag. Box ${left > 2 ? 'soon' : 'now'} for ${low(n.tyre)}.`, sure: 2, stop: true, act: { box: { tyre: n.tyre, laps: n.laps } }, yes: 'Box this lap', no: 'Stay out' };
+    },
+    // An order for the same tyre again, with nothing left to put it right later.
+    same(c) {
+      const o = c.order, left = this.laps - c.laps - 1; if (!o || c.auto || o.told || o.tyre !== RM.onlyTyre(c) || o.fuelLaps < left - 0.1) return null; o.told = true; const a = this.advice(c), n = a && (a.nowNext || a.next); if (!n || n.tyre === o.tyre) return null;
+      return { kind: 'same', text: `Those are ${low(o.tyre)} again, and there is a ${RM.ONE_TYRE} second penalty for using only one dry compound. Fit ${low(n.tyre)} instead?`, sure: 2, act: { box: { tyre: n.tyre, laps: n.laps } }, yes: `Fit ${low(n.tyre)}`, no: `Keep ${low(o.tyre)}` };
     },
     // The most pressing thing to say to this car right now, if there is one.
     idea(c) {

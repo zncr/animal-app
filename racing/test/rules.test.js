@@ -24,10 +24,10 @@ test('the road: rubber builds on the line, loose rubber gathers beside it, rain 
 });
 test('engineer: speaks to the player only, acts when told to, and is not always right', () => {
   let calls = 0; const r = RM.rng(2);
-  for (let k = 0; k < 2; k++) { const W = RM.makeWeather(RM.rng(40 + k), 15, t.lapTime), R = race({ laps: 15, seed: 20 + k, weather: W }); R.cars.forEach(c => { if (c.player) c.want = { tyre: 'M', fuelLaps: 7 }; });
+  for (let k = 0; k < 2; k++) { const W = RM.makeWeather(RM.rng(40 + k), 15, t.lapTime), R = race({ laps: 15, seed: 20 + k, weather: W, auto: [] }); R.cars.forEach(c => { if (c.player) c.want = { tyre: 'M', fuelLaps: 7 }; });
     while (R.phase !== 'over' && R.time < 1700) { R.step(); for (const c of R.cars) { if (c.call) assert.ok(c.player && c.call.text && c.call.sure >= 0 && c.call.sure <= 2); if (c.call && R.time - c.call.at > 3) { calls++; const a = c.call.act, yes = r() < 0.5; R.answer(c, yes); assert.equal(c.call, null); if (yes && a.box) assert.equal(c.order.tyre, a.box.tyre); if (yes && a.pace !== undefined) assert.equal(c.pace, a.pace); } } } }
   assert.ok(calls >= 3 && calls < 60, calls + ' calls');
-  for (let k = 0; k < 2; k++) { const R = race({ laps: 15, seed: 80 + k }); let must = 0; while (R.phase !== 'over' && R.time < 1900) { R.step(); for (const c of R.cars) if (c.call && R.time - c.call.at > 3) { if (c.call.kind === 'must') { must++; assert.equal(c.call.sure, 2); } R.answer(c, c.call.kind === 'must'); } }      // stopping only when there is no choice still gets both cars home
+  for (let k = 0; k < 2; k++) { const R = race({ laps: 15, seed: 80 + k, auto: [] }); let must = 0; while (R.phase !== 'over' && R.time < 1900) { R.step(); for (const c of R.cars) if (c.call && R.time - c.call.at > 3) { if (c.call.kind === 'must') { must++; assert.equal(c.call.sure, 2); } R.answer(c, c.call.kind === 'must'); } }      // stopping only when there is no choice still gets both cars home
     assert.ok(must >= 2, must + ' calls to stop'); for (const c of R.cars) if (c.player && c.state !== 'out') assert.ok(c.fuel > 0 && c.laps >= 14, c.code + ' ran dry on lap ' + c.laps); }
 });
 test('awards: every race adds to the tally, and the season has its winners', () => {

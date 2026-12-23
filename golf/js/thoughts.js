@@ -90,6 +90,9 @@
     'The greens have just been cut. It feels rude to walk on them.',
     'Dew on my shoes, a fresh hole and raked bunkers. I shall ruin it presently.', 'They raked the bunkers this morning. I will be the first to visit.');
 
+  // Society days
+  def('lunch', 'food', 5, 999, 'Soup, then pie, then a speech about pie.', 'Lunch with everyone at one long table. This is why we come.', 'I sat next to the treasurer. We had the good pudding.');
+
   // Waiting
   def('onTime', 'happy', 2, 999, 'Booked the {time} and off on time. I may cry.', 'We booked, we came, we teed off. My dentist could learn from this.',
     'Straight on to the tee. I had saved up a moan for nothing.', 'A tee time that means what it says. Whatever next.');

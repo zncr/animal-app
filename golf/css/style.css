@@ -212,3 +212,5 @@ button.main small, .list button.main small { color: #fff; opacity: .95; }
 button.need.do { width: 100%; border: 0; border-radius: 8px; background: none; text-align: left; justify-content: flex-start; font: inherit; padding: 6px 2px; min-height: 44px; color: var(--ink); align-items: center; } button.need.do:hover { background: var(--mist); } button.need.do small { display: block; color: var(--teal); font-weight: 700; } button.need.do .ic { width: 16px; height: 16px; flex: none; }
 .ask { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; } .ask button { text-align: left; }
 .morag { display: flex; gap: 12px; align-items: flex-start; } .morag canvas { width: 72px; height: 72px; flex: none; border-radius: 50%; background: #cfe6e2; border: 2px solid var(--ink); } .morag p { font-size: 16px; line-height: 1.4; margin-top: 3px; }
+/* Society days on the tee sheet. */
+.sheet .soc, .legend .soc { background: var(--pink); color: var(--ink); box-shadow: inset 0 0 0 1.5px #d9607f; } .top1 p.dim { font-size: 14px; }

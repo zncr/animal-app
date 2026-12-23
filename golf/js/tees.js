@@ -4,7 +4,8 @@
  *
  * W.sheet = { days: { day: [row] }, no: { day: people who found no time }, per: what an expected golfer has been worth, in green fees }
  * row = { t: number of the tee time, n: people, w: name, k: [ids of the holes, in order], f: price a hole, m: [ids] when they are members,
- *         o: the share of people the weather was expected to let come, s: 0 still to come, 1 here or been, 2 called off } */
+ *         o: the share of people the weather was expected to let come, s: 0 still to come, 1 here or been, 2 called off,
+ *         q: the society they belong to, which pays one bill for all of them at the end of the day (society.js) } */
 (function () {
   'use strict';
   const GT = globalThis.GT,
@@ -75,6 +76,28 @@
       }
     return null;
   }
+  // The same for a society, which wants to know about several times in a row before it books any. rows: what is on the sheet so far.
+  GT.offerTee = function (W, rows, want, n, holes, near) {
+    const taken = new Set(rows.map(r => r.t)),
+      T = GT.sheetTimes(W, rows);
+    for (let k = 0; k <= near * 2; k++) {
+      const t = want + (k % 2 ? (k + 1) / 2 : -k / 2);
+      if (t < FIRST || t > LAST || taken.has(t)) continue;
+      const run = GT.sheetRun(W, T, n, t * EVERY * (GT.DAY / ((GT.SHUT - GT.OPEN) * 60)), holes);
+      if (run && run.wait <= WAIT * 1.5) return { t, holes: run.holes };
+    }
+    return null;
+  };
+  GT.addTee = function (W, day, row) {
+    const S = sheetOf(W);
+    (S.days[day] = S.days[day] || []).push(row);
+    plans.delete(day);
+    GT.emit('booked', { day, row });
+  };
+  GT.dropTees = function (W, day, id) {
+    if (W.sheet && W.sheet.days[day]) W.sheet.days[day] = W.sheet.days[day].filter(r => r.q !== id);
+    plans.delete(day);
+  };
   /* A group asks for a time. who: {n, name} or {members: [members]}. Gives the new row, or null if the sheet is too full. */
   GT.bookTee = function (W, day, who, want) {
     if (!GT.openHoles(W).length || GT.closedOn(W, day)) return null;
@@ -155,7 +178,7 @@
       if (r.s) continue;
       const left = secs(GT.teeTod(r.t));
       if (left > 40 || left > GT.setOut(W, r)) continue;
-      if (left < -8 || GT.R() > GT.skyNow() / (r.o || 1)) {
+      if (left < -8 || (!r.q && GT.R() > GT.skyNow() / (r.o || 1))) {
         r.s = 2;
         continue;
       }
@@ -178,7 +201,8 @@
   GT.turnedDown = W => (W.sheet && W.sheet.no[GT.S.day]) || 0;
 
   /* ---------- what is coming in ---------- */
-  const worth = r => (r.m ? 0 : r.f * r.n * r.k.length);
+  const worth = r => (r.m ? 0 : r.f * r.n * r.k.length),
+    billed = (W, id) => !!W.soc && W.soc.days.some(q => q.id === id); // a society that has not paid yet
   /* One day of the sheet: {groups, people, members, booked: green fees booked, came: of those, already paid, off: groups called off, no: people who found
    * no time, likely: green fees to expect in all, closed}. */
   GT.teeDay = function (W, day) {
@@ -192,7 +216,8 @@
       o.people += r.n;
       if (r.m) o.members += r.n;
       o.booked += worth(r);
-      if (r.s === 1) o.came += worth(r);
+      if (r.q) o.society = r.q;
+      if (r.s === 1 && !(r.q && billed(W, r.q))) o.came += worth(r);
     }
     const q = o.closed || !GT.openHoles(W).length ? null : expect(W, day),
       each = ((W.sheet && W.sheet.per) || 1.6) * GT.feeNow(W, 12, day);
@@ -211,7 +236,7 @@
 
   /* What the next seven days should bring, today included: green fees that are booked and those that are likely on top, memberships that
    * run out and will mostly be renewed, and what everything else has been earning and costing. {rows: [{name, v}], total, booked, groups} */
-  const PLANNED = new Set(['fees', 'member', 'build', 'land', 'loan', 'event', 'prize']);
+  const PLANNED = new Set(['fees', 'member', 'build', 'land', 'loan', 'event', 'prize', 'other']); // counted above, or not to be counted on
   GT.weekPlan = function (W) {
     const S = GT.S,
       week = GT.teeWeek(W),
@@ -225,6 +250,8 @@
         { name: 'Green fees booked', v: booked },
         { name: 'Green fees likely on top', v: likely - booked },
       ];
+    const lunch = GT.societyLunches ? GT.societyLunches(W) : 0;
+    if (lunch) rows.push({ name: 'Society lunches', v: lunch });
     if (due) rows.push({ name: `${GT.plural(due, 'membership')} up for renewal`, v: due * W.dues });
     let more = 0,
       cost = 0;
@@ -263,6 +290,7 @@
       lost = 0;
     for (let day = e.day; day < e.day + (e.days || 1); day++) {
       for (const r of rowsOn(W, day)) {
+        if (r.q) continue;
         const who = r.m ? { members: W.members.filter(m => r.m.includes(m.id)) } : { n: r.n, name: r.w };
         let ok = false;
         for (const to of [day - 1, e.day + (e.days || 1), day - 2]) if (!ok && to > GT.S.day && (!r.m || who.members.length)) ok = !!GT.bookTee(W, to, who, r.t);
@@ -297,6 +325,7 @@
           k = r.k.filter(id => Number.isInteger(id)).slice(0, 18);
         if (t === null || n === null || !k.length) continue;
         const q = { t, n, w: GT.cleanName(r.w, 40) || 'Somebody', k, f: num(r.f, 0, 1e5) || 0, o: num(r.o, 0.1, 1) || 1, s: whole(r.s, 0, 2) || 0 };
+        if (typeof r.q === 'string') q.q = r.q.slice(0, 24);
         if (Array.isArray(r.m)) q.m = r.m.filter(id => typeof id === 'string' || typeof id === 'number').slice(0, 4);
         if (q.s !== 2 && seen.has(t)) continue;
         if (q.s !== 2) seen.add(t);
@@ -307,7 +336,8 @@
   };
 
   GT.on('leave', e => {
-    if (e.g.kind === 'visitor') fees += e.g.paid || 0;
+    const row = e.g.group && e.g.group.row;
+    if (e.g.kind === 'visitor') fees += row && row.q ? row.f * (e.g.card || []).length : e.g.paid || 0;
   });
   let beat = 0;
   GT.systems.push({

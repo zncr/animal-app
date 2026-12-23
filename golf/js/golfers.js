@@ -298,7 +298,7 @@
   }
   // The people of one line of the tee sheet (tees.js) come through the gate, in good time for their tee.
   function booked(row, W) {
-    let L; if (row.m) L = W.members.filter(m => row.m.includes(m.id)).map(asMember); else { L = fresh(row.n); L[0].name = row.w; }
+    let L; if (row.m) L = W.members.filter(m => row.m.includes(m.id)).map(asMember); else if (row.q && GT.societyPeople) L = GT.societyPeople(W, row); else { L = fresh(row.n); L[0].name = row.w; }
     if (!L.length) return; if (row.m) for (const m of W.members) if (row.m.includes(m.id)) m.last = GT.S.day;
     gateFree = now + 0.6; GT.spawnGroup({ kind: row.m ? 'member' : 'visitor', players: L, row });
   }
@@ -414,7 +414,7 @@
       run = grp.holes.length ? { holes: grp.holes, wait: 0 } : plan && plan.wait < 25 ? plan : pickRun(W, grp, g0, 9, { from: tee - now });
     if (!run) { all(g => feel(g, 'tooLate')); return goHome(grp, W); } if (run.wait > (row ? 25 : 17)) { all(g => feel(g, 'full')); return goHome(grp, W); }
     grp.holes = run.holes; grp.at = 0; grp.due = tee; if (row) row.k = run.holes.slice();
-    if (visitor) all(g => { g.paid = fee * run.holes.length; g.saw.ratio = ratio; pay(g, g.paid, 'fees'); feels.price(g, ratio); }); grp.paid = true;
+    if (visitor && row && row.q) all(g => { g.saw.ratio = ratio; }); else if (visitor) all(g => { g.paid = fee * run.holes.length; g.saw.ratio = ratio; pay(g, g.paid, 'fees'); feels.price(g, ratio); }); grp.paid = true;
     if (!extras(grp, W)) decide(grp, W);
   }
   function pay(g, sum, cat, b) {
@@ -507,6 +507,9 @@
   // The golf is over. Perhaps a drink first.
   function after(grp, W) {
     finish(grp); if (pro(grp) || !grp.paid) return goHome(grp, W);
+    if (grp.row && grp.row.q && !grp.lunched && GT.societyLunch) {      // lunch is on the society's bill
+      const b = GT.societyLunch(W); if (b && seconds(GT.SHUT) > 14) { grp.lunched = grp.last = true; return goStop(grp, W, { b, use: b.type, bar: true, bill: true, then: 'home' }); }
+    }
     const c = club(W), p = grp.players[0], mood = grp.players.reduce((a, g) => a + g.mood, 0) / grp.players.length;
     if (seconds(GT.SHUT) > 26 && !grp.last) {
       grp.last = true; const shop = W.builds.find(b => b.type === 'shop');
@@ -593,7 +596,7 @@
   function serve(g, stop, W) {
     const b = stop.b, need = GT.BUILDS[b.type].need || [], v = g.need;
     let hungry = need.includes('food') && (v.food > 28 || stop.bar), dry1 = need.includes('drink') && (v.drink > 25 || stop.bar);
-    if (hungry || dry1) { const price = W.food || 1, sum = GT.stat(b, 'take') * price;
+    if (stop.bill) { g.ate = true; hungry = true; feel(g, 'lunch'); } else if (hungry || dry1) { const price = W.food || 1, sum = GT.stat(b, 'take') * price;
       if (price > 1.25 && GT.R() < (price - 1.25) * 0.8) { feel(g, 'noFood'); g.refused = now + 45; hungry = dry1 = false; }
       else { pay(g, sum, 'food', b); if (price > 1.45) feel(g, 'dearFood', -GT.clamp((price - 1.2) * 5, 2, 8)); else if (price < 0.75) feel(g, 'cheapFood'); } }
     if (stop.bar && dry1) feel(g, 'pint'); if (hungry) { if (v.food > 45) feels.eased(g, 'food', b, v.food); v.food = Math.min(v.food, 4); }

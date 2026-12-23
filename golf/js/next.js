@@ -399,6 +399,10 @@
       const off = W.fee / GT.feeFair(W);
       if (f && (off < 0.75 || off > 1.4)) add(Object.assign(f, { why: f.why.replace('The price is not right. ', '') }), 88);
     }
+    if (W.soc && W.soc.ask) {
+      const o = GT.societyOffer(W, W.soc.ask);
+      add(Object.assign({ key: 'society', text: `Answer ${GT.societyName(W.soc.ask)}`, why: `${o.text} That is ${m(o.sum)}. ${W.soc.ask.by <= S.day ? 'They need to know by this evening.' : 'They need to know by tomorrow evening.'}` }, tab('tees', 'See the offer')), 91);
+    }
     if (W.event && W.event.state !== 'done') add(tournament(W, { key: W.event.key, name: W.event.name }, ''), W.event.state === 'live' ? 96 : 46);
     // Grumbles count by how much they spoil an ordinary visit.
     const people = Math.max(30, (W.week ? W.week.n : 0) + (W.now ? W.now.n : 0));

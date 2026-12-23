@@ -165,10 +165,11 @@
   for (let k = 0; k < 150; k++) if (isPeak(6 + k / 10)) busyShare += golfHours(6 + k / 10) / 10;
   // How many times as many people come today because of the price: in the busy hours, outside them, and over the whole day.
   // A cheaper price early and late brings new people then, and tempts some of the others away from the middle of the day.
-  function priceToday(W) {
-    const r1 = chargeIn(W, NOON) / worthIn(W, NOON),
-      r2 = chargeIn(W, EVENING) / worthIn(W, EVENING),
-      flat = chargeIn({ ...W, offCut: 0 }, EVENING) / worthIn(W, EVENING),
+  // day: which day, today if left out.
+  function priceToday(W, day) {
+    const r1 = chargeIn(W, NOON, day) / worthIn(W, NOON, day),
+      r2 = chargeIn(W, EVENING, day) / worthIn(W, EVENING, day),
+      flat = chargeIn({ ...W, offCut: 0 }, EVENING, day) / worthIn(W, EVENING, day),
       moved = W.offCut ? clamp((1.1 * r1 - r2) * 0.4, 0, 0.3) * byPrice(r1) : 0;
     const peak = byPrice(r1) - moved,
       off = byPrice(r2) + (moved * busyShare) / (1 - busyShare);
@@ -363,19 +364,54 @@
     return out;
   }
   GT.demandWhy = W => crowd(W).why;
+  /* A day that has not come yet, for the tee sheet (tees.js): how many golfers and members would like to play, what share of them the
+   * forecast will keep at home, and how much busier or quieter the price makes the middle of the day. */
+  const PASSING = new Set(['sky', 'wind', 'thaw', 'season', 'week', 'price', 'new', 'offpeak']); // these belong to one day only
+  const GUESS = { rain: 0.8, storm: 0.55, fog: 0.9, frost: 0.9, snow: 0.3 };
+  GT.closedOn = (W, day) => !!W.event && W.event.state !== 'done' && day >= W.event.day && day < W.event.day + (W.event.days || 1);
+  GT.golfOn = function (W, day) {
+    const n = GT.openHoles(W).length,
+      none = { golf: 0, member: 0, sky: 1, busy: 1, quiet: 1 };
+    if (!n || GT.closedOn(W, day)) return none;
+    const price = priceToday(W, day),
+      always = reasons(W).reduce((a, q) => (PASSING.has(q.key) ? a : a * q.by), 1),
+      own = YEAR[W.biome][GT.season(day)][0] * WEEK[GT.weekday(day)] * price.all,
+      diff = GT.DIFFS[GT.S.diff].crowd,
+      extra = Object.keys(EXTRA).reduce((a, t) => a + (having(W, t).length ? GT.stat(having(W, t)[0], 'pull') : 0), 0),
+      pros = GT.proDraw ? GT.proDraw(W) : 0,
+      seen = GT.forecast && day > GT.S.day ? GT.forecast(day - GT.S.day).find(q => q.day === day) : null;
+    const now = crowd(W),
+      fit = now.golf + now.range + now.family > 0 ? 1 - now.lost / (now.golf + now.range + now.family + now.lost) : 1;
+    return {
+      golf: (82 * always * own + (extra + pros) * Math.min(1.2, own)) * diff * fit,
+      member: W.members.reduce((a, q) => a + 0.12 + q.mood * 0.0032, 0),
+      sky: seen ? GUESS[seen.kind] || 1 : 1,
+      busy: price.peak / price.all,
+      quiet: price.off / price.all,
+    };
+  };
+  // What share of the people who mean to come are not put off by the weather at this minute.
+  GT.skyNow = function () {
+    const k = GT.sky;
+    return Math.min(1, (SKY[k.kind] || 1) * (k.temp > 32 ? 0.85 : 1) * (k.wind > 20 ? 0.72 : k.wind > 15 ? 0.92 : 1));
+  };
+  // When in the day people like to play. Hours of the clock in, people for every hour out, for one person a day.
+  GT.golfAt = (tod, q) => golfHours(tod) * (isPeak(tod) ? q.busy : q.quiet);
   // Who wanted a round today and who got one. The difference is people for whom there was no tee time.
   const LAST = 17; // after this hour few are let out anyway, so they are not counted
   let asked = 0,
     came = 0;
   function countCallers(W, secs) {
-    if (GT.S.tod < LAST) asked += (GT.demand(W).golf * secs * (GT.SHUT - GT.OPEN) * (GT.pace || 1)) / GT.DAY;
+    if (GT.S.tod < LAST) asked += (GT.demand(W).golf * (GT.walkIns ? GT.walkIns(W).golf : 1) * secs * (GT.SHUT - GT.OPEN) * (GT.pace || 1)) / GT.DAY;
   }
   GT.on('arrive', e => {
-    if (e.g.kind === 'visitor') came++;
+    if (e.g.kind !== 'visitor') return;
+    came++;
+    if (e.g.group && e.g.group.row) asked++;
   });
   GT.on('dayEnd', () => {
     const W = GT.W;
-    const short = Math.max(0, asked - came);
+    const short = Math.max(0, asked - came) + (GT.turnedDown ? GT.turnedDown(W) : 0);
     if (asked) W.noTee = Math.round(GT.lerp(W.noTee === undefined ? short : W.noTee, short, 0.5) * 10) / 10;
     asked = came = 0;
   });
@@ -423,6 +459,7 @@
     'The golf lessons': 'lesson schoolFun taught legend',
     'Treats from you': 'treatDrink treatBalls refund',
     'Being members here': 'homeClub',
+    'Teeing off on time': 'onTime',
     'The crazy golf': 'crazy',
     'The driving range': 'rangeFun bays',
     'The practice green': 'warm',
@@ -891,19 +928,24 @@
     }
   }
   // Which member comes next: whoever has been away longest, though not always.
-  GT.nextMember = function (W) {
-    const here = new Set((GT.golfers || []).map(g => g.memberId));
+  // Whose turn it is to play today, or with a day, who would like to book for then.
+  // apart(id): how many days lie between that day and the member's nearest booking, 0 if they have one on the day itself.
+  GT.nextMember = function (W, day, apart) {
+    const ahead = day !== undefined,
+      here = new Set(ahead ? [] : (GT.golfers || []).map(g => g.memberId)),
+      on = ahead ? day : GT.S.day;
     let best = null,
       top = -1;
     for (const q of W.members) {
-      if (q.last === GT.S.day || here.has(q.id)) continue;
-      const s = (GT.S.day - (q.last || 0)) * (0.4 + q.mood / 100) * (0.5 + GT.R());
+      const gap = apart ? apart(q.id) : 99;
+      if ((q.last === GT.S.day && !ahead) || here.has(q.id) || !gap) continue;
+      const s = Math.min(gap, on - (q.last || 0)) * (0.4 + q.mood / 100) * (0.5 + GT.R());
       if (s > top) {
         top = s;
         best = q;
       }
     }
-    if (best) best.last = GT.S.day;
+    if (best && !ahead) best.last = GT.S.day;
     return best;
   };
   GT.memberLine = (W, q) =>
@@ -1003,6 +1045,7 @@
       cats = {},
       k = weekOf(W);
     for (const d of rows) for (const c in d.cats) cats[c] = (cats[c] || 0) + d.cats[c];
+    const next = GT.teeDay ? Array.from({ length: GT.WEEK }, (_, i) => GT.teeDay(W, S.day + 1 + i)) : [];
     const L = GT.openHoles(W)
       .filter(h => h.rate)
       .sort((a, b) => b.rate.fun - a.rate.fun);
@@ -1020,6 +1063,9 @@
       moaned: said(k.down),
       money: Math.round(S.money),
       rep: Math.round(W.rep),
+      booked: Math.round(sum(next, d => d.booked)),
+      groups: sum(next, d => d.groups),
+      likely: Math.round(sum(next, d => d.likely)),
     });
     W.week = null;
     GT.emit('report', R);

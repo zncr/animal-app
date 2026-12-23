@@ -91,6 +91,8 @@
     'Dew on my shoes, a fresh hole and raked bunkers. I shall ruin it presently.', 'They raked the bunkers this morning. I will be the first to visit.');
 
   // Waiting
+  def('onTime', 'happy', 2, 999, 'Booked the {time} and off on time. I may cry.', 'We booked, we came, we teed off. My dentist could learn from this.',
+    'Straight on to the tee. I had saved up a moan for nothing.', 'A tee time that means what it says. Whatever next.');
   def('wait', 'clock', -3, 7, 'Still waiting. I have counted my tees twice.', 'The group ahead are reading every putt like a novel.',
     'I have been on this tee so long I should pay rent.', 'We are queueing. At least we are good at it.',
     'If they take any longer I will be a senior member.', 'I could have knitted a head cover by now.');

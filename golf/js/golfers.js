@@ -225,7 +225,7 @@
   GT.spawnGroup = function (o) {
     const W = GT.W, kind = o.kind || 'visitor', L = (o.holes || []).slice(), s = L.length ? (o.start || 0) % L.length : 0;
     if (!(o.players || []).length) return null; now = GT.S.played;
-    const grp = newGroup(kind, { holes: L.slice(s).concat(L.slice(0, s)), nerve: o.nerve || 1, onHole: o.onHole || null, onDone: o.onDone || null });
+    const grp = newGroup(kind, { holes: L.slice(s).concat(L.slice(0, s)), nerve: o.nerve || 1, onHole: o.onHole || null, onDone: o.onDone || null, row: o.row || null });
     const c = club(W), inside = player(kind) && c;
     o.players.slice(0, 4).forEach((p, k) => {
       const g = person(kind, p, grp, k), q = inside ? doorstep(W, c, k) : gateSpot(W, k); g.x = q.x; g.y = q.y; if (!inside) g.y += (k % 2) * 0.18;
@@ -265,11 +265,16 @@
   const due = { golf: 0, member: 0, range: 0, family: 0 }; let want = { golf: 0, member: 0, range: 0, family: 0 }, askAt = 0, size = 2, gateFree = 0;
   // more fours at weekends
   const party = () => { const r = GT.R() * (GT.isWeekend && GT.isWeekend() ? 1.14 : 1); return r < 0.1 ? 1 : r < 0.46 ? 2 : r < 0.72 ? 3 : 4; };
+  const asMember = m => ({ name: m.name, look: m.look, skill: m.skill, reach: m.reach, memberId: m.id, mood: m.mood });
   const fresh = n => { const L = []; for (let k = 0; k < n; k++) L.push(GT.newPerson()); return L; };
   function arrivals(dt, W) {
-    if (now >= askAt) { askAt = now + 1; want = demand(W) || want; }
+    if (now >= askAt) {
+      askAt = now + 1; want = demand(W) || want; const q = GT.walkIns && GT.walkIns(W);
+      if (q) want = Object.assign({}, want, { golf: want.golf * q.golf, member: want.member * q.member });
+    }
     const hours = dt * (GT.SHUT - GT.OPEN) / GT.DAY * (GT.pace || 1); for (const k in due) due[k] = Math.min(12, due[k] + Math.max(0, want[k] || 0) * hours);
     if (now < gateFree || people.length >= 170) return;
+    const row = GT.nextBooked && GT.nextBooked(W); if (row) { booked(row, W); return; }
     if (due.golf >= size && seconds(LAST_TEE) > 24) {
       due.golf -= size; const n = size; size = party();
       if (spare(W) || GT.R() < 0.2) { gateFree = now + 0.9; GT.spawnGroup({ kind: 'visitor', players: fresh(n) }); } return;
@@ -277,9 +282,9 @@
     if (due.member >= 1 && seconds(LAST_TEE) > 24) {
       const L = [];
       while (due.member >= 1 && L.length < 4) {
-        due.member--; const m = GT.nextMember && GT.nextMember(W);
+        due.member--; const m = GT.nextMember && GT.nextMember(W, undefined, GT.bookedToday && GT.bookedToday(W));
         if (m && !L.some(q => q.memberId === m.id)
-          && !people.some(q => q.memberId === m.id)) L.push({ name: m.name, look: m.look, skill: m.skill, reach: m.reach, memberId: m.id, mood: m.mood });
+          && !people.some(q => q.memberId === m.id)) L.push(asMember(m));
         if (GT.R() < 0.3) break;
       }
       if (L.length) { gateFree = now + 0.9; GT.spawnGroup({ kind: 'member', players: L }); } return;
@@ -291,6 +296,17 @@
       gateFree = now + 0.9; GT.spawnGroup({ kind, players: L, stop: { b, use: b.type, long: true, then: 'home' } }); return;
     }
   }
+  // The people of one line of the tee sheet (tees.js) come through the gate, in good time for their tee.
+  function booked(row, W) {
+    let L; if (row.m) L = W.members.filter(m => row.m.includes(m.id)).map(asMember); else { L = fresh(row.n); L[0].name = row.w; }
+    if (!L.length) return; if (row.m) for (const m of W.members) if (row.m.includes(m.id)) m.last = GT.S.day;
+    gateFree = now + 0.6; GT.spawnGroup({ kind: row.m ? 'member' : 'visitor', players: L, row });
+  }
+  // How long before their time a group sets out from the gate: the walk to the desk and to the tee, and a while to look round.
+  GT.setOut = function (W, row) {
+    const c = club(W), d = c ? GT.door(c) : W.gate, h = holeOf(W, row.k[0]);
+    return walkTime(W.gate, d) + (h ? walkTime(d, h.tee) : 5) + 1.4 + row.n * 0.3;
+  };
   // Which attraction somebody who is not here for the course goes to.
   const FUN = { range: { range: 5, school: 2 }, family: { crazy: 5, putt: 1.2, school: 0.8 } };
   function playground(W, kind) {
@@ -317,38 +333,62 @@
   function timetable(W, skip) {
     const out = new Map(); for (const h of W.holes) out.set(h.id, []);
     for (const q of groups) {
+      if (q !== skip && q.row && !q.holes.length && q.state !== 'home') onSheet(W, out, q.row, Math.max(0, seconds(GT.teeTod(q.row.t))));
       if (q === skip || q.state === 'home' || !q.holes.length || (q.stop && q.stop.long)) continue; let t = 0, from = null;
       for (let k = q.at; k < q.holes.length; k++) {
         const h = holeOf(W, q.holes[k]); if (!h) continue; if (from) t += walkTime(from.pin, h.tee, q.buggy);
         else t = q.state === 'play' ? q.teed - now : q.state === 'queue' ? 0 : walkTime(q.players[0], h.tee, q.buggy) + (q.state === 'stop' ? 4 : 0);
-        out.get(h.id).push(t); t += holeTime(h, q.players.length, q.buggy, level(q)); from = h;
+        if (!k && q.due) t = Math.max(t, q.due - now); out.get(h.id).push(t); t += holeTime(h, q.players.length, q.buggy, level(q)); from = h;
       }
     }
+    // The booked times that are still to come are kept free for the people who have them.
+    if (GT.toCome) for (const row of GT.toCome(W)) if (!skip || skip.row !== row) onSheet(W, out, row, seconds(GT.teeTod(row.t)));
     for (const L of out.values()) L.sort((a, b) => a - b); return out;
   }
+  // Writes down when a booking that tees off after t seconds will reach each of its holes.
+  function onSheet(W, T, row, t) {
+    let from = null;
+    for (const id of row.k) {
+      const h = holeOf(W, id); if (!h) continue; if (from) t += walkTime(from.pin, h.tee) * 1.15; T.get(h.id).push(t); t += holeTime(h, row.n) * 1.05; from = h;
+    }
+  }
+  /* For the tee sheet: the timetable of a whole day from its bookings, in seconds after opening, and the best round for n people who would like to
+   * tee off after t seconds of that day. Gives {holes, wait: average seconds they and the others would lose} or null. */
+  GT.sheetTimes = function (W, rows) {
+    const T = new Map(); for (const h of W.holes) T.set(h.id, []); for (const row of rows) onSheet(W, T, row, (GT.teeTod(row.t) - GT.OPEN) * GT.DAY / (GT.SHUT - GT.OPEN));
+    for (const L of T.values()) L.sort((a, b) => a - b); return T;
+  };
+  GT.sheetRun = function (W, T, n, t, only) {
+    const c = club(W), at = c ? GT.door(c) : W.gate, day = GT.DAY / (GT.SHUT - GT.OPEN);
+    return pickRun(W, { players: Array(n).fill(0) }, at, 9, { T, from: t, only, skill: 0.24 + W.stars * 0.03, left: GT.DAY - 10, lastTee: (LAST_TEE - GT.OPEN) * day });
+  };
+  // How many holes a group would like to play on a course with this many, longest first: that, and what they would settle for.
+  GT.holesWanted = n => { const r = GT.R(), L = lengthsFor(n, r); if (n < 3 && !L.includes(n)) L.unshift(n); return L; };
   // Seconds of waiting if one more group reaches a hole after t seconds: its own, and what it costs the next group.
   function clash(T, h, t) {
     const gap = gapFor(h); let free = -99, more = 0;
     for (const u of T.get(h.id) || []) { if (u <= t) free = Math.max(free, u) + gap; else { more = Math.max(0, gap - (u - t)); break; } }
     return Math.max(0, free - t) + more;
   }
+  const lengthsFor = (n, r) => [9, 6, 3, 2, 1].filter(k => k <= n && !(k === 9 && r > 0.25) && !(k === 6 && r > 0.55));
   // Choose where a group starts and how many holes it plays, so that nobody has to queue. Gives {holes, wait: average seconds} or null if there is no time.
-  function pickRun(W, grp, at, most) {
-    const L = GT.openHoles(W), n = grp.players.length, skill = grp.players[0].id ? level(grp) : undefined, T = timetable(W, grp),
-      left = seconds(GT.SHUT) - 8, lastTee = seconds(LAST_TEE);
+  // o: {T: a timetable to use, from: not before this many seconds, only: this many holes, first: the hole they were promised, left, lastTee}
+  function pickRun(W, grp, at, most, o) {
+    o = o || {}; const L = GT.openHoles(W), n = grp.players.length, skill = grp.players[0].id ? level(grp) : o.skill, T = o.T || timetable(W, grp),
+      left = o.left || seconds(GT.SHUT) - 8, lastTee = o.lastTee || seconds(LAST_TEE);
     let best = null;
     if (!L.length) return null;
-    const r = GT.R(), lengths = [9, 6, 3, 2, 1].filter(k => k <= L.length && k <= (most || 9) && !(k === 9 && r > 0.25) && !(k === 6 && r > 0.55));
-    if (L.length < 3 && !lengths.includes(L.length)) lengths.unshift(L.length);
+    const lengths = lengthsFor(L.length, GT.R()).filter(k => k <= (most || 9));
+    if (L.length < 3 && !lengths.includes(L.length)) lengths.unshift(L.length); if (o.only) lengths.splice(0, 99, Math.min(o.only, L.length));
     for (const many of lengths) {
       for (let s = 0; s < L.length; s++) {
-        let t = walkTime(at, L[s].tee) + 3, bad = 0, from = null, ok = true;
+        let t = Math.max(walkTime(at, L[s].tee) + 3, o.from || 0), bad = 0, from = null, ok = true;
         for (let k = 0; k < many; k++) {
           const h = L[(s + k) % L.length]; if (from) t += walkTime(from.pin, h.tee) * 1.15; if (t > lastTee) { ok = false; break; } const w = clash(T, h, t);
           bad += w; t += w * 0.7 + holeTime(h, n, false, skill) * 1.05; from = h;
         }
         if (!ok || t + walkTime(from.pin, W.gate) > left) continue;
-        const wait = bad / many, score = wait * 1.4 + (s ? 1.5 : 0) + walkTime(at, L[s].tee) * 0.35 + walkTime(from.pin, at) * 0.2;
+        const wait = bad / many, score = wait * 1.4 + (o.first ? (L[s].id === o.first ? 0 : 6) : s ? 1.5 : 0) + walkTime(at, L[s].tee) * 0.35 + walkTime(from.pin, at) * 0.2;
         if (!best || (best.many === many ? score < best.score : wait < best.wait - (best.many <= 3 ? 7 : 3))) best = { score, many, wait,
           holes: Array.from({ length: many }, (_, k) => L[(s + k) % L.length].id) };
       }
@@ -366,11 +406,14 @@
 
   function desk(grp, W) {
     const open = GT.openHoles(W), all = f => { for (const g of grp.players) f(g); }; if (!open.length) { all(g => feel(g, 'noHoles')); return goHome(grp, W); }
-    const visitor = grp.kind === 'visitor', fee = GT.feeNow ? GT.feeNow(W) : W.fee, ratio = fee / (fair(W) * (GT.feeWhen ? GT.feeWhen() : 1));
-    if (visitor && ratio > 1.3 && GT.R() < (ratio - 1.3) * 0.9) { all(g => { g.saw.ratio = ratio; feel(g, 'tooDear'); }); return goHome(grp, W); }
-    const g0 = grp.players[0], run = grp.holes.length ? { holes: grp.holes, wait: 0 } : pickRun(W, grp, g0);
-    if (!run) { all(g => feel(g, 'tooLate')); return goHome(grp, W); } if (run.wait > 17) { all(g => feel(g, 'full')); return goHome(grp, W); }
-    grp.holes = run.holes; grp.at = 0;
+    // Those who booked pay the price they were told, and have a time to keep.
+    const row = grp.row, tod = row ? GT.teeTod(row.t) : undefined, tee = row ? now + seconds(tod) : 0;
+    const visitor = grp.kind === 'visitor', fee = row ? row.f : GT.feeNow ? GT.feeNow(W) : W.fee, ratio = fee / (fair(W) * (GT.feeWhen ? GT.feeWhen(tod) : 1));
+    if (visitor && !row && ratio > 1.3 && GT.R() < (ratio - 1.3) * 0.9) { all(g => { g.saw.ratio = ratio; feel(g, 'tooDear'); }); return goHome(grp, W); }
+    const g0 = grp.players[0], plan = row && !grp.holes.length ? pickRun(W, grp, g0, 9, { from: tee - now, only: row.k.length, first: row.k[0], left: seconds(GT.SHUT) - 3 }) : null,
+      run = grp.holes.length ? { holes: grp.holes, wait: 0 } : plan && plan.wait < 25 ? plan : pickRun(W, grp, g0, 9, { from: tee - now });
+    if (!run) { all(g => feel(g, 'tooLate')); return goHome(grp, W); } if (run.wait > (row ? 25 : 17)) { all(g => feel(g, 'full')); return goHome(grp, W); }
+    grp.holes = run.holes; grp.at = 0; grp.due = tee; if (row) row.k = run.holes.slice();
     if (visitor) all(g => { g.paid = fee * run.holes.length; g.saw.ratio = ratio; pay(g, g.paid, 'fees'); feels.price(g, ratio); }); grp.paid = true;
     if (!extras(grp, W)) decide(grp, W);
   }
@@ -381,7 +424,7 @@
   // Before the first tee: a buggy, a lesson, a warm-up or the shop, if they are there and not far away.
   function extras(grp, W) {
     if (grp.warmed || pro(grp)) return false;
-    const p = grp.players[0], r = GT.R, close = t => {
+    const p = grp.players[0], h0 = { tee: grp.players[0] }, r = GT.R, close = t => {
       let best = null, bd = 34;
       for (const b of W.builds) if (b.type === t) { const q = GT.door(b), d = GT.dist(q.x, q.y, p.x, p.y); if (d < bd) { bd = d; best = b; } } return best;
     };
@@ -391,7 +434,7 @@
       if (buggy && r() < 0.24 + grp.holes.length * 0.035) return goStop(grp, W, { b: buggy, use: 'buggy', then: 'tee' });
       if ((b = close('trolley')) && wheels(grp, W, !!buggy)) return goStop(grp, W, { b, use: 'trolley', then: 'tee' });
     }
-    grp.warmed = true; if (!time) return false; const weak = grp.players.some(g => g.skill < 0.35), taught = bookLesson(grp, W);
+    grp.warmed = true; if (!time) return false; if (grp.due && grp.due - now < walkTime(p, (holeOf(W, grp.holes[0]) || h0).tee, grp.buggy) + 5) return false; const weak = grp.players.some(g => g.skill < 0.35), taught = bookLesson(grp, W);
     if (taught) return goStop(grp, W, taught);
     if (weak && r() < 0.3 && (b = close('school'))) return goStop(grp, W, { b, use: 'school', then: 'tee' });
     if (browse(grp, false) && (b = close('shop'))) return goStop(grp, W, { b, use: 'shop', then: 'tee' });
@@ -701,13 +744,13 @@
     }
     if (grp.state === 'totee') {
       if (here && (here === L.length || L.every(g => g.state !== 'walk' || GT.dist(g.x, g.y, h.tee.x, h.tee.y) < 6))) {
-        grp.state = 'queue'; grp.since = grp.queued = now; grp.rank = 0; grp.moaned = 0; grp.tired = false; arrived(grp, h, W);
+        grp.state = 'queue'; grp.since = now; grp.queued = grp.at ? now : Math.max(now, grp.due || 0); grp.rank = 0; grp.moaned = 0; grp.tired = false; arrived(grp, h, W);
       }
       else if (now - grp.since > 75) skip(grp, W); return;
     }
     const rank = rankOf(grp);
     if (rank !== grp.rank) { grp.rank = rank; L.forEach((g, k) => { if (g.state !== 'sit') { const p = teeSpot(W, h, rank, k); go(g, p.x, p.y, 'wait'); } }); }
-    if (!rank && clearTee(grp, h, W)) return startHole(grp, h, W); const w = now - grp.queued; linger(grp, dt); grp.wait = w; if (w > 2) benches(grp, h, W);
+    if (now < grp.queued - 1) return; if (!rank && clearTee(grp, h, W)) return startHole(grp, h, W); const w = Math.max(0, now - grp.queued); linger(grp, dt); grp.wait = w; if (w > 2) benches(grp, h, W);
     if (w > 6 && now - grp.moaned > 5 && !pro(grp)) {
       grp.moaned = now;
       for (const g of L) { if (g.state === 'sit') feel(g, 'benchWait'); else feel(g, w > 17 ? 'waitLong' : slowAhead(grp, h) ? 'slowAhead' : 'wait'); }
@@ -771,6 +814,7 @@
   }
   function startHole(grp, h, W) {
     for (const g of grp.players) { g.saw.tees++; g.saw.look += h.rate ? h.rate.beauty : 5; }
+    if (grp.row && !grp.at && now - grp.due < 2 && GT.R() < 0.5) feel(GT.R.pick(grp.players), 'onTime', undefined, { time: GT.clockText(GT.teeTod(grp.row.t)) });
     grp.state = 'play'; grp.wait = 0; grp.since = grp.teed = now; grp.phase = 'tee'; grp.turn = null; grp.free = now; grp.limit = now + 50 + h.par * 13;
     const L = grp.players;
     const was = g => g.card.length ? g.card[g.card.length - 1].n - g.card[g.card.length - 1].par : 9;
@@ -1085,7 +1129,7 @@
     const q = g.group, h = q && q.h, n = h ? h.name : ''; if (!q) return 'Standing about'; if (q.state === 'arrive') return 'Arriving';
     if (q.state === 'home') return 'Going home';
     if (q.state === 'stop') return (g.state === 'walk' ? 'On the way to the ' : 'At the ') + GT.buildName(q.stop.b).toLowerCase();
-    if (q.state === 'totee') return `Walking to ${n}`; if (q.state === 'queue') return `Waiting to play ${n}`;
+    if (q.state === 'totee') return `Walking to ${n}`; if (q.state === 'queue' && q.row && !q.at && q.due > now) return `Ready for the ${GT.clockText(GT.teeTod(q.row.t))} at ${n}`; if (q.state === 'queue') return `Waiting to play ${n}`;
     return g.done ? `Finished ${n}` : `Playing ${n}${g.strokes ? `, ${GT.plural(g.strokes, 'shot')} so far` : ''}`;
   };
 })();

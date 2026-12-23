@@ -3176,9 +3176,10 @@
     const c = ctx;
     o = o || {};
     c.font = `800 ${o.size || 13}px Grandstander, "Trebuchet MS", sans-serif`;
-    const w = c.measureText(text).width + 16,
-      h = (o.size || 13) + 11;
-    x = clamp(x, w / 2 + 4, vw.w - w / 2 - 4);
+    const lead = o.grab ? 26 : 0, // room for the arrows that say it can be dragged
+      w = c.measureText(text).width + 16 + lead,
+      h = (o.size || 13) + (o.grab ? 17 : 11);
+    x = clamp(x, w / 2 + 4, Math.max(w / 2 + 4, vw.w - w / 2 - (o.grab ? 60 : 4))); // clear of the buttons down the side
     art.round(c, x - w / 2, y - h / 2 + 2, w, h, h / 2);
     c.fillStyle = 'rgba(28,32,56,.45)';
     c.fill();
@@ -3191,7 +3192,20 @@
     c.fillStyle = o.fg || '#2a2430';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(text, x, y + 1);
+    c.fillText(text, x + lead / 2, y + 1);
+    if (lead) {
+      const X = x - w / 2 + 19;
+      line(c, [X - 7, y, X + 7, y], 2, '#2a2430');
+      line(c, [X, y - 7, X, y + 7], 2, '#2a2430');
+      for (const [a, b] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ])
+        poly(c, [X + a * 10, y + b * 10, X + a * 6 + b * 3.6, y + b * 6 + a * 3.6, X + a * 6 - b * 3.6, y + b * 6 - a * 3.6], '#2a2430');
+    }
+    return [x - w / 2, y - h / 2, w, h];
   }
   const plotRing = p => {
     const X = (p % PLOTS) * PLOT,
@@ -3408,7 +3422,7 @@
         }
     if (G.text) {
       const q = GT.toScreen(G.text.x, G.text.y);
-      pill(q.x, clamp(q.y - 34, 16, vw.h - 16), G.text.t);
+      G.text.box = pill(q.x, clamp(q.y - 36, G.text.grab ? Math.min(128, vw.h * 0.3) : 16, vw.h - 16), G.text.t, G.text.grab ? { grab: true, size: 15, bg: '#ffd23f' } : null);
     }
   }
   function plotSign(x, y, text, on) {

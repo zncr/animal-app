@@ -41,7 +41,7 @@
     if (T.tab === 'land') { GT.ghost = { plots: true, plot }; return; }
     if (T.tab === 'hole') {
       if (!hole) { GT.ghost = null; return; } const g = { marks: [] };
-      if (hole.plan) { const p = hole.plan; g.tiles = p.tiles; g.line = p.line; const mid = p.line[Math.round((p.line.length - 1) / 2)]; g.marks.push({ ...p.tee, kind: 'tee', r: 0.7, ok: !p.wrong.length }, { ...p.pin, kind: 'pin', r: 0.7, ok: !p.wrong.length }); if (hole.pin && !hole.live && !hole.float) for (const b of handles()) g.marks.push({ x: b.x, y: b.y, kind: 'bend', r: 0.7, ok: true }); g.text = { ...mid, t: `Par ${p.par}, ${GT.far(p.len)}` }; }
+      if (hole.plan) { const p = hole.plan; g.tiles = p.tiles; g.line = p.line; const mid = p.line[Math.round((p.line.length - 1) / 2)]; g.marks.push({ ...p.tee, kind: 'tee', r: 0.7, ok: !p.wrong.length }, { ...p.pin, kind: 'pin', r: 0.7, ok: !p.wrong.length }); if (hole.pin && !hole.live && !hole.float) for (const b of handles()) g.marks.push({ x: b.x, y: b.y, kind: 'bend', r: 0.7, ok: true }); g.text = { ...mid, t: `Par ${p.par}, ${GT.far(p.len)}`, grab: !!hole.pin && !hole.live && !hole.float }; }
       else { if (hole.tee) g.marks.push({ ...hole.tee, kind: 'tee', r: 0.7, ok: true }); if (at) g.marks.push({ x: Math.floor(at.x) + 0.5, y: Math.floor(at.y) + 0.5, kind: 'cursor', r: 0.6, ok: !GT.whyNot(W, at.x | 0, at.y | 0) }); }
       GT.ghost = g; return;
     }
@@ -69,7 +69,7 @@
   }
   // Move the camera so the whole hole can be seen beside or above the tray.
   function inView() {
-    const V = GT.view, F = free(), a = GT.toScreen(hole.tee.x, hole.tee.y), b = GT.toScreen(hole.pin.x, hole.pin.y), z = GT.clamp(Math.min((F.r - F.l - 50) / (Math.abs(a.x - b.x) / V.z + 1), (F.b - F.t - 90) / (Math.abs(a.y - b.y) / V.z + 1)), GT.MIN_ZOOM, 0.7);
+    const V = GT.view, F = free(), a = GT.toScreen(hole.tee.x, hole.tee.y), b = GT.toScreen(hole.pin.x, hole.pin.y), z = GT.clamp(Math.min((F.r - F.l - 50) / (Math.abs(a.x - b.x) / V.z + 1), (F.b - F.t - 90) / (Math.abs(a.y - b.y) / V.z + 1)), GT.MIN_ZOOM / 0.8, 0.7) * 0.8;                          // with some land round it, to see where else it could go
     const m = { x: (hole.tee.x + hole.pin.x) / 2, y: (hole.tee.y + hole.pin.y) / 2 }, u = GT.fromScreen(V.w / 2, V.h / 2), v = GT.fromScreen(V.w - (F.l + F.r) / 2, V.h - (F.t + F.b) / 2), k = V.z / z; GT.look(m.x + (u && v ? (v.x - u.x) * k : 0), m.y + (u && v ? (v.y - u.y) * k : 0), z, 450);
   }
   function carry(p) { hole.mid = { x: p.x, y: p.y }; Object.assign(hole, GT.shapeHole(hole.shape, p.x, p.y, T.ang, T.flip)); replan(); }
@@ -89,7 +89,9 @@
     if (!p) return false; at = p; if (T.job) return false; if (!T.on) return false; msg = null;
     if (T.tab === 'hole') {
       if (!hole || !hole.plan || !hole.pin || hole.float) return false; const near = (q, r) => q && GT.dist(q.x, q.y, p.x, p.y) < (r || 1.6) * Math.max(1, 0.9 / GT.view.z), bend = handles().findIndex(q => near(q, 2));
-      const body = hole.plan.tiles.some(t => t.i === GT.at(p.x, p.y)) || hole.plan.line.some(q => GT.dist(q.x, q.y, p.x, p.y) < 1.5), grab = near(hole.pin) ? 'pin' : near(hole.tee) ? 'tee' : bend >= 0 ? 'bend' : body ? 'all' : null; if (!grab) return false;
+      // A finger moves the hole by its label or its middle, and anywhere else it moves the map. A mouse can take hold of any part.
+      const B = GT.ghost && GT.ghost.text && GT.ghost.text.grab && GT.ghost.text.box, label = B && p.sx > B[0] - 8 && p.sx < B[0] + B[2] + 8 && p.sy > B[1] - 8 && p.sy < B[1] + B[3] + 8;
+      const body = hole.plan.line.some(q => GT.dist(q.x, q.y, p.x, p.y) < (p.touch ? GT.clamp(0.75 / GT.view.z, 1.5, 3.5) : 1.5)) || (!p.touch && hole.plan.tiles.some(t => t.i === GT.at(p.x, p.y))), grab = label ? 'all' : near(hole.pin) ? 'pin' : near(hole.tee) ? 'tee' : bend >= 0 ? 'bend' : body ? 'all' : null; if (!grab) return false;
       stroke = { grab, bend, from: { x: p.x, y: p.y }, was: { tee: hole.tee, pin: hole.pin, bends: hole.bends } }; return true;
     }
     if (form() && p.touch) { stroke = { box: true }; ghost(); draw(); return true; }
@@ -114,6 +116,8 @@
     if (s.cells) { const L = [...s.cells]; cash(T.tab === 'ground' ? GT.paint(L, T.ground) : GT.plant(L, T.plant, L.length < 3 ? 1 : T.thick)); if (at && at.touch) at = null; }
     if (s.shape) GT.undoJoin(s.from); ghost(); draw(); return true;
   };
+  // Something is being carried: the map moves along when it is held near the edge. Gives the part of the screen that is free, or null.
+  T.carrying = () => stroke && (stroke.grab || stroke.box) ? free() : null;
   // A second finger came down: forget the stroke and let the camera have it.
   T.abort = function () { if (stroke && stroke.shape) GT.undoJoin(stroke.from); stroke = null; at = null; ghost(); draw(); };
   // A quick click or tap that was not a drag.
@@ -158,8 +162,8 @@
       if (hole.float) return `<div class="does" style="padding-top:12px"><p><b>${hole.shape.name}.</b> ${hole.plan && hole.plan.wrong.length ? `<span class="warn">${hole.plan.wrong[0]}</span>` : `${hole.shape.line} Click where you want it.`}</p><span class="acts"><button class="small" data-act="spin">${GT.icon('turn')}Turn</button><button class="small" data-act="flip">Flip</button><button data-act="nohole">Cancel</button></span></div>`;
       if (!hole.tee) return `<div class="does" style="padding-top:12px">${m || '<p><b>Choose where the tee goes.</b> Golfers will start here.</p>'}<span class="acts"><button data-act="nohole">Cancel</button></span></div>`;
       if (!hole.pin) return `<div class="does" style="padding-top:12px"><p><b>Now choose where the green goes.</b> ${hole.plan ? `${GT.far(hole.plan.len)}, par ${hole.plan.par}, ${GT.money(hole.plan.cost)}.${hole.plan.wrong.length ? ` <span class="warn">${hole.plan.wrong[0]}</span>` : ''}` : `About ${GT.far(15, 10)} makes a par 3, ${GT.farN(35, 10)} a par 4 and ${GT.farN(50, 10)} a par 5.`}</p><span class="acts"><button data-act="nohole">Cancel</button></span></div>`;
-      const p = hole.plan, poor = !GT.can(p.cost);
-      return `<div class="does" style="padding-top:12px"><p><b>Par ${p.par}, ${GT.far(p.len)}.</b> ${p.wrong.length ? `<span class="warn">${p.wrong[0]}</span>` : poor ? `<span class="warn">You cannot afford ${GT.money(p.cost)} yet.</span>` : 'Drag the hole to move it, or a marker to reshape it.'}</p></div><div class="does"><span class="wrap"><span>Bunkers</span><span class="seg">${[0, 1, 2, 3, 4, 5].map(n => `<button data-act="bunkers" data-v="${n}" aria-pressed="${hole.bunkers === n}">${n}</button>`).join('')}</span>${p.par > 3 ? `<span class="seg">${[['Narrow', 0.72], ['Normal', 1], ['Wide', 1.35]].map(q => `<button data-act="wide" data-v="${q[1]}" aria-pressed="${hole.wide === q[1]}">${q[0]}</button>`).join('')}</span>` : ''}</span><span class="acts" style="margin-left:auto"><button class="small" data-act="spin">${GT.icon('turn')}Turn</button><button class="small" data-act="flip">Flip</button><button data-act="nohole">Cancel</button><button class="main" data-act="dohole" ${p.wrong.length || poor ? 'disabled' : ''}>Build it, ${GT.money(p.cost)}</button></span></div>`;
+      const p = hole.plan, poor = !GT.can(p.cost), small = GT.phone() && innerHeight > innerWidth;                  // on a phone the finer choices are folded away, so the course can be seen
+      return `<div class="does" style="padding-top:12px"><p><b>Par ${p.par}, ${GT.far(p.len)}.</b> ${p.wrong.length ? `<span class="warn">${p.wrong[0]}</span>` : poor ? `<span class="warn">You cannot afford ${GT.money(p.cost)} yet.</span>` : 'Drag its yellow label to move it, a marker to reshape it, or the ground to move the map.'}</p></div><div class="does" ${small && !hole.more ? 'hidden' : ''}><span class="wrap"><span>Bunkers</span><span class="seg">${[0, 1, 2, 3, 4, 5].map(n => `<button data-act="bunkers" data-v="${n}" aria-pressed="${hole.bunkers === n}">${n}</button>`).join('')}</span>${p.par > 3 ? `<span class="seg">${[['Narrow', 0.72], ['Normal', 1], ['Wide', 1.35]].map(q => `<button data-act="wide" data-v="${q[1]}" aria-pressed="${hole.wide === q[1]}">${q[0]}</button>`).join('')}</span>` : ''}</span>${small ? '</div><div class="does">' : ''}<span class="acts" style="margin-left:auto"><button class="small" data-act="spin">${GT.icon('turn')}Turn</button><button class="small" data-act="flip">Flip</button>${small ? `<button class="small" data-act="more" aria-expanded="${!!hole.more}">Bunkers</button>` : ''}<button class="${small ? 'small' : ''}" data-act="nohole">Cancel</button><button class="main" data-act="dohole" ${p.wrong.length || poor ? 'disabled' : ''}>Build it, ${GT.money(p.cost)}</button></span></div>`;
     }
     if (T.tab === 'ground') {
       const k = T.ground, tc = v => GT.costOf(GT.SURFACES[v].cost * ([0, 1, 2, 3, 4].includes(v) ? GT.BIOMES[W.biome].turf : 1));
@@ -179,7 +183,7 @@
   // Colours the land by how pretty it is, wherever that helps to choose a place.
   const views = () => `<button class="small" data-act="views" aria-pressed="${GT.heat === 'view'}">${GT.icon('layers')}Views</button>`;
   function draw(force) {
-    const el = $('tray'); if (!el) return; el.hidden = !T.on; document.body.classList.toggle('tray-open', T.on); if (!T.on) { drawn = ''; return; }
+    const el = $('tray'); if (!el) return; el.hidden = !T.on; document.body.classList.toggle('tray-open', T.on); el.classList.toggle('placing', T.tab === 'hole' && !!hole); if (!T.on) { drawn = ''; return; }
     const html = `<div class="tabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" data-act="tab" data-v="${k}" aria-selected="${T.tab === k}">${n}</button>`).join('')}<button class="x" data-act="shut" aria-label="Close">${GT.icon('close')}</button></div>${rows()}`;
     if (html === drawn && !force) return; const old = el.querySelector('.cards'), x = old ? old.scrollLeft : 0, same = el.dataset.tab === T.tab, act = document.activeElement && el.contains(document.activeElement) ? [document.activeElement.dataset.act, document.activeElement.dataset.v] : null;
     el.innerHTML = html; el.dataset.tab = T.tab; drawn = html; const now = el.querySelector('.cards'); if (now && same) now.scrollLeft = x;
@@ -215,10 +219,10 @@
     if (a === 'par') { T.par = n; draw(); return; } if (a === 'spin' || a === 'flip') { spin(a === 'spin' ? Math.PI / 8 : 0, a === 'flip'); ghost(); draw(); return; }
     if (a === 'shape') {
       hole = { shape: GT.SHAPES.find(q => q.key === v), float: true, bends: [] }; const F = free(), c = GT.fromScreen((F.l + F.r) / 2, (F.t + F.b) / 2) || { x: GT.view.x, y: GT.view.y }, z = 0.62; if (!matchMedia('(pointer: coarse)').matches && GT.view.z > z) GT.look(c.x, c.y, z, 400);
-      carry(c); if (matchMedia('(pointer: coarse)').matches) { hole.float = false; if (GT.view.h > GT.view.w) { const u = GT.fromScreen(GT.view.w / 2, GT.view.h * 0.3), d = GT.fromScreen(GT.view.w / 2, GT.view.h * 0.6); if (u && d) { T.ang = Math.atan2(u.y - d.y, u.x - d.x); carry(c); } } settle(c); inView(); } ghost(); draw(); return;
+      carry(c); if (matchMedia('(pointer: coarse)').matches) { hole.float = false; if (GT.view.h > GT.view.w) { const u = GT.fromScreen(GT.view.w / 2, GT.view.h * 0.3), d = GT.fromScreen(GT.view.w / 2, GT.view.h * 0.6); if (u && d) { T.ang = Math.atan2(u.y - d.y, u.x - d.x); carry(c); } } settle(c); draw(); inView(); } ghost(); draw(); return;
     }
     if (a === 'views') GT.setHeat(GT.heat === 'view' ? null : 'view'); else if (a === 'shut') T.close(); else if (a === 'tab') { T.tab = v; clear(); draw(); GT.emit('tab', v); }
-    else if (a === 'newhole') { hole = { tee: null, pin: null, bends: [], bunkers: 1, wide: 1 }; draw(); } else if (a === 'nohole') { hole = null; ghost(); draw(); }
+    else if (a === 'newhole') { hole = { tee: null, pin: null, bends: [], bunkers: 1, wide: 1 }; draw(); } else if (a === 'more') { hole.more = !hole.more; draw(); } else if (a === 'nohole') { hole = null; ghost(); draw(); }
     else if (a === 'seehole') { const h = GT.W.holes.find(q => q.id === n); T.close(); GT.panels.open('hole', { id: n }); GT.look && GT.look(h.line[h.line.length >> 1].x, h.line[h.line.length >> 1].y, undefined, 500); }
     else if (a === 'bunkers') { hole.bunkers = n; replan(); ghost(); draw(); } else if (a === 'wide') { hole.wide = n; replan(); ghost(); draw(); }
     else if (a === 'dohole') { const r = cash(GT.addHole(hole.plan)); if (r.ok) { hole = null; msg = { text: `<b>${GT.safe(r.hole.name)}</b> is open. Rename it, or see how it plays, from its number.` }; } ghost(); draw(); }

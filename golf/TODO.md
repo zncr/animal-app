@@ -20,7 +20,7 @@ Tick things off here. Everything ticked is saved in the repository.
 - [x] Junior academy and golf simulators; weddings and charity days
 - [x] Host the world championship
 - [x] Taller trees that balls have to go around
-- [ ] Three tees on every hole, and flags that move each day
+- [x] Three tees on every hole, and flags that move each day
 - [ ] Greens with slopes and steps
 - [ ] Greenkeeping that runs itself: heights for every grass, types of grass, and greenkeepers who learn. Automatic, with no choices the player must make
 

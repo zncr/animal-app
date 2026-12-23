@@ -530,11 +530,11 @@
   // Another place for the hole on the same green, with grass all round it, not too near the old one. The hole keeps its par.
   function newSpot(W, h) {
     const L = greenOf(W, h).filter(p => {
-      for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) if (GT.surfAt(W, p.x + x, p.y + y) !== SURF.GREEN) return false;
+      for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (GT.surfAt(W, p.x + x, p.y + y) !== SURF.GREEN) return false; // prettier-ignore
       const len = GT.lineLength(GT.holeLine({ ...h, pin: p }));
-      return GT.dist(p.x, p.y, h.pin.x, h.pin.y) > 1.1 && len >= GT.MIN_LEN && GT.parFor(len) === h.par;
+      return len >= GT.MIN_LEN && GT.parFor(len) === h.par;
     });
-    return L.length ? GT.R.pick(L) : h.pin;
+    return GT.pickFlag(W, h, L) || h.pin;
   }
   // Every square of the green the flag stands on.
   function greenOf(W, h) {
@@ -564,6 +564,7 @@
   function cutHole(W, h, p) {
     if (busyHole(h) || GT.surfAt(W, p.x, p.y) !== SURF.GREEN) return;
     h.pin = { x: p.x, y: p.y };
+    h.risk = p.risk || 0;
     h.line = GT.holeLine(h);
     h.len = GT.lineLength(h.line);
     GT.emit('pin', h);

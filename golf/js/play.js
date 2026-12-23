@@ -123,7 +123,8 @@
   R.scoreLine = (n, par, up) => GT.R.pick(LINES[up ? 'up' : n === 1 ? 'ace' : n - par <= -2 ? 'great' : n < par ? 'birdie' : n === par ? 'par' : n === par + 1 ? 'bogey' : n === par + 2 ? 'double' : 'many']);
 
   // One hole as it is being played. take(q) counts a shot that GT.shoot worked out and says what happens next.
-  R.begin = (W, hole) => ({ W, hole, par: hole.par, n: 0, putts: 0, lost: 0, x: hole.tee.x, y: hole.tee.y, done: false, up: false });
+  // tees: 'front', 'mid' or 'back'.
+  R.begin = (W, hole, tees) => ({ W, hole, par: hole.par, n: 0, putts: 0, lost: 0, x: (tees ? GT.teeAt(W, hole, tees) : hole.tee).x, y: (tees ? GT.teeAt(W, hole, tees) : hole.tee).y, done: false, up: false });
   R.take = function (P, q, club) {
     P.n++; if (club === PUTTER) P.putts++; const most = R.most(P.par);
     if (q.res === 'holed') { P.done = true; P.x = P.hole.pin.x; P.y = P.hole.pin.y; return 'holed'; }
@@ -132,7 +133,7 @@
   };
   // Somebody else plays the hole to its end from where the ball lies: your golfer, when you have had enough of clicking.
   R.handOver = function (P, who, wind, rnd) {
-    if (P.done) return; const most = R.most(P.par), q = GT.playOut(P.W, who, Object.assign({}, P.hole, { tee: { x: P.x, y: P.y } }), wind, rnd, most - P.n); P.n += q.n; P.putts += q.putts; P.lost += q.water + q.out; P.up = P.n >= most; P.done = P.auto = true;
+    if (P.done) return; const most = R.most(P.par), q = GT.playOut(P.W, who, Object.assign({}, P.hole, { tee: { x: P.x, y: P.y }, tees: null }), wind, rnd, most - P.n); P.n += q.n; P.putts += q.putts; P.lost += q.water + q.out; P.up = P.n >= most; P.done = P.auto = true;
   };
   // What a shot taught your golfer: a list of keys for GT.learnMe. from is how far the flag was before it.
   R.lesson = function (line, o, power, q, from, pin) {
@@ -253,17 +254,19 @@
     const pin = P.hole.pin;
     if (!all || G.at >= G.holes.length - 1) { G.putting = false; P.x = pin.x; P.y = pin.y; stand(Math.PI * 0.75, P.n <= P.par ? 'cheer' : 'stand'); show([pin], 1.4, 500); return over(); }
     G.auto = true; count(P); if (G.event && GT.finishEvent) { G.keep = true; try { GT.finishEvent(); } finally { G.keep = false; } }                                       // the tournament plays the rest and keeps the score
-    for (let i = G.at + 1; i < G.holes.length; i++) { const h = G.holes[i], n = official(h), Q = R.begin(W, h); if (typeof n === 'number') { G.card.push({ id: h.id, par: h.par, n }); continue; } R.handOver(Q, pro, wind, GT.R); count(Q); }
+    for (let i = G.at + 1; i < G.holes.length; i++) { const h = G.holes[i], n = official(h), Q = R.begin(W, h, tees()); if (typeof n === 'number') { G.card.push({ id: h.id, par: h.par, n }); continue; } R.handOver(Q, pro, wind, GT.R); count(Q); }
     G.at = G.holes.length - 1; sheet();
   }
   const count = P => { G.card.push({ id: P.hole.id, par: P.par, n: P.n }); GT.emit('played', { hole: P.hole, n: P.n, card: G.card }); };
 
+  // The tee to start from: the one for your handicap, or the one everybody uses in a tournament or a match.
+  const tees = () => (G.event && G.W.event ? GT.eventTees(G.W.event.key) : G.rules ? 'mid' : GT.teeKey({ hcp: GT.handicap ? GT.handicap() : 18 }));
   function nextHole() {
     G.at++; if (G.at >= G.holes.length) return finish(false); const h = G.holes[G.at], W = G.W; hideCard();
-    const P = G.P = R.begin(W, h), words = G.rules && G.rules.hole ? G.rules.hole(P) : null; G.me.holeId = h.id; G.club = null; G.line = null; G.to = null; G.ball.x = P.x; G.ball.y = P.y; G.ball.h = GT.heightAt(W, P.x, P.y); G.ball.trail = []; showBall(true); put('.pl-say b', ''); put('.pl-say span', '');
-    const no = W.holes.indexOf(h) + 1; put('.pl-no', String(no)); put('.pl-name', h.name); put('.pl-par', `Par ${h.par}, ${length(h.len)}`); tally(); wind();
+    const P = G.P = R.begin(W, h, tees()), words = G.rules && G.rules.hole ? G.rules.hole(P) : null; G.me.holeId = h.id; G.club = null; G.line = null; G.to = null; G.ball.x = P.x; G.ball.y = P.y; G.ball.h = GT.heightAt(W, P.x, P.y); G.ball.trail = []; showBall(true); put('.pl-say b', ''); put('.pl-say span', '');
+    const no = W.holes.indexOf(h) + 1; put('.pl-no', String(no)); put('.pl-name', h.name); put('.pl-par', `Par ${h.par}, ${length(GT.teeLen(W, h, tees()))}`); tally(); wind();
     stand(Math.atan2(h.pin.y - P.y, h.pin.x - P.x)); faceUp(P, h.pin); G.phase = 'intro'; dress();
-    const b = GT.S.book.holes[GT.bookKey(h)]; if (words) say(words[0], words[1]); else say(`Hole ${no}`, b ? `The record is ${b.best}, by ${b.by}.` : 'Nobody holds the record here yet.');
+    const b = GT.S.book.holes[GT.bookKey(h)]; if (words) say(words[0], words[1]); else say(`Hole ${no}`, (GT.teeAt(W, h, tees()) === h.tee ? '' : `From the ${tees()} tee. `) + (b ? `The record is ${b.best}, by ${b.by}.` : 'Nobody holds the record here yet.'));
     if (calm() || GT.dist(P.x, P.y, h.pin.x, h.pin.y) < 4) { onward(() => lineUp(true)); return; }
     show([h.pin], 1.1, 0); G.wait = 900; G.then = () => { show([P], 0.9, 1500); G.wait = 1550; G.then = () => onward(() => lineUp(true)); };
   }

@@ -754,7 +754,7 @@
   // A hole on paper: a real one if the match is at home, an ordinary one of that par if it is not.
   function paperHole(W, M, id, skill, r) {
     const h = M.home && W.holes.find(q => q.id === id);
-    if (h) return GT.playOut(W, { skill, reach: GT.reachOf(skill) }, h, GT.wind, r, h.par + 5).n;
+    if (h) return GT.playOut(W, { skill, reach: GT.reachOf(skill), tees: 'mid' }, h, GT.wind, r, h.par + 5).n;
     const par = M.home ? 4 : M.par[id],
       hcp = GT.hcpOf(skill);
     return clamp(par + Math.round(hcp / 17 + 0.1 + r.normal() * (0.75 + Math.max(0, hcp) * 0.014)), par === 3 ? 1 : par - 2, par + 5);

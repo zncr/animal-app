@@ -121,13 +121,13 @@
     if (plan.wrong.length) return { ok: false, why: plan.wrong[0], cost: plan.cost }; let h;
     const r = GT.edit('New hole', (e, W) => {
       e.pay(plan.cost); if (!GT.can(plan.cost)) return; GT.layHole(e, W, plan);
-      h = { id: plan.id || W.nextId++, name: name || GT.holeName(W), tee: plan.tee, pin: plan.pin, bends: plan.bends, open: true, made: GT.S ? GT.S.day : 0, play: { n: 0, strokes: 0, aces: 0, best: 0, bestBy: '', water: 0 }, rate: null }; W.holes.push(h); GT.freshen(W, h); e.also(() => { W.holes = W.holes.filter(q => q !== h); GT.emit('holes', W); });
+      h = { id: plan.id || W.nextId++, name: name || GT.holeName(W), tee: plan.tee, pin: plan.pin, bends: plan.bends, open: true, made: GT.S ? GT.S.day : 0, play: { n: 0, strokes: 0, aces: 0, best: 0, bestBy: '', water: 0 }, rate: null }; W.holes.push(h); GT.freshen(W, h); if (GT.setTees) GT.setTees(W, h, e); e.also(() => { W.holes = W.holes.filter(q => q !== h); GT.emit('holes', W); });
     });
     if (r.ok) { r.hole = h; GT.emit('holes', GT.W); GT.emit('newHole', h); } return r;
   };
   // Move a tee or a pin by hand. The pin must stay on a green and the tee on a tee.
   GT.movePin = function (h, x, y) { const W = GT.W, p = { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 }; if (GT.surfAt(W, x, y) !== SURF.GREEN) return { ok: false, why: 'The flag has to stand on a green.' }; const old = h.pin; const r = GT.edit('Move flag', e => { h.pin = p; GT.freshen(W, h); e.also(() => { h.pin = old; GT.freshen(W, h); }); }); GT.emit('holes', W); return r; };
-  GT.moveTee = function (h, x, y) { const W = GT.W, p = { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 }; if (GT.surfAt(W, x, y) !== SURF.TEE) return { ok: false, why: 'Paint a tee there first.' }; const old = h.tee; const r = GT.edit('Move tee', e => { h.tee = p; GT.freshen(W, h); e.also(() => { h.tee = old; GT.freshen(W, h); }); }); GT.emit('holes', W); return r; };
+  GT.moveTee = function (h, x, y) { const W = GT.W, p = { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 }; if (GT.surfAt(W, x, y) !== SURF.TEE) return { ok: false, why: 'Paint a tee there first.' }; const old = h.tee; const r = GT.edit('Move tee', e => { const side = h.tees; h.tee = p; GT.freshen(W, h); if (GT.setTees) GT.setTees(W, h, e); e.also(() => { h.tee = old; h.tees = side; GT.freshen(W, h); }); }); GT.emit('holes', W); return r; };
   GT.moveBends = function (h, bends) { const old = h.bends; h.bends = bends; GT.freshen(GT.W, h); GT.emit('holes', GT.W); return old; };
   // Take a hole out of play. The grass stays, so it can be used again.
   GT.dropHole = function (h) { const W = GT.W; W.holes = W.holes.filter(q => q !== h); GT.undoClear(); GT.emit('holes', W); GT.emit('dropHole', h); };

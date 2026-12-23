@@ -572,7 +572,7 @@
         const rest = order.slice(at);
         if (!rest.length) continue;
         day.all += rest.length * three.length;
-        const players = three.map(p => ({ name: p.name, look: p.look, skill: p.skill, reach: p.reach, memberId: p.member ? p.id : undefined }));
+        const players = three.map(p => ({ name: p.name, look: p.look, skill: p.skill, reach: p.reach, memberId: p.member ? p.id : undefined, tees: GT.eventTees(e.key) }));
         const who = new Map(),
           group =
             GT.spawnGroup &&
@@ -614,7 +614,7 @@
   }
   const onPaper = (W, p, id) => {
     const h = holeOf(W, id);
-    if (h) mark(W, p, h, GT.playOut(W, p, h, GT.wind, GT.R, h.par + 5).n);
+    if (h) mark(W, p, h, GT.playOut(W, { ...p, tees: GT.eventTees(W.event.key) }, h, GT.wind, GT.R, h.par + 5).n);
     else {
       p.card.push(4);
       p.par += 4;
@@ -719,7 +719,7 @@
     let L = tie.slice();
     while (L.length > 1 && extra < 12 && last) {
       extra++;
-      const n = L.map(p => GT.playOut(W, p, last, GT.wind, GT.R, 10).n),
+      const n = L.map(p => GT.playOut(W, { ...p, tees: GT.eventTees(e.key) }, last, GT.wind, GT.R, 10).n),
         low = Math.min(...n);
       L = L.filter((p, i) => n[i] === low);
     }

@@ -169,7 +169,7 @@
           o.pin = C.hole.pin;
           o.wind = C.wind;
           balls.push(D.worth(C, GT.shoot(C.W, o), p));
-        } else balls.push(GT.playOut(C.W, g, Object.assign({}, C.hole, { tee: p }), C.wind, r, C.hole.par + 6).n);
+        } else balls.push(GT.playOut(C.W, g, Object.assign({}, C.hole, { tee: p, tees: null }), C.wind, r, C.hole.par + 6).n);
       }
       L.push(D.score(C, balls));
     }

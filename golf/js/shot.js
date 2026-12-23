@@ -137,7 +137,7 @@
 
   // Play one hole on paper. Gives strokes and how it went. Used for rating holes, for professionals off screen and for forecasts.
   GT.playOut = function (W, g, hole, wind, rnd, most) {
-    rnd = rnd || GT.R; let x = hole.tee.x, y = hole.tee.y, n = 0, water = 0, out = 0, sand = 0, putts = 0, drive = 0; const max = most || 10, bounds = GT.outOf ? GT.outOf(W, hole) : null;
+    rnd = rnd || GT.R; const from = hole.tees && GT.teeFor ? GT.teeFor(W, hole, g) : hole.tee; let x = from.x, y = from.y, n = 0, water = 0, out = 0, sand = 0, putts = 0, drive = 0; const max = most || 10, bounds = GT.outOf ? GT.outOf(W, hole) : null;
     while (n < max) { const plan = GT.plan(W, g, hole.pin, x, y, wind, hole), o = GT.swing(W, g, plan, x, y, rnd); o.pin = hole.pin; o.out = bounds; o.wind = wind; const q = GT.shoot(W, o); n++; if (plan.club === GT.PUTTER) putts++; if (n === 1) drive = GT.dist(x, y, q.end.x, q.end.y); if (q.res === 'holed') break; if (q.res === 'water') { water++; n++; } if (q.res === 'out') { out++; n++; } x = q.drop.x; y = q.drop.y; if (GT.surfAt(W, x, y) === SURF.SAND) sand++; }
     return { n: Math.min(n, max), water, out, sand, putts, drive };
   };

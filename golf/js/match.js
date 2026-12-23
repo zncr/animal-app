@@ -102,7 +102,7 @@
       cap = P.par + 2 + M.gets(T, 'me');
     if (P.done) return P.n;
     let sum = 0;
-    for (let k = 0; k < 12; k++) sum += GT.playOut(P.W, { skill, reach }, Object.assign({}, P.hole, { tee: { x: P.x, y: P.y } }), GT.wind || { x: 0, y: 0 }, GT.R, 8).n;
+    for (let k = 0; k < 12; k++) sum += GT.playOut(P.W, { skill, reach }, Object.assign({}, P.hole, { tee: { x: P.x, y: P.y }, tees: null }), GT.wind || { x: 0, y: 0 }, GT.R, 8).n;
     return clamp(P.n + Math.round(sum / 12), 1, Math.max(cap, 1));
   };
 
@@ -185,7 +185,7 @@
   M.about = skill => about.find(a => skill < a[0])[1];
   const person = (key, kind, who, more) => {
     const skill = clamp(Number.isFinite(who.skill) ? who.skill : GT.skillOf(Number.isFinite(who.hcp) ? who.hcp : 18), 0, 1);
-    return Object.assign({ key, kind, name: String(who.name || 'Somebody'), look: who.look || {}, skill, reach: who.reach || GT.reachOf(skill), hcp: Number.isFinite(who.hcp) ? who.hcp : GT.hcpOf(skill), line: who.line || M.about(skill) }, more);
+    return Object.assign({ tees: 'mid', key, kind, name: String(who.name || 'Somebody'), look: who.look || {}, skill, reach: who.reach || GT.reachOf(skill), hcp: Number.isFinite(who.hcp) ? who.hcp : GT.hcpOf(skill), line: who.line || M.about(skill) }, more);
   };
   const MORAG = { name: 'Morag Peat', skill: 0.42, line: 'Head greenkeeper. Knows where every worm lives.', look: { skin: 1, hair: 4, style: 3, shirt: '#2f7d3a', legs: '#5b4a3a', hat: 4, hatCol: '#7d6a4f', pattern: 2 } };
   let picked = []; // visitors offered last time, who stay on the list for as long as they are here

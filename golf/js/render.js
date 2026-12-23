@@ -2311,7 +2311,22 @@
         s = Math.sin(a),
         c = Math.cos(a);
       mark(h.tee, 3, s * 1.05 - c * 0.35, -c * 1.05 - s * 0.35, 20);
-      for (const k of [-1, 1]) mark(h.tee, 4, s * 0.42 * k + c * 0.3, -c * 0.42 * k + s * 0.3, 3);
+      // White balls on the middle tee, red on the front one and blue on the back one.
+      for (const [key, col] of [
+        ['mid', '#ffffff'],
+        ['front', '#ff5a4f'],
+        ['back', '#3f8fe0'],
+      ]) {
+        const t = GT.teeAt(W, h, key);
+        if (key !== 'mid' && t === h.tee) continue;
+        const g = GT.teeAim(h, t),
+          si = Math.sin(g),
+          co = Math.cos(g);
+        for (const k of [-1, 1]) {
+          mark(t, 4, si * 0.42 * k + co * 0.3, -co * 0.42 * k + si * 0.3, 3);
+          things[things.length - 1].tint = col;
+        }
+      }
     });
     // White stakes where the ground of the next hole begins.
     const put = [];
@@ -2587,8 +2602,8 @@
       return;
     }
     if (q.cut < 3) {
-      oval(ctx, q.x, q.y - 1.4, 2.6, 2.2, '#8f2f2a');
-      oval(ctx, q.x - 0.4, q.y - 2, 2, 1.6, q.hole.open ? '#ff5a4f' : '#c9d1d6');
+      oval(ctx, q.x, q.y - 1.8, 3.5, 3, '#3a3a48');
+      oval(ctx, q.x - 0.4, q.y - 2.3, 2.7, 2.2, q.hole.open ? q.tint : '#c9d1d6');
     }
   }
   function partPic(q, which) {

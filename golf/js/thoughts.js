@@ -57,6 +57,8 @@
   def('ugly', 'sad', -3, 34, '{hole} looks like a car park that gave up.', 'It is a bit bare round here. One tree would be company.',
     'Nothing to look at on {hole} but my own scorecard.', 'I have seen prettier motorway verges than {hole}.',
     'They could plant something. Anything. A shrub.');
+  def('frontTee', 'happy', 2, 90, 'The front tee. At last, a hole that comes to meet me.', 'I start from the red ones. They are red so that nobody can see me blush.', 'From up here I can almost see the green.');
+  def('backTee', 'happy', 2, 90, 'The back tee. This is a proper walk, and I like it.', 'From back here it is a different hole. A longer one, mainly.');
   def('statue', 'star', 2, 80, 'A bronze golfer. His grip is worse than mine.', 'I nodded to the statue. It seemed polite.');
   def('fount', 'water', 2, 80, 'A fountain. I feel richer already.', 'I threw a coin in the fountain and wished for a straight drive.');
   def('funGood', 'heart', 4, 30, '{hole} is a cracking hole. You have to think.', 'I would play {hole} again right now.',
@@ -339,7 +341,7 @@
 
   // Standing on a tee and looking about.
   feels.tee = function (W, g, h) {
-    const r = h.rate, v = name(h); if (!r) return;
+    const r = h.rate, v = name(h), t = GT.teeAt && GT.teeFor(W, h, g); if (t && t !== h.tee && GT.R() < 0.05) GT.feel(g, GT.teeKey(g) === 'front' ? 'frontTee' : 'backTee', 2); if (!r) return;
     if (r.beauty >= 5.8) {
       const s = look(W, h), key = s.bloom > 5 && GT.R() < 0.5 ? 'bloom' : s.water > 8 && GT.R() < 0.5 ? 'waterNice' : s.trees > 14
         && GT.R() < 0.4 ? 'treesNice' : 'view';

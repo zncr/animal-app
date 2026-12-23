@@ -462,6 +462,7 @@
     'Holes that are fun to play': 'funGood',
     'The state of the grass': 'turfGood',
     'Greens mown that morning': 'freshCut',
+    'A tee that suits them': 'frontTee backTee',
     'The fast greens': 'fastUp',
     'The slow, forgiving greens': 'slowUp',
     'Getting a round so cheaply': 'bargain',

@@ -186,7 +186,8 @@ test('handicaps keep it fair', () => {
       const games = 220;
       for (let g = 0; g < games; g++) {
         const T = M.begin(W, W.holes, a, foe(GT.skillOf(b), { hcp: b })),
-          me = { skill: GT.skillOf(a), reach: GT.reachOf(GT.skillOf(a)) };
+          me = { skill: GT.skillOf(a), reach: GT.reachOf(GT.skillOf(a)), tees: 'mid' }; // both start from the middle in a match
+        T.foe.tees = 'mid';
         for (const h of W.holes) {
           on(T, h);
           holeOut(T.P, GT.playOut(W, me, h, wind, GT.R, 10).n);

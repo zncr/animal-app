@@ -15,7 +15,7 @@
   GT.tryHole = function (W, plan, id) {
     const C = Object.assign({}, W, { h: W.h.slice(), s: W.s.slice(), o: W.o.slice(), g: W.g.slice() });
     const e = { obj: (i, v) => { C.o[i] = v; }, surf: (i, v) => { C.s[i] = v; }, high: (k, v) => { C.h[k] = Math.round(GT.clamp(v, 0, 12) * 16) / 16; } };        // heights in sixteenths, as in GT.edit
-    GT.layHole(e, C, plan); const h = { id, tee: plan.tee, pin: plan.pin, bends: plan.bends }; GT.freshen(C, h); return Object.assign(GT.rateHole(C, h), { wrong: h.wrong });
+    GT.layHole(e, C, plan); const h = { id, tee: plan.tee, pin: plan.pin, bends: plan.bends }; GT.freshen(C, h); if (GT.setTees) GT.setTees(C, h, e); return Object.assign(GT.rateHole(C, h), { wrong: h.wrong });
   };
   // Look at a hole laid out as o (see GT.planHole). plan: its squares; cost: the whole price; why: what is wrong with it, or null;
   // plots: how many plots would have to be bought first. A hole that lacks only land is priced and judged as if the land were yours.

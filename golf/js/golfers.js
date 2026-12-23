@@ -42,7 +42,7 @@
     const r = GT.R, pro = player(kind), base = Number.isFinite(p.mood) ? (p.mood + 60) / 2 : 55 + r() * 12;
     return {
       id: 'g' + ++lastPerson, name: p.name, kind, skill: p.skill, reach: p.reach || 1, look: p.look || GT.randomLook(r),
-      memberId: p.memberId || null, pal: p.pal || null, stay: p.stay || null, slept: !!p.slept, group: grp, slot: k,
+      memberId: p.memberId || null, tees: p.tees, pal: p.pal || null, stay: p.stay || null, slept: !!p.slept, group: grp, slot: k,
       hole: 0, holeId: null, card: [], strokes: 0, mood: pro ? 65 : base, need: { food: r() * 45, drink: r() * 45, toilet: r() * 40, rest: r() * 25 },
         spent: 0, thoughts: [], felt: {},
       state: 'walk', since: now, next: 'wait', x: 0, y: 0, face: -Math.PI / 2, pose: 'walk', t: 0, say: null, buggy: false, trolley: false, ball: null,
@@ -275,7 +275,7 @@
     const hours = dt * (GT.SHUT - GT.OPEN) / GT.DAY * (GT.pace || 1); for (const k in due) due[k] = Math.min(12, due[k] + Math.max(0, want[k] || 0) * hours);
     if (now < gateFree || people.length >= 170) return;
     const row = GT.nextBooked && GT.nextBooked(W); if (row) { booked(row, W); return; }
-    const pal = GT.regularDue && GT.regularDue(W); if (pal) { gateFree = now + 0.9; GT.spawnGroup({ kind: 'visitor', players: pal.players }); return; }
+    const pal = GT.regularDue && !(GT.closedOn && GT.closedOn(W, GT.S.day)) && GT.regularDue(W); if (pal) { gateFree = now + 0.9; GT.spawnGroup({ kind: 'visitor', players: pal.players }); return; }
     if (due.golf >= size && seconds(LAST_TEE) > 24) {
       due.golf -= size; const n = size; size = party();
       if (spare(W) || GT.R() < 0.2) { gateFree = now + 0.9; GT.spawnGroup({ kind: 'visitor', players: fresh(n) }); } return;
@@ -728,11 +728,17 @@
   }
 
   /* ---------- to the tee, and waiting there ---------- */
-  const teeAngle = h => { const p = h.line && h.line.length > 3 ? h.line[3] : h.pin; return Math.atan2(p.y - h.tee.y, p.x - h.tee.x); };
+  // Groups wait behind the tee that is furthest back.
+  const rear = (W, h) => GT.teeAt(W, h, 'back');
   // Where the k-th player of a group waits: behind the tee, further back for groups further down the queue.
   function teeSpot(W, h, rank, k) {
-    const a = teeAngle(h), c = Math.cos(a), s = Math.sin(a), back = 1.5 + rank * 1.35 + (k > 1 ? 0.3 : 0), side = [-0.45, 0.45, -1.15, 1.15][k % 4];
-    return free(W, h.tee.x - c * back - s * side, h.tee.y - s * back + c * side, 3) || h.tee;
+    const T = rear(W, h), a = GT.teeAim(h, T), c = Math.cos(a), s = Math.sin(a), back = 1.5 + rank * 1.35 + (k > 1 ? 0.3 : 0), side = [-0.45, 0.45, -1.15, 1.15][k % 4];
+    return free(W, T.x - c * back - s * side, T.y - s * back + c * side, 3) || T;
+  }
+  // While a group tees off everybody stands by the tee they use themselves, those further on well out of the way.
+  function ownSpot(W, h, g) {
+    const t = GT.teeFor(W, h, g); if (t === rear(W, h)) return teeSpot(W, h, 0, g.slot);
+    const a = GT.teeAim(h, t), c = Math.cos(a), s = Math.sin(a), side = [-1.2, 1.2, -1.7, 1.7][g.slot % 4]; return free(W, t.x - c * 0.5 - s * side, t.y - s * 0.5 + c * side, 3) || t;
   }
   function toTee(grp, h, W) {
     grp.state = 'totee'; grp.since = now; grp.h = h; grp.rank = 0; grp.queued = 0;
@@ -834,7 +840,7 @@
     if (h.par === 3) {
       for (const q of groups) if (q !== grp && q.h === h && q.state === 'play' && q.players.some(p => !p.done && !p.tap)) return false; return true;
     }
-    return !inFront(grp, h, h.tee.x, h.tee.y, teeAngle(h), GT.CLUBS[0].carry * reach);
+    return !inFront(grp, h, h.tee.x, h.tee.y, GT.teeAim(h, h.tee), GT.CLUBS[0].carry * reach + (grp.players.some(g => GT.teeKey(g) === 'front') ? 2 : 0));
   }
   function startHole(grp, h, W) {
     if (GT.waitOver) GT.waitOver(grp, h);
@@ -843,19 +849,19 @@
     grp.state = 'play'; grp.wait = 0; grp.since = grp.teed = now; grp.phase = 'tee'; grp.turn = null; grp.free = now; grp.limit = now + 50 + h.par * 13;
     const L = grp.players;
     const was = g => g.card.length ? g.card[g.card.length - 1].n - g.card[g.card.length - 1].par : 9;
-    grp.order = L.slice().sort((a, b) => was(a) - was(b) || a.slot - b.slot);
+    const from = { back: 0, mid: 1, front: 2 }; grp.order = L.slice().sort((a, b) => from[GT.teeKey(a)] - from[GT.teeKey(b)] || was(a) - was(b) || a.slot - b.slot);
     L.forEach((g, k) => {
-      g.strokes = 0; g.ball = null; g.fly = null; g.done = false; g.at = teeUp(h, k); g.hole = grp.at; g.holeId = h.id;
-      if (g.state !== 'wait') { const p = teeSpot(W, h, 0, k); if (g.state === 'sit' || g.next === 'sit') go(g, p.x, p.y, 'wait'); }
+      g.strokes = 0; g.ball = null; g.fly = null; g.done = false; g.at = teeUp(W, h, k, g); g.hole = grp.at; g.holeId = h.id;
+      const p = ownSpot(W, h, g); if (g.state === 'sit' || g.next === 'sit' || (GT.teeFor(W, h, g) !== rear(W, h) && GT.dist(g.x, g.y, p.x, p.y) > 0.8)) go(g, p.x, p.y, 'wait');
     });
   }
   const grass = (W, h) => {
     const v = GT.condition ? GT.condition(W, h) : 0.75; return (Number.isFinite(v) ? v : 0.75) - (GT.healing ? GT.healing(W) * 0.2 : 0);
   };
   // Everyone tees up on a slightly different blade of grass.
-  function teeUp(h, k) {
-    const a = teeAngle(h), c = Math.cos(a), s = Math.sin(a), side = [-0.12, 0.2, 0.05, -0.28][k % 4], on = [0.1, -0.12, 0.28, -0.24][k % 4];
-    return { x: h.tee.x + c * on - s * side, y: h.tee.y + s * on + c * side };
+  function teeUp(W, h, k, g) {
+    const T = GT.teeFor(W, h, g), a = GT.teeAim(h, T), c = Math.cos(a), s = Math.sin(a), side = [-0.12, 0.2, 0.05, -0.28][k % 4], on = [0.1, -0.12, 0.28, -0.24][k % 4];
+    return { x: T.x + c * on - s * side, y: T.y + s * on + c * side };
   }
   function playStep(grp, dt, W) {
     const h = grp.h, L = grp.players;
@@ -988,7 +994,7 @@
     const f = g.fly; if (g.ball) faceTo(g, g.ball.x, g.ball.y, dt); if (g.pose !== 'look') pose(g, 'look');
     // make way for the next one
     if (grp.phase === 'tee' && now - g.since > 0.25 && !g.done) {
-      const p = teeSpot(W, h, 0, g.slot); if (GT.dist(g.x, g.y, p.x, p.y) > 0.3 && (!grp.turn || grp.turn !== g)) shuffle(g, p.x, p.y, dt, W, 3);
+      const p = ownSpot(W, h, g); if (GT.dist(g.x, g.y, p.x, p.y) > 0.3 && (!grp.turn || grp.turn !== g)) shuffle(g, p.x, p.y, dt, W, 3);
     }
     if (f && f.putt) return; if (f && (f.q.res === 'ok' ? f.t < Math.min(0.9, f.n / 30) : !(f.landed && f.t > f.landT + 0.6) && f.t < 3.4)) return;
     if (g.done) return;

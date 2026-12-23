@@ -2839,6 +2839,50 @@
       }),
     },
   };
+  // One that stays. The seats fill when there is something to watch, and the roof goes over the people.
+  const ROWS = [
+    [1.42, 0.24],
+    [1.02, 0.56],
+    [0.62, 0.88],
+  ];
+  B.tribune = () => ({
+    ground: G => G.poly([0.1, 0.3, 3.9, 0.3, 3.9, 1.95, 0.1, 1.95], '#cfc6b6'),
+    parts: [
+      {
+        box: [0, 0, 4, 2],
+        tall: 2.6,
+        draw: K => {
+          for (const [b, h] of ROWS)
+            K.box([0.2, b, 0], [3.8, b + 0.42, h], '#aab6c0', {
+              front: (c, L, H) => {
+                rect(c, 0, 0, L, H, T(A(), 0));
+                rect(c, 0, -H + 3, L, 3, '#fff6e2');
+              },
+            });
+          K.box([0.14, 0.42, 0], [3.86, 0.56, 1.5], '#fff6e2', {
+            back: (c, L, H) => {
+              rect(c, 0, 0, L, 9, T(A(), 0));
+              sign(c, 'GRANDSTAND', L / 2 - 38, -H + 28, 76, 13, B2(), css(tone(A(), -0.35)));
+            },
+            front: (c, L, H) => sign(c, 'FORE!', L / 2 - 26, -H + 14, 52, 12, B2(), css(tone(A(), -0.35))),
+          });
+          for (const a of [0.2, 3.8]) for (const b of [0.5, 1.72]) K.post(a, b, 0, 2.24, 0.035, '#fff6e2');
+        },
+        live: (c, K) => {
+          const e = GT.W && GT.W.event;
+          if (!e || e.state !== 'live' || c.glow) return;
+          const back = K.at(0, 0, 0)[1] > K.at(0, 1, 0)[1];
+          for (const [r, [b, h]] of (back ? ROWS : ROWS.slice().reverse()).entries())
+            for (let i = 0; i < 9; i++)
+              if ((i * 7 + r * 3) % 11) {
+                const [x, y] = K.at(0.42 + i * 0.395, b + 0.2, h);
+                fan(c, x, y, i * 3 + r * 5, back);
+              }
+        },
+        over: K => K.awning(0.1, 3.9, 0.4, 2.62, 2.2, 1.42, A(), B2()),
+      },
+    ],
+  });
   art.eventSize = type => EVENT[type].size;
 
   const made = new Map();
@@ -2992,6 +3036,7 @@
     trolley: [1.7],
     cabin: [2.3],
     academy: [2.2],
+    tribune: [2.6],
     sims: [2.1],
     sprink: [0.5],
     shop: [1.8, 2.9, 4.1, 4.8],

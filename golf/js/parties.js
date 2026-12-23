@@ -38,7 +38,7 @@
   /* ---------- asking ---------- */
   const free = (W, d) => {
     const M = W.rivals && W.rivals.match;
-    return !GT.closedOn(W, d) && !GT.partyOn(W, d) && !(W.soc && W.soc.days.some(q => q.day === d)) && !(M && M.day === d) && !(W.biome === 'mountain' && GT.season(d) === 3);
+    return !GT.closedOn(W, d) && !(GT.worldClash && GT.worldClash(W, d, 1)) && !GT.partyOn(W, d) && !(W.soc && W.soc.days.some(q => q.day === d)) && !(M && M.day === d) && !(W.biome === 'mountain' && GT.season(d) === 3);
   };
   const quiet = (W, d) => [d - 1, d].every(k => !(W.lodge && W.lodge.stays && W.lodge.stays.some(s => s.day === k)));
   const lovely = W => (GT.openHoles(W).length ? GT.courseMarks(W).beauty : 4);

@@ -108,6 +108,7 @@
     buggy: { name: 'Buggy shed', w: 3, d: 2, cost: [15000], keep: [80], star: [2], take: [10], look: -0.2, line: 'Buggies are quick on paths and slow on everything else.' },
     cafe: { name: 'Halfway house', w: 3, d: 2, cost: [17000], keep: [85], star: [3], need: ['food', 'drink', 'toilet', 'rest'], take: [13], pull: 5, look: 0.5, line: 'A proper lunch in the middle of the round.' },
     park: { name: 'Car park', w: 4, d: 3, cost: [6000], keep: [10], star: [1], look: -0.8, line: 'Room for 40 more visitors a day.' },
+    tribune: { name: 'Grandstand', w: 4, d: 2, cost: [20000], keep: [40], star: [4], most: 10, look: -0.2, line: 'Seats for tournaments. Each one brings a tenth more people to watch.' },
     fount: { name: 'Fountain', w: 2, d: 2, cost: [7500], keep: [12], star: [2], look: 2.5, line: 'Does nothing useful, beautifully.' },
     statue: { name: 'Statue', w: 1, d: 1, cost: [4000], keep: [0], star: [3], look: 2, line: 'A bronze golfer who never complains about the fee.' },
   };

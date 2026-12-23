@@ -418,6 +418,29 @@
     if (/grass/.test(no)) return grass(W, `${why} ${no}`);
     return Object.assign({ key: 'event', text: `Hold a ${name}`, why: `${why} ${no}`, waiting: true }, toEvents('See the tournaments'));
   }
+  // The world championship, one thing at a time.
+  function world(W) {
+    const w = W.world || { state: '' },
+      see = { button: 'See what they want', go: () => GT.panels.open('events', { tab: 'main' }) },
+      stand = (have, need, why) => (open(W, 'tribune') ? afford(Object.assign({ key: 'world', text: 'Build a grandstand', save: 'Save up for a grandstand', why, have, need }, place('tribune'))) : null),
+      n = W.builds.filter(b => b.type === 'tribune').length,
+      K = GT.WORLD;
+    if (w.state === 'won') {
+      const q = GT.worldTasks(W).find(t => !t.done && t.key !== 'fast' && (t.key !== 'grass' || w.day - GT.S.day < 8)) || GT.worldTasks(W).find(t => !t.done && w.day - GT.S.day < 4);
+      if (!q) return null;
+      if (q.key === 'stands') return stand(n, K.ALL, 'The world championship needs eight.');
+      if (q.key === 'grass') return grass(W, 'The world is coming to look at it.');
+      const by = { loos: ['toilet', 'Build toilets'], food: ['snack', 'Build a snack bar'], beds: ['cabin', 'Build a cabin'] }[q.key];
+      if (by) return afford(Object.assign({ key: 'world', text: by[1], why: `For the world championship. ${q.text}` }, place(by[0])));
+      if (q.key === 'fast') return { key: 'world', text: 'Cut the greens short', why: 'The best players in the world like them fast.', button: 'Cut them short', go: () => GT.setCut(GT.W, 2) };
+      return Object.assign({ key: 'world', text: q.key === 'tv' ? 'Put up the television village' : 'Hire a marshal', why: `For the world championship. ${q.text}` }, see);
+    }
+    if (w.state || !GT.S.flags.won || GT.S.day < (w.again || 0)) return null;
+    const no = GT.worldNeeds(W).find(q => !q.done);
+    if (no && no.key === 'stands') return stand(n, K.STANDS, 'You need four before you can ask for the world championship.');
+    if (no) return Object.assign({ key: 'world', text: 'Get ready to ask for the world championship', why: no.text, waiting: true }, see);
+    return afford(Object.assign({ key: 'world', text: 'Ask for the world championship', save: 'Save up to ask for the world championship', why: 'Everything they want to see is here.', cost: K.ASK }, see));
+  }
   // For each thing the next star needs: {key, text, have, need, done, step}. The step is null for what is done.
   GT.starSteps = W => GT.starList(W).map(q => Object.assign({}, q, { step: q.done || !STARS[q.key] ? null : STARS[q.key](W, q) }));
 
@@ -479,6 +502,7 @@
         slow = q.key === 'visitors' || q.key === 'members' || q.key === 'rep';
       add(s, s.waiting ? 44 : slow ? 38 - far * 8 : s.saving ? 58 - clamp(s.cost / Math.max(1, S.money + 1), 0, 20) * 0.4 : 74 - (s.cost ? clamp(s.cost / Math.max(1, GT.free() ? 1e9 : S.money), 0, 1) * 8 : 4));
     }
+    if (GT.worldShown) add(world(W), 78);
     if (W.stars >= 5 && !S.flags.won) add(tournament(W, GT.EVENTS.find(e => e.key === 'major'), 'It is the only thing left to do.'), 80);
     if (!GT.free()) for (const q of GT.goals(W)) add({ key: 'goal.' + q.key, text: q.text, why: `${q.show} It is worth ${m(q.gift)}.`, have: q.have, need: q.need, cash: /\$|£|€/.test(q.text), button: 'See the goals', go: () => GT.panels.open('club', { tab: 'main' }) }, 12);
     out.sort((a, b) => b.w - a.w);

@@ -166,7 +166,7 @@
       stats: Object.assign({ visitors: 0, rounds: 0, days: 0 }, isObj(o.stats) ? o.stats : {}), log: list(o.log), nextId: whole(o.nextId, 1, 1) });
     delete W.land; const g = spot(o.gate); W.gate = g ? { x: g.x, y: typeof o.gate.y === 'number' ? GT.clamp(Math.floor(g.y), 12, N - 1) : N - 1 } : { x: 40, y: N - 1 };
     W.nextId = Math.max(W.nextId, topId(o.builds) + 1, topId(o.holes) + 1);
-    W.holes = []; placeBuilds(W, list(o.builds)); if (o.mend) { try { GT.mendBridges(W); } catch (e) { /* they can be put right by hand */ } } delete W.mend; delete W.spans; W.gap = whole(o.gap, 0, 0, 2); if (GT.goodRanks) W.ranks = GT.goodRanks(o.ranks); if (GT.goodFete) { W.fete = GT.goodFete(o.fete); W.pupils = GT.goodPupils(o.pupils); }
+    W.holes = []; placeBuilds(W, list(o.builds)); if (o.mend) { try { GT.mendBridges(W); } catch (e) { /* they can be put right by hand */ } } delete W.mend; delete W.spans; W.gap = whole(o.gap, 0, 0, 2); if (GT.goodRanks) W.ranks = GT.goodRanks(o.ranks); if (GT.goodFete) { W.fete = GT.goodFete(o.fete); W.pupils = GT.goodPupils(o.pupils); } if (GT.goodWorld) W.world = GT.goodWorld(o.world);
     if (typeof o.pieces === 'string' && /^[01]{144}$/.test(o.pieces) && o.pieces.includes('1')) W.own = Uint8Array.from(o.pieces, c => +c); delete W.pieces;
     if (!Array.isArray(W.lot) || W.lot.length !== PLOTS * PLOTS || !W.lot.every(v => Number.isInteger(v) && v >= 0 && v <= PLOTS * PLOTS)) GT.drawLots(W);
     for (const h of list(o.holes).filter(isObj).slice(0, GT.MAX_HOLES)) {

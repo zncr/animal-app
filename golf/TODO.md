@@ -18,7 +18,11 @@ Tick things off here. Everything ticked is saved in the repository.
 - [x] Choose 8, 10 or 12 minutes between tee times
 - [x] Club leaderboard (your players, and the country's top 100) and a yearly club championship
 - [x] Junior academy and golf simulators; weddings and charity days
-- [ ] Host the world championship
+- [x] Host the world championship
+- [ ] Taller trees that balls have to go around
+- [ ] Three tees on every hole, and flags that move each day
+- [ ] Greens with slopes and steps
+- [ ] Greenkeeping that runs itself: heights for every grass, types of grass, and greenkeepers who learn. Automatic, with no choices the player must make
 
 ## Before calling it finished
 - [x] Run every test and walk through the game on phone and computer

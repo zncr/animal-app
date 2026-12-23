@@ -134,9 +134,30 @@
       skill: [0.88, 1],
       line: 'The one everybody has heard of. This is what the shed was for.',
     },
+    {
+      key: 'world',
+      name: 'World championship',
+      star: 5,
+      holes: 18,
+      rounds: 2, // each hole twice, over four days
+      days: 4,
+      cost: 0,
+      purse: 120000,
+      field: 48,
+      tickets: 18,
+      crowd: 4600,
+      sponsor: 110000,
+      fame: 14,
+      upto: 115,
+      gap: 28,
+      grass: 0,
+      bid: true, // not to be booked: world.js puts it on
+      skill: [0.9, 1],
+      line: 'Four days, the best players in the world, and Morag in a tie.',
+    },
   ];
   const typeOf = key => GT.EVENTS.find(T => T.key === key);
-  const the = T => (T.key === 'major' ? 'the major' : 'the ' + lower(T.name));
+  const the = T => 'the ' + lower(T.name).replace(/^the /, '');
   // Handicaps live in me.js. The plain sums here are only for when it is not there.
   const hcpOf = p => (p.you && GT.handicap ? GT.handicap() : GT.hcpOf ? GT.hcpOf(p.skill) : Math.round(GT.lerp(34, -3, p.skill)));
   const given = (p, holes) => Math.round(GT.shotsFor ? GT.shotsFor(p.hcp || 0, holes) : ((p.hcp || 0) * holes) / 18);
@@ -171,7 +192,12 @@
     if (dry < 0.6) say(false, 'The weather did not help.');
     if (likesFast(key) && cutOf(W) === 2) say(true, 'The committee loved the fast greens.');
     if (likesFast(key) && cutOf(W) === 0) say(false, 'The committee found the greens much too slow.');
-    return { mark: Math.round(45 * clamp((g - 0.4) / 0.48, 0, 1) + 25 * clamp((all - 3.8) / 3.2, 0, 1) + 10 * loos + 10 * food + 10 * dry), notes };
+    const all1 = Math.round(45 * clamp((g - 0.4) / 0.48, 0, 1) + 25 * clamp((all - 3.8) / 3.2, 0, 1) + 10 * loos + 10 * food + 10 * dry);
+    if (key !== 'world') return { mark: all1, notes };
+    // Here the getting ready counts for almost half.
+    const ready = GT.worldReady(W);
+    say(ready > 0.9, ready > 0.9 ? 'Everything was ready, down to the last flag.' : 'Not everything was ready.');
+    return { mark: Math.round(all1 * 0.58 + 42 * ready), notes };
   };
   const likesFast = key => !!key && typeOf(key).star > 2;
   GT.WELL = 65; // the mark the major needs before anyone calls it a success
@@ -197,6 +223,7 @@
   GT.eventWhyNot = function (W, key) {
     const T = typeOf(key);
     if (!T) return 'There is no such tournament.';
+    if (T.bid) return 'They have to be asked, and to say yes.';
     if (W.stars < T.star && !GT.free()) return `Needs ${GT.plural(T.star, 'star')}.`;
     if (T.own && W.members.length < T.own) return `Needs ${T.own} members. You have ${W.members.length}.`;
     const n = GT.openHoles(W).length;
@@ -224,7 +251,13 @@
     for (let d = day; d < day + T.days; d++) if (GT.partyOn && GT.partyOn(W, d)) return no('There is a party here that day. Pick another.');
     for (let d = day; d < day + T.days; d++)
       if (W.biome === 'mountain' && GT.season(d) === 3) return no('The course is under snow in winter. Pick another day.');
+    if (GT.worldClash && GT.worldClash(W, day, T.days)) return no('The world championship is coming, and the course needs a week’s rest before it.');
     GT.spend(T.cost, 'event');
+    return GT.putOn(W, key, day);
+  };
+  // Put it in the diary. The money has been dealt with.
+  GT.putOn = function (W, key, day) {
+    const T = typeOf(key);
     const holes = GT.openHoles(W)
       .slice(0, T.holes)
       .map(h => h.id);
@@ -258,7 +291,7 @@
     GT.earn(back, 'event');
     W.rep = Math.max(0, W.rep - T.fame / 4);
     GT.tell(
-      `${T.key === 'major' ? 'The major' : 'The ' + lower(T.name)} is called off. ${m(back)} of the deposit came back, and people are talking.`,
+      `${the(T).replace(/^t/, 'T')} is called off. ${back ? `${m(back)} of the deposit came back, and p` : 'P'}eople are talking.`,
       'bad',
     );
     GT.emit('event', { e, state: 'off' });
@@ -474,6 +507,7 @@
       const h = holeOf(W, id);
       return h && !h.wrong;
     });
+    const rounds = T.rounds || 1;
     for (const h of GT.openHoles(W)) if (e.holes.length < T.holes && !e.holes.includes(h.id)) e.holes.push(h.id);
     if (e.holes.length < T.holes) {
       W.event = null;
@@ -482,10 +516,11 @@
       GT.emit('event', { e, state: 'off' });
       return;
     }
+    for (let k = 1, L = e.holes.slice(); k < rounds; k++) e.holes = e.holes.concat(L);
     GT.tell(
       e.how === 'all'
         ? `${T.name} starts today, and you are playing.`
-        : `${T.name} has begun. The course is closed to visitors${e.days > 1 ? ' for two days' : ' today'}.`,
+        : `${T.name} has begun. The course is closed to visitors${e.days > 1 ? ` for ${['', '', 'two', 'three', 'four'][e.days]} days` : ' today'}.`,
       'good',
     );
     startDay(W);
@@ -648,7 +683,7 @@
     day = { over: true };
     GT.pace = 1;
     const sky = { sun: 1.05, cloud: 1, rain: 0.65, storm: 0.4, fog: 0.8, frost: 0.7, snow: 0.3 }[kind],
-      came = Math.round(T.crowd * (0.45 + W.rep * 0.0065) * sky * (0.75 + view.mark / 300)),
+      came = Math.round(T.crowd * (0.45 + W.rep * 0.0065) * sky * (0.75 + view.mark / 300) * (1 + 0.1 * (T.own ? 0 : GT.seats ? GT.seats(W) : 0))),
       stalls = W.builds.filter(b => (GT.BUILDS[b.type].need || []).includes('food')).length;
     const tickets = came * T.tickets + (T.entry && !dayNo(e) ? T.entry * e.field.filter(p => !p.you).length : 0),
       food = Math.round(came * 2.6 * W.food * clamp(0.5 + stalls * 0.18, 0, 1.4)),
@@ -663,7 +698,7 @@
     if (dayNo(e) < e.days - 1) {
       const top = GT.board(W)[0];
       GT.tell(
-        `Halfway through ${the(T)}, ${top.you ? 'you lead' : top.name + ' leads'} at ${par(top.to)}. ${came.toLocaleString('en-US')} people came to watch.`,
+        `${e.days > 2 ? `Day ${dayNo(e) + 1} of ${e.days} of` : 'Halfway through'} ${the(T)}, ${top.you ? 'you lead' : top.name + ' leads'} at ${par(top.to)}. ${came.toLocaleString('en-US')} people came to watch.`,
         'info',
       );
       GT.emit('event', { e, state: 'night' });

@@ -17,7 +17,7 @@
       .sort((a, b) => (b.holes >= least(W)) - (a.holes >= least(W)) || a.to / a.holes - b.to / b.holes)[0] || null;
   GT.SORTS = {
     hcp: { name: 'Handicap', by: q => q.hcp },
-    best: { name: 'Best round', by: q => (q.best ? q.best.to / q.best.holes : 99) },
+    best: { name: 'Round', by: q => (q.best ? q.best.to / q.best.holes : 99) },
     wins: { name: 'Wins', by: q => -q.wins },
     aces: { name: 'Aces', by: q => -q.aces },
   };

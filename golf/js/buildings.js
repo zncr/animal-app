@@ -733,6 +733,9 @@
       for (const g of f) g(c, K, t, env);
     };
 
+  // Lent to other files that draw buildings, such as markart.js.
+  art.kit = { rect, lit, shine, hole, win, door, sign, boards, bricks, shingle, both, row, eaves, lamp, badge, smoke, flagLive, all };
+
   /* ---------- the clubhouse, from an old shed to something with a dome ---------- */
   const B = (art.BUILDINGS = {});
   const whole = (w, d, tall, draw, live, ground) => ({ ground, parts: [{ box: [0, 0, w, d], tall, draw, live }] });
@@ -2740,11 +2743,13 @@
           xs.push(p[0]);
           ys.push(p[1]);
         }
-    return [Math.min(...xs) - 12, Math.min(...ys) - 6, Math.max(...xs) + 12, Math.max(...ys) + 9];
+    const m = P.pad || 0; // room for what sticks out, such as the crown of a tree
+    return [Math.min(...xs) - 12 - m, Math.min(...ys) - 6 - m, Math.max(...xs) + 12 + m, Math.max(...ys) + 9];
   }
   // One part as a bitmap. which: '' the part itself, 'o' what goes over it, 'g' and 'q' the same with only the lights.
   art.partSprite = function (plan, i, e, step, which) {
-    return art.sprite(`h${plan.key}.${i}|${e}${which}${art.snowy ? 's' : ''}`, partBox(plan, i, e), step, c => {
+    const time = `${art.snowy ? 's' : ''}${plan.parts[i].season ? art.season : ''}`;
+    return art.sprite(`h${plan.key}.${i}|${e}${which}${time}`, partBox(plan, i, e), step, c => {
       const K = Kit(e, plan.w, plan.d),
         P = plan.parts[i],
         over = which === 'o' || which === 'q';
@@ -2834,6 +2839,7 @@
     for (const { p } of L) {
       const k = Kit(e, plan.w, plan.d),
         o = Kit(e, plan.w, plan.d);
+      k.icon = true;
       if (p.draw) {
         p.draw(k);
         k.paint(c);
@@ -2865,7 +2871,7 @@
     statue: [2],
   };
   art.tall = (type, lvl) => {
-    const t = TALL[type] || [1];
+    const t = TALL[type] || art.plan(type, 0).tallest || [1];
     return t[Math.min(lvl || 0, t.length - 1)];
   };
   art.buildIcon = function (ctx, type, lvl, w, h, fit) {

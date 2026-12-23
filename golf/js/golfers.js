@@ -784,9 +784,11 @@
     if (d > 9 && !has(W, 'trolley') && !has(W, 'buggy') && g.need.rest > 28 && GT.R() < 0.5) feel(g, 'heavyBag', undefined, v);
     for (const q of L) { feels.tee(W, q, h); if (GT.R() < 0.7) feels.sky(q); }
     for (const b of W.builds) if ((b.type === 'statue' || b.type === 'fount') && GT.dist(b.x, b.y, h.tee.x, h.tee.y) < 7) feel(g, b.type);
+    if (GT.seeMarks) GT.seeMarks(W, L, h);
   }
   // Standing about: watch whoever is playing, or look down the hole.
   function idle(g, grp, dt, h) {
+    if (g.snap && GT.snapping(g, dt)) { pose(g, 'photo'); return faceTo(g, g.snap.x, g.snap.y, dt); }
     const p = grp.turn, b = p && p !== g ? p.ball || p : null; pose(g, b && p.fly ? 'look' : 'stand'); if (b) return faceTo(g, b.x, b.y, dt);
     if (h) { const q = grp.phase === 'through' || h.par === 3 ? h.pin : h.line && h.line[Math.min(8, h.line.length - 1)] || h.pin; faceTo(g, q.x, q.y, dt); }
   }

@@ -344,7 +344,7 @@
   GT.viewAt = function (W, x, y) {
     const R = 6; let trees = 0, water = 0, bloom = 0, hill = 0, kinds = 0; const cx = x | 0, cy = y | 0, h0 = GT.heightAt(W, x, y);
     for (let j = Math.max(0, cy - R); j <= Math.min(N - 1, cy + R); j++) for (let i = Math.max(0, cx - R); i <= Math.min(N - 1, cx + R); i++) { const k = j * N + i, o = W.o[k], s = W.s[k]; if (o) { trees += GT.OBJECTS[o].look; kinds |= 1 << o; } if (s === SURF.WATER) water++; else if (s === SURF.FLOWERS) bloom++; hill = Math.max(hill, Math.abs(W.h[j * V + i] - h0)); }
-    let extra = 0; for (const b of W.builds) { const L = GT.BUILDS[b.type].look, d = GT.dist(b.x, b.y, x, y); if (d < 9) extra += b.type === 'club' ? b.lvl * 0.5 : L * (1 - d / 12); }
+    let extra = GT.markView ? GT.markView(W, x, y) : 0; for (const b of W.builds) { if (GT.BUILDS[b.type].mark) continue; const L = GT.BUILDS[b.type].look, d = GT.dist(b.x, b.y, x, y); if (d < 9) extra += b.type === 'club' ? b.lvl * 0.5 : L * (1 - d / 12); }
     let variety = 0; for (let k = kinds; k; k &= k - 1) variety++;
     return GT.clamp(1.6 + 3 * (1 - Math.exp(-trees / 14)) + 1.9 * (1 - Math.exp(-water / 14)) + 2.2 * (1 - Math.exp(-bloom / 7)) + Math.min(1.1, hill * 0.5) + variety * 0.22 + extra, 0, 10);
   };

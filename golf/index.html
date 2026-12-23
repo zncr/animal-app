@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fore Sale</title>
+<meta name="claude:search" content="Fore Sale, a golf club tycoon game. You take over a scruffy field, shape the land, lay out golf holes, build a clubhouse and a driving range, hire greenkeepers and set prices while little golfers play your course live and say what they think. You can play any hole yourself with a three-click swing, host tournaments up to a major, and grow from one star to five across parkland, links, desert and mountain. Bright isometric drawing. Similar to SimGolf and RollerCoaster Tycoon.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;700;800&family=Nunito:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/play.css">
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="The golf course"></canvas>
+
+<div id="hud" hidden>
+  <header id="top">
+    <button id="tClub" title="Your club"><b id="tName"></b><span id="tStars" role="img"></span></button>
+    <div id="tClock">
+      <span id="tSky" role="img"></span>
+      <span id="tWhen"><b id="tTime"></b><small id="tDay"></small></span>
+      <span id="tSpeed" role="group" aria-label="Speed"></span>
+    </div>
+    <button id="tMoney" title="Money"><b id="tSum"></b><small id="tToday"></small></button>
+    <button id="tMenu" title="Menu" aria-label="Menu"></button>
+  </header>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="side" role="group" aria-label="View"></div>
+  <p id="tip" hidden></p>
+  <section id="tray" hidden aria-label="Build"></section>
+  <nav id="bar" aria-label="Main"></nav>
+</div>
+
+<aside id="panel" hidden></aside>
+<div id="coach" hidden></div>
+<div id="play"></div>
+<div id="modal" hidden></div>
+<main id="title" hidden></main>
+<noscript><p style="padding:24px">This game needs JavaScript.</p></noscript>
+
+<script src="js/core.js"></script>
+<script src="js/land.js"></script>
+<script src="js/shot.js"></script>
+<script src="js/holes.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/thoughts.js"></script>
+<script src="js/golfers.js"></script>
+<script src="js/animals.js"></script>
+<script src="js/club.js"></script>
+<script src="js/staff.js"></script>
+<script src="js/events.js"></script>
+<script src="js/save.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/render.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/play.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/guide.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

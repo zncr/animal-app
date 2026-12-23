@@ -1,0 +1,114 @@
+/* The title screen: a live course with an estate agent's board in front of it, starting a new club, choosing a save,
+ * settings, how to play, and making your golfer. */
+(function () {
+  'use strict';
+  const GT = globalThis.GT, $ = id => document.getElementById(id), safe = GT.safe, N = GT.N, { SURF } = GT, el = $('title');
+  const M = GT.menu = { on: false }; let saves = [], nu = null, drift = 0;
+  const icon = GT.icon, beep = k => GT.sound && GT.sound.ui && GT.sound.ui(k);
+
+  /* ---------- a course that lays itself out ---------- */
+  // Adds up to n holes, each starting near the end of the last, trying many places and keeping the best looking.
+  GT.autoHoles = function (n, rnd) {
+    const W = GT.W; const want = [16, 36, 48, 33, 18, 39, 52, 15, 35, 37, 17, 50, 34, 40, 20, 36, 33, 46]; let made = 0;
+    for (let k = 0; k < n; k++) {
+      const last = W.holes[W.holes.length - 1], from = last ? last.pin : { x: W.gate.x - 6, y: N - 12 }; let best = null, seen = 0;
+      for (let t = 0; t < 420 && seen < 26; t++) { const a = rnd() * 6.283, r = rnd.range(3, t < 200 ? 9 : 26), tee = { x: from.x + Math.cos(a) * r, y: from.y + Math.sin(a) * r }, b = rnd() * 6.283, L = want[W.holes.length % 18] * rnd.range(0.88, 1.1), pin = { x: tee.x + Math.cos(b) * L, y: tee.y + Math.sin(b) * L }; if (!GT.owned(W, pin.x, pin.y) || !GT.owned(W, tee.x, tee.y)) continue; const mid = { x: (tee.x + pin.x) / 2, y: (tee.y + pin.y) / 2 }, w = L > 28 ? rnd.range(-6, 6) : 0, bends = Math.abs(w) > 2 ? [{ x: mid.x - Math.sin(b) * w, y: mid.y + Math.cos(b) * w }] : []; const p = GT.planHole(W, { tee, pin, bends, bunkers: rnd.int(1, 3) }); if (p.wrong.length) continue; seen++; let s = -r * 0.3; for (const q of p.tiles) { const v = W.s[q.i]; if (v >= 2 && v <= 5) s -= 1; } for (const q of p.line) { const v = GT.surfAt(W, q.x, q.y); if (v === SURF.WATER) s += p.par > 3 ? 0.3 : 0.6; } s -= Math.abs(p.len - want[W.holes.length % 18]) * 0.1; if (!best || s > best.s) best = { s, p }; }
+      if (!best) continue; const r = GT.addHole(best.p); if (r.ok) made++;
+    }
+    return made;
+  };
+
+  function demo() {
+    const biome = GT.R.pick(['park', 'park', 'links', 'desert', 'mountain']), S = GT.newGame({ mode: 'sandbox', biome, seed: GT.R.int(1, 99999), name: 'Demo' }), W = GT.W, rnd = GT.rng(GT.R.int(1, 1e9)); S.demo = true; W.own.fill(1); W.stars = 4; W.rep = 70; W.fee = 9;
+    GT.autoHoles(7, rnd); const put = (t, tries) => { for (let k = 0; k < tries; k++) { const h = rnd.pick(W.holes), x = Math.round((h ? h.pin.x : W.gate.x) + rnd.range(-9, 9)), y = Math.round((h ? h.pin.y : 80) + rnd.range(-9, 9)); let near = false; for (let j = y - 1; j < y + 5; j++) for (let i = x - 1; i < x + 5; i++) if (GT.inside(i, j) && [2, 3, 4, 5].includes(W.s[j * N + i])) near = true; if (!near && GT.build(t, x, y, rnd.int(0, 3)).ok) return; } }; for (const t of ['snack', 'cafe', 'fount', 'crazy', 'putt', 'toilet', 'shop', 'bench', 'buggy']) put(t, 60);
+    const club = W.builds[0]; club.lvl = 2; W.rev++; if (GT.hire) { GT.hire('green'); GT.hire('green'); } S.tod = 9.500; S.news = []; GT.undoClear(); GT.lock = 0; for (let i = 0; i < 700; i++) GT.step(); S.news = []; GT.speed = 1; drift = 0; aim(true);
+  }
+  function aim(now) { const W = GT.W, L = W.holes; if (!L.length || !GT.look) return; const h = L[drift++ % L.length], wide = innerWidth > 800; const p = h.pin; GT.look(p.x + (wide ? -4.500 : 0) , p.y + (wide ? 4.500 : 0), wide ? 1.15 : 0.8, now ? 0 : 9000); }
+
+  /* ---------- the board ---------- */
+  M.show = async function () {
+    M.on = true; if (GT.play && GT.play.on) GT.play.stop(); GT.follow = null; $('hud').hidden = true; GT.panels.close(); GT.tools.close(); GT.guide.hide(); if (!GT.S || !GT.S.demo) demo(); main(); el.hidden = false; await list(); if (M.on && !nu) main();
+  };
+  M.hide = () => { M.on = false; nu = null; el.hidden = true; el.innerHTML = ''; $('hud').hidden = false; };
+  async function list() { try { saves = GT.saves ? await GT.saves.list() : []; } catch (e) { saves = []; } }
+  GT.on('saves', async () => { if (!M.on) return; await list(); if (M.on && !nu) main(); });
+  const about = s => `${s.mode === 'sandbox' ? 'Sandbox' : GT.plural(s.stars || 1, 'star')}, ${GT.plural(s.holes || 0, 'hole')}, year ${GT.year(s.day)}${s.mode === 'sandbox' ? '' : ', ' + GT.money(s.money, 1)}`;
+  function main() {
+    nu = null; const s = saves[0]; el.className = '';
+    el.innerHTML = `<div class="sale"><div class="board"><header><h1>Fore Sale</h1><p>One field, one shed, room for eighteen holes. Suit an optimist.</p></header><div>
+      ${s ? `<button class="main" data-m="go" data-v="${safe(s.id)}">${icon('one')}<span>Carry on at ${safe(s.name)}<small>${about(s)}</small></span></button>` : ''}
+      <button class="${s ? '' : 'main'}" data-m="new">${icon('land')}<span>Start a new club<small>A career, or a sandbox with no limits</small></span></button>
+      ${saves.length > 1 ? `<button data-m="saves">${icon('book')}<span>Your other clubs<small>${GT.plural(saves.length, 'save')}</small></span></button>` : saves.length ? `<button data-m="saves">${icon('book')}<span>Your clubs</span></button>` : ''}
+      <div class="row"><button data-m="help">How to play</button><button data-m="set">Settings</button></div></div></div><p class="agent">Divot &amp; Daughters, estate agents</p></div>`;
+  }
+
+  /* ---------- a new club ---------- */
+  function fresh() { nu = { name: GT.R.pick(['Bogey Park', 'Mulligan Hill', 'Duffers’ End', 'Lower Shank', 'Great Slicing', 'Nether Wallop Links', 'Much Hacking', 'Little Divot']), biome: 'park', seed: GT.R.int(1, 99999), diff: 1, mode: 'career', code: null, me: Object.assign({ name: 'Sam', clubs: 0 }, GT.randomLook ? GT.randomLook(GT.R) : {}) }; const old = GT.settings && GT.settings.me; if (old) Object.assign(nu.me, old); form(); }
+  function form() {
+    const B = GT.BIOMES[nu.biome]; el.className = 'form';
+    el.innerHTML = `<div class="found"><header><button data-m="home" aria-label="Back">${icon('back')}</button><h2>Start a new club</h2></header><div class="cols">
+      <section><h3>The land</h3><div class="lands">${Object.entries(GT.BIOMES).map(([k, b]) => `<button data-m="biome" data-v="${k}" aria-pressed="${k === nu.biome && !nu.code}" ${nu.code ? 'disabled' : ''}>${b.name}</button>`).join('')}</div><canvas class="map" id="nMap" width="760" height="608" role="img" aria-label="Map of the land"></canvas><p>${nu.code ? `A shared course, <b>${safe(nu.code.name)}</b>, with ${GT.plural(nu.code.holes.length, 'hole')}.` : `${B.line} The bright part is yours to begin with.`}</p>
+        <div class="wrap">${nu.code ? '<button class="small" data-m="nocode">Use a fresh field instead</button>' : `<button class="small" data-m="reroll">${icon('turn')}Another field</button><label for="nSeed" style="display:flex;gap:8px;align-items:center">Field number<input id="nSeed" type="number" min="1" max="999999" value="${nu.seed}" style="width:120px"></label><button class="small" data-m="code">I have a course code</button>`}</div></section>
+      <section><label for="nName">Club name</label><input id="nName" type="text" maxlength="24" value="${safe(nu.name)}" autocomplete="off" spellcheck="false">
+        <h3>How to play it</h3><div class="diffs">${GT.DIFFS.map((d, i) => `<button data-m="diff" data-v="${i}" aria-pressed="${nu.mode === 'career' && nu.diff === i}">${d.name}</button>`).join('')}</div><button data-m="sandbox" class="small" aria-pressed="${nu.mode === 'sandbox'}" style="${nu.mode === 'sandbox' ? 'background:var(--sun)' : ''}">Sandbox</button><p>${nu.mode === 'sandbox' ? 'Unlimited money and everything unlocked. Nothing to win and nothing to lose.' : GT.DIFFS[nu.diff].line + ` You start with ${GT.money(GT.DIFFS[nu.diff].money)}.`}</p>
+        <h3>You</h3><div id="nDress"></div></section></div><div class="foot"><p class="dim">Saved as you go.</p><button class="main" data-m="start">${nu.mode === 'sandbox' ? 'Start building' : 'Sign for the keys'}</button></div></div>`;
+    preview(); GT.dressUp($('nDress'), nu.me);
+  }
+  let site = null, siteKey = '';
+  function preview() {
+    const key = nu.code ? 'code' : nu.biome + nu.seed; if (key !== siteKey || nu.code) { const keep = GT.S; GT.S = null; try { site = nu.code || GT.makeSite(nu.biome, nu.seed, nu.name); } finally { GT.S = keep; } siteKey = key; } const c = $('nMap'); if (c) GT.drawMap(c, site);
+  }
+  // A flat map with the light coming from the top left.
+  const TINT = { park: ['#6fc05a', '#4f9a46', '#8bd66f', '#a5ec86', '#8fdc78', '#f1dfa4', '#4db1df', '#d9c7a0', '#c9b07c', '#ff8fab', '#c9573f'], links: ['#93b766', '#b3b264', '#86c96c', '#a5ec86', '#8fdc78', '#f3e6bd', '#3f9fd0', '#d9c7a0', '#e8d6a0', '#ff8fab', '#c9573f'], desert: ['#a3b15e', '#8f9c52', '#7fcb62', '#a5ec86', '#8fdc78', '#fff0c2', '#45b4d6', '#cdb08a', '#dd8f5a', '#ff8fab', '#c9573f'], mountain: ['#74b46a', '#5a9a5f', '#8bd66f', '#a5ec86', '#8fdc78', '#efe2bb', '#3e9ac4', '#cfc4ae', '#a3a39b', '#ff8fab', '#c9573f'] };
+  GT.drawMap = function (c, W) {
+    const g = c.getContext('2d'), T = TINT[W.biome], s = c.width / N, oy = -(c.width - c.height) * 0.92; g.save(); g.fillStyle = '#cfe6e2'; g.fillRect(0, 0, c.width, c.height); g.translate(0, oy);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, own = W.own[GT.plotAt(x, y)], [a, b] = GT.slopeAt(W, x + 0.5, y + 0.5); g.globalAlpha = 1; g.fillStyle = T[W.s[i]]; g.fillRect(x * s, y * s, s + 0.6, s + 0.6); const l = GT.clamp((a + b) * 0.55, -0.4, 0.4); if (Math.abs(l) > 0.02) { g.fillStyle = l > 0 ? `rgba(255,255,235,${l})` : `rgba(10,40,50,${-l})`; g.fillRect(x * s, y * s, s + 0.6, s + 0.6); } if (W.o[i]) { g.fillStyle = W.o[i] === 7 ? '#8b9398' : W.biome === 'desert' ? '#5d7a3c' : '#2f7340'; g.beginPath(); g.arc((x + 0.5) * s, (y + 0.4) * s, s * 0.55, 0, 7); g.fill(); } if (!own) { g.fillStyle = 'rgba(232,240,238,.42)'; g.fillRect(x * s, y * s, s + 0.6, s + 0.6); } }
+    g.lineWidth = 4; g.strokeStyle = '#ff5a4f'; g.beginPath(); for (let p = 0; p < 36; p++) if (W.own[p]) { const x = p % 6, y = p / 6 | 0, P = GT.PLOT * s, X = x * P, Y = y * P; if (x === 0 || !W.own[p - 1]) { g.moveTo(X + 2, Y); g.lineTo(X + 2, Y + P); } if (x === 5 || !W.own[p + 1]) { g.moveTo(X + P - 2, Y); g.lineTo(X + P - 2, Y + P); } if (y === 0 || !W.own[p - 6]) { g.moveTo(X, Y + 2); g.lineTo(X + P, Y + 2); } if (y === 5 || !W.own[p + 6]) { g.moveTo(X, Y + P - 2); g.lineTo(X + P, Y + P - 2); } } g.stroke();
+    for (const h of W.holes) { g.fillStyle = '#ff5a4f'; g.beginPath(); g.arc(h.pin.x * s, h.pin.y * s, s * 0.9, 0, 7); g.fill(); } g.restore();
+  };
+
+  /* ---------- making your golfer ---------- */
+  const SHIRT = ['#ff5a4f', '#ffd23f', '#0f7c78', '#2f86d1', '#ff8fab', '#7a3fc4', '#4fb34a', '#f47a00', '#ffffff', '#1c2b33'], LEGS = ['#f4f1e8', '#1c3f5e', '#c9a06a', '#4a4f55', '#d43c2f', '#6fb7a5', '#e8b7d0', '#7a5230'];
+  GT.dressUp = function (box, me) {
+    const wrap = (v, n) => (v + n) % n, PICK = [['skin', 'Skin', 6], ['hair', 'Hair colour', 7], ['style', 'Hair', 6], ['hat', 'Hat', 5], ['pattern', 'Jumper', 4]], id = 'd' + (box.id || 'x');
+    box.innerHTML = `<div class="dress"><canvas width="396" height="528" role="img" aria-label="Your golfer"></canvas><div class="picks"><input type="text" maxlength="18" aria-label="Your name" id="${id}name" value="${safe(me.name)}" autocomplete="off" spellcheck="false">${PICK.map(p => `<div class="pick"><button data-d="${p[0]}" data-n="-1" aria-label="Previous ${p[1].toLowerCase()}">${icon('back')}</button><span>${p[1]}</span><button data-d="${p[0]}" data-n="1" aria-label="Next ${p[1].toLowerCase()}"><svg class="ic" viewBox="0 0 32 32" style="transform:scaleX(-1)">${icon('back').replace(/<\/?svg[^>]*>/g, '')}</svg></button></div>`).join('')}</div></div>
+      ${[['shirt', 'Jumper colour', SHIRT], ['legs', 'Trouser colour', LEGS], ['hatCol', 'Hat colour', SHIRT]].map(q => `<div style="margin-top:10px"><small style="font-weight:800">${q[1]}</small><div class="dyes">${q[2].map(c => `<button data-c="${q[0]}" data-v="${c}" style="background:${c}" aria-label="${q[1]} ${c}" aria-pressed="${me[q[0]] === c}"></button>`).join('')}</div></div>`).join('')}`;
+    const cv = box.querySelector('canvas'); const paint = () => { const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.translate(198, 486); if (GT.drawPerson) GT.drawPerson(g, me, 400, { pose: 'stand', face: 0.8, t: 0 }); if (GT.settings) { GT.settings.me = Object.assign({}, me, { clubs: 0 }); GT.saveSettings && GT.saveSettings(); } };
+    box.onclick = e => { const b = e.target.closest('button'); if (!b) return; beep('tap'); if (b.dataset.d) { const p = PICK.find(q => q[0] === b.dataset.d); me[p[0]] = wrap((me[p[0]] || 0) + +b.dataset.n, p[2]); } else { me[b.dataset.c] = b.dataset.v; for (const q of box.querySelectorAll(`[data-c="${b.dataset.c}"]`)) q.setAttribute('aria-pressed', q === b); } paint(); };
+    box.querySelector('input').oninput = e => { const v = GT.cleanName(e.target.value, 18); if (v !== e.target.value) e.target.value = v; me.name = v.trim() || 'Sam'; }; box.querySelector('input').onchange = paint; paint();
+  };
+
+  /* ---------- saves, help and settings, also used from inside the game ---------- */
+  M.saves = async function () {
+    await list(); GT.modal(`<header><h2>Your clubs</h2><button data-x aria-label="Close">${icon('close')}</button></header><div class="body"><div class="list">${saves.map(s => `<div><span class="grow"><b>${safe(s.name)}</b><small>${GT.BIOMES[s.biome] ? GT.BIOMES[s.biome].name + '. ' : ''}${about(s)}</small><small>Saved ${ago(s.saved)}</small></span><button class="small main" data-load="${safe(s.id)}">Open</button><button class="small plain bad" data-drop="${safe(s.id)}">Delete</button></div>`).join('') || '<p>Nothing saved yet.</p>'}</div></div>`, box => { box.onclick = async e => { const a = e.target.closest('[data-load]'), d = e.target.closest('[data-drop]'); if (a) { GT.shut(); M.load(a.dataset.load); } if (d) { const s = saves.find(q => q.id === d.dataset.drop); GT.shut(); GT.ask(`Delete ${s.name}?`, 'It goes for good, on every device.', 'Delete it', async () => { await GT.saves.drop(s.id); await list(); if (M.on) main(); M.saves(); }); } }; });
+  };
+  const ago = t => { const m = (Date.now() - t) / 60000; return m < 2 ? 'just now' : m < 90 ? `${Math.round(m)} minutes ago` : m < 2160 ? `${Math.round(m / 60)} hours ago` : `${Math.round(m / 1440)} days ago`; };
+  M.load = async function (id) { try { GT.follow = null; GT.lock = 0; GT.ghost = null; await GT.saves.load(id); M.hide(); GT.begin(); } catch (e) { console.error(e); GT.note((e && e.kind) || (e && e.message) || 'That save could not be opened.', 'bad'); } };
+  M.help = () => GT.modal(`<header><h2>How to play</h2><button data-x aria-label="Close">${icon('close')}</button></header><div class="body">
+    <section><h3>The idea</h3><p>Build golf holes, let people in and spend what they pay on more. Your club goes from one star to five. The Club page always says what the next star needs, and the last thing to win is hosting the major.</p></section>
+    <section><h3>A good hole</h3><p>Golfers like a nice view, something to aim around and a fair chance. Bunkers, water, trees and bends add interest; too much of them and beginners despair. Each hole’s page tells you what to change.</p></section>
+    <section><h3>Keep them happy</h3><p>People want grass in good order, somewhere to eat, toilets, short waits and a price that matches the course. Tap anyone to read their thoughts. Happy golfers tell their friends.</p></section>
+    <section><h3>Swinging a club</h3><p>Press once to start, again to set the power, and a third time as the marker comes back to the line. Wind, slopes and a bad lie all count.</p></section>
+    <section><h3>Controls</h3><table><tbody><tr><td>Move</td><td>Drag, or W A S D</td></tr><tr><td>Zoom</td><td>Pinch, wheel, or + and −</td></tr><tr><td>Turn the view</td><td>Q and E, or the round arrows</td></tr><tr><td>Move while painting</td><td>Two fingers, or the right mouse button</td></tr><tr><td>Pause</td><td>Space</td></tr><tr><td>Speed</td><td>1, 2 and 3</td></tr><tr><td>Build, turn a building, undo</td><td>B, R, Ctrl and Z</td></tr></tbody></table></section></div>`, null, 'wide');
+  M.settings = function () {
+    const s = GT.settings || {}; GT.modal(`<header><h2>Settings</h2><button data-x aria-label="Close">${icon('close')}</button></header><div class="body">
+      <div class="split"><b>Sound</b><span class="seg"><button data-s="sound" data-v="1" aria-pressed="${s.sound !== false}">On</button><button data-s="sound" data-v="" aria-pressed="${s.sound === false}">Off</button></span></div><div><label for="sVol">Volume</label><input id="sVol" type="range" min="0" max="1" step="0.05" value="${s.volume === undefined ? 0.7 : s.volume}"></div>
+      <div class="split"><b>Money sign</b><span class="seg">${['$', '£', '€'].map(c => `<button data-s="currency" data-v="${c}" aria-pressed="${GT.currency === c}">${c}</button>`).join('')}</span></div><div class="split"><span><b>Moving clouds and camera glides</b></span><span class="seg"><button data-s="motion" data-v="1" aria-pressed="${s.motion !== false}">On</button><button data-s="motion" data-v="" aria-pressed="${s.motion === false}">Off</button></span></div></div>`, box => {
+      box.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; const k = b.dataset.s, v = k === 'currency' ? b.dataset.v : !!b.dataset.v; GT.settings[k] = v; if (k === 'currency') GT.currency = v; for (const q of box.querySelectorAll(`[data-s="${k}"]`)) q.setAttribute('aria-pressed', q === b); done(); }); box.querySelector('#sVol').oninput = e => { GT.settings.volume = +e.target.value; done(); };
+    }); const done = () => { if (GT.saveSettings) GT.saveSettings(); if (GT.sound && GT.sound.set) GT.sound.set(GT.settings.sound !== false, GT.settings.volume); GT.emit('settings'); };
+  };
+
+  el.addEventListener('click', async e => {
+    const b = e.target.closest('[data-m]'); if (!b) return; const a = b.dataset.m, v = b.dataset.v; if (GT.sound && GT.sound.start) GT.sound.start(); beep('tap'); const keep = () => { const n = $('nName'); if (n) nu.name = GT.cleanName(n.value).trim() || nu.name; };
+    if (a === 'go') return M.load(v); if (a === 'new') return fresh(); if (a === 'saves') return M.saves(); if (a === 'help') return M.help(); if (a === 'set') return M.settings(); if (a === 'home') return main(); keep(); const y = el.scrollTop;
+    if (a === 'biome') nu.biome = v; else if (a === 'reroll') nu.seed = GT.R.int(1, 99999); else if (a === 'diff') { nu.diff = +v; nu.mode = 'career'; } else if (a === 'sandbox') nu.mode = 'sandbox'; else if (a === 'nocode') nu.code = null;
+    else if (a === 'code') return GT.askText('Paste a course code', '', 90000, t => { try { nu.code = GT.readCode(t.trim()); siteKey = ''; form(); } catch (err) { GT.note(err.message, 'bad'); } }, true);
+    else if (a === 'start') return start(); form(); el.scrollTop = y;
+  });
+  el.addEventListener('change', e => { if (e.target.id === 'nSeed') { nu.seed = GT.clamp(Math.round(+e.target.value) || 1, 1, 999999); const n = $('nName'); nu.name = GT.cleanName(n.value).trim() || nu.name; form(); } });
+  function start() {
+    const o = nu, code = o.code; GT.lock = 0; GT.follow = null; const S = GT.newGame({ name: o.name, biome: code ? code.biome : o.biome, seed: o.seed, diff: o.diff, mode: o.mode, me: o.me });
+    if (code) { code.name = o.name; S.sites[0] = code; if (S.mode === 'career') S.flags.fromCode = true; GT.enter(0); } M.hide(); if (S.mode === 'career' && !code) GT.guide.start(); GT.begin(true); beep('star');
+  }
+  let t = 0; M.tick = dt => { if (!M.on || (GT.settings && GT.settings.motion === false)) return; t += dt; if (t > 13) { t = 0; aim(); } };
+})();

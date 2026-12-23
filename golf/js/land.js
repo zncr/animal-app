@@ -137,11 +137,16 @@
     if (why || dry) { back(); return { ok: !why, cost, why }; }
     if (x1 < 0 && !more.length) return { ok: false, cost: 0, why: null };
     if (cost) GT.spend(cost, (opt && opt.cat) || 'build');
-    stack.push({ label, day: GT.S.day, cost, cat: (opt && opt.cat) || 'build', back, touch }); if (stack.length > 40) stack.shift();
+    stack.push({ label, day: GT.S.day, cost, cat: (opt && opt.cat) || 'build', back, touch }); if (stack.length > 160) stack.shift();
     W.rev++; touch(); GT.emit('undo', stack.length); GT.emit('edit', { label, cost }); return { ok: true, cost, why: null };
   };
   GT.undo = function () {
     const u = stack.pop(); if (!u) return null; u.back(); if (u.cost) GT.earn(u.cost, u.cat); GT.W.rev++; u.touch(); GT.emit('undo', stack.length); GT.emit('edit', { label: 'undo', cost: -u.cost }); return u.label;
+  };
+
+  // Turn everything done since the count was `from` into one step, so a long brush stroke is undone in one go.
+  GT.undoJoin = function (from, label) {
+    if (stack.length - from < 2) return; const part = stack.splice(from); stack.push({ label: label || part[0].label, day: part[0].day, cost: part.reduce((a, u) => a + u.cost, 0), cat: part[0].cat, back: () => { for (const u of part.slice().reverse()) u.back(); }, touch: () => { for (const u of part) u.touch(); } }); GT.emit('undo', stack.length);
   };
 
   // Whether a square can be worked on, and if not, why.

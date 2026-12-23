@@ -155,6 +155,8 @@
   // Distances in yards and feet, or in metres for those who chose that in the settings.
   const metric = () => GT.unitShort() === 'm', M = GT.YD * 0.9144, short = d => metric() ? `${Math.max(0.1, d * M).toFixed(1)} m` : `${Math.max(1, Math.round(d * FEET))} ft`;
   const length = (d, putt) => putt ? short(d) : `${GT.farN(d)} ${GT.unitShort()}`;
+  // The same with inches, for when a foot is a long way.
+  const feet = d => { if (metric()) return `${(d * M).toFixed(d * M < 10 ? 2 : 1)} m`; const n = Math.max(1, Math.round(d * FEET * 12)), f = n / 12 | 0; return f >= 20 ? `${Math.round(d * FEET)} ft` : [f ? `${f} ft` : '', n % 12 ? `${n % 12} in` : ''].filter(Boolean).join(' '); };
   const slope = (up, putt) => { const a = Math.abs(up), way = up > 0 ? 'uphill' : 'downhill'; return a * FEET < (putt ? 0.125 : 1) ? 'level' : `${putt ? metric() ? `${Math.round(a * M * 100)} cm` : `${Math.round(a * FEET * 12)} in` : metric() ? `${(a * M).toFixed(1)} m` : `${Math.round(a * FEET)} ft`} ${way}`; };
   const ICON = {
     longer: '<path d="M20 7l-9 9 9 9"/>', shorter: '<path d="M12 7l9 9-9 9"/>', menu: '<path d="M7 10h18M7 16h18M7 22h18"/>', turn: '<path d="M25 9a11 11 0 1 0 2 8M26 4v6h-6"/>',
@@ -169,6 +171,7 @@
         <div class="pl-hole"><b class="pl-no"></b><span><strong class="pl-name"></strong><small class="pl-par"></small></span></div>
         <div class="pl-tally"><span class="pl-shot"></span><b class="pl-to"></b></div>
         <div class="pl-wind" title="Wind"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><path d="M7 17h13v-7l13 10-13 10v-7H7z"/></svg><span><b class="pl-mph"></b><small class="pl-from"></small></span></div>
+        <div class="pl-vs" hidden></div>
         <button class="pl-menu" aria-label="Round menu">${icon('menu')}</button>
       </div>
       <div class="pl-say" aria-live="polite"><b></b><span></span></div>
@@ -191,28 +194,39 @@
   const put = (sel, text) => { const el = $(sel); if (el && el.textContent !== text) el.textContent = text; };
 
   /* ---------- the round ---------- */
+  // A match (match.js) and the hole of the day (daily.js) are rounds with rules of their own: an object in opts.rules whose functions are all optional.
+  // open(): before the first hole; it calls TOOLS.nextHole. hole(P): may put the ball somewhere else, and gives the two lines to say. onward(go): somebody
+  // else may play first; go() carries on. shot(res, q): after each shot, true when it decides what comes next. settle(P): before a finished hole is counted.
+  // tally(P): what the box beside the hole says. over(P): shows the card after a hole. menu(): buttons for the round menu. go(what, v): a button was pressed, true when it was one of theirs.
+  // frame(dt): every frame in the phase 'foe'. leave(): the round has ended, however that came about.
+  const TOOLS = { say: (a, b) => say(a, b), show: (pts, z, ms) => show(pts, z, ms), card: (html, over) => { card(html, over); GT.panels.paint($('.pl-card'), G.rules.faces || []); }, menu: () => menuCard(), hideCard: () => hideCard(), lineUp: fresh => lineUp(fresh), stand: (dir, pose, t) => stand(dir, pose, t), showBall: on => showBall(on), nextHole: () => nextHole(),
+    over: () => over(), holed: words => holed(words), handicap: () => handicap(), sheet: () => sheet(), finish: quit => finish(quit), tally: () => tally(), phase: k => { G.phase = k; dress(); hint(); }, strip: html => strip(html), length: (d, putt) => length(d, putt), short: d => short(d), put: (sel, text) => put(sel, text), place: k => PLACE[k] };
+  const onward = go => G.rules && G.rules.onward ? G.rules.onward(go) : go();
+  // The strip under the top row: who you are playing against, or what today's challenge is.
+  function strip(html) { const el = $('.pl-vs'); el.hidden = !html; if (html !== undefined && el.dataset.was !== (html || '')) { el.dataset.was = html || ''; el.innerHTML = html || ''; if (GT.panels && G && G.rules) GT.panels.paint(el, G.rules.faces || []); } }
   const play = GT.play = {
     on: false,
-    // opts: holes (a list), event (true in a tournament), done(card, quit)
+    // opts: holes (a list), event (true in a tournament), done(card, quit), rules (see above)
     start(opts) {
       const holes = (opts && opts.holes || []).filter(h => h && !h.wrong); if (!holes.length || !GT.S) return false; if (play.on) play.stop(); if (!box) build();
       const S = GT.S, me = S.me || {}; who = GT.meKit ? GT.meKit() : null; const set = kit(), v = GT.view || {};
       const g = { id: 'you', kind: 'you', name: me.name || 'You', skill: 0.6, reach: set.reach, look: me, x: holes[0].tee.x, y: holes[0].tee.y, face: 0, pose: 'stand', t: 0, say: null, ball: null, strokes: 0, card: [], mood: 80 };
-      G = { opts: opts || {}, event: !!(opts && opts.event), holes, at: -1, W: GT.W, set, me: g, ball: { x: 0, y: 0, h: 0, trail: [] }, card: g.card, phase: 'wait', view: { x: v.x, y: v.y, z: v.z, r: v.r }, last: 0, t: 0, played: 0 };
+      G = { opts: opts || {}, event: !!(opts && opts.event), holes, at: -1, W: GT.W, set, me: g, ball: { x: 0, y: 0, h: 0, trail: [] }, card: g.card, phase: 'wait', view: { x: v.x, y: v.y, z: v.z, r: v.r }, last: 0, t: 0, played: 0, rules: opts && opts.rules || null };
       resume(); play.on = true; GT.lock++; GT.follow = null; GT.ghost = null; GT.extras = (GT.extras || []).concat(g); GT.extraBalls = (GT.extraBalls || []).concat(G.ball);
       GT.hooks = GT.hooks || { ground: [], top: [] }; GT.hooks.ground.push(drawGround); GT.hooks.top.push(drawTop);
-      box.classList.add('on'); document.body.classList.add('playing'); GT.emit('play', { on: true }); raf = requestAnimationFrame(frame); nextHole(); return true;
+      box.classList.add('on'); document.body.classList.add('playing'); GT.emit('play', { on: true }); raf = requestAnimationFrame(frame); strip(null); if (G.rules && G.rules.join) G.rules.join(G, TOOLS); if (G.rules && G.rules.open) { G.phase = 'sheet'; dress(); G.rules.open(); } else nextHole(); return true;
     },
     // Leave without any ceremony. finish() is the way out that keeps the card.
     stop() {
       if (!play.on || G.keep) return; const g = G; play.on = false; cancelAnimationFrame(raf); GT.lock = Math.max(0, GT.lock - 1); GT.follow = null;
       GT.extras = GT.extras.filter(p => p !== g.me); GT.extraBalls = GT.extraBalls.filter(b => b !== g.ball); GT.hooks.ground = GT.hooks.ground.filter(f => f !== drawGround); GT.hooks.top = GT.hooks.top.filter(f => f !== drawTop);
       box.classList.remove('on'); $('.pl-card').hidden = true; document.body.classList.remove('playing'); fingers.clear(); drag = null; G = null;
-      if (GT.view && g.view.z && g.W === GT.W) { turnTo(g.view.r); GT.look(g.view.x, g.view.y, g.view.z, 0); } GT.emit('play', { on: false });
+      if (GT.view && g.view.z && g.W === GT.W) { turnTo(g.view.r); GT.look(g.view.x, g.view.y, g.view.z, 0); } strip(null); if (g.rules && g.rules.leave) g.rules.leave(); GT.emit('play', { on: false });
     },
     get state() { return G; },
     get event() { return G ? G.event : undefined; },
     click: stamp => click(stamp),
+    length: (d, putt) => length(d, putt), feet: d => feet(d),              // distances in words, in yards or metres as the player likes
   };
   // What you scored on a hole of today's tournament according to the leaderboard. undefined if you have not played it yet.
   function official(h) { const e = G.event && G.W.event, me = e && Array.isArray(e.field) && e.field.find(p => p.you), L = me && Array.isArray(me.card) && GT.eventHoles ? GT.eventHoles(G.W) : [], k = L.indexOf(h.id); return k < 0 ? undefined : me.card[(GT.S.day - e.day) * L.length + k]; }
@@ -221,8 +235,8 @@
   const showBall = on => { GT.extraBalls = GT.extraBalls.filter(b => b !== G.ball); if (on) GT.extraBalls.push(G.ball); };
   function finish(quit) {
     const g = G, card = g.card.slice(), S = GT.S, sum = R.total(card); play.stop();
-    if (!S.demo && !quit && card.length >= 3 && card.length === g.holes.length) { S.book.rounds.push({ day: S.day, site: g.W.name, holes: card.length, par: sum.par, n: sum.n, to: sum.to, event: g.event ? (g.W.event && g.W.event.name) || true : null, auto: g.auto || undefined }); if (S.book.rounds.length > 40) S.book.rounds.shift(); }
-    GT.emit('roundOver', { card, event: g.event, quit: !!quit }); if (g.opts.done) g.opts.done(card, !!quit);
+    if (!S.demo && !quit && !g.loose && card.length >= 3 && card.length === g.holes.length) { S.book.rounds.push({ day: S.day, site: g.W.name, holes: card.length, par: sum.par, n: sum.n, to: sum.to, event: g.event ? (g.W.event && g.W.event.name) || true : null, auto: g.auto || undefined }); if (S.book.rounds.length > 40) S.book.rounds.shift(); }
+    if (!S.demo) GT.emit('roundOver', { card, event: g.event, quit: !!quit }); if (g.opts.done) g.opts.done(card, !!quit);
   }
 
   // The handicap, once the round or the single hole is over, and how it moved. Counted only once.
@@ -246,12 +260,12 @@
 
   function nextHole() {
     G.at++; if (G.at >= G.holes.length) return finish(false); const h = G.holes[G.at], W = G.W; hideCard();
-    G.P = R.begin(W, h); G.me.holeId = h.id; G.club = null; G.line = null; G.to = null; G.ball.x = h.tee.x; G.ball.y = h.tee.y; G.ball.h = GT.heightAt(W, h.tee.x, h.tee.y); G.ball.trail = []; showBall(true); put('.pl-say b', ''); put('.pl-say span', '');
+    const P = G.P = R.begin(W, h), words = G.rules && G.rules.hole ? G.rules.hole(P) : null; G.me.holeId = h.id; G.club = null; G.line = null; G.to = null; G.ball.x = P.x; G.ball.y = P.y; G.ball.h = GT.heightAt(W, P.x, P.y); G.ball.trail = []; showBall(true); put('.pl-say b', ''); put('.pl-say span', '');
     const no = W.holes.indexOf(h) + 1; put('.pl-no', String(no)); put('.pl-name', h.name); put('.pl-par', `Par ${h.par}, ${length(h.len)}`); tally(); wind();
-    stand(Math.atan2(h.pin.y - h.tee.y, h.pin.x - h.tee.x)); faceUp(h.tee, h.pin); G.phase = 'intro'; dress();
-    const b = GT.S.book.holes[GT.bookKey(h)]; say(`Hole ${no}`, b ? `The record is ${b.best}, by ${b.by}.` : 'Nobody holds the record here yet.');
-    if (calm() || GT.dist(h.tee.x, h.tee.y, h.pin.x, h.pin.y) < 4) { lineUp(true); return; }
-    show([h.pin], 1.1, 0); G.wait = 900; G.then = () => { show([h.tee], 0.9, 1500); G.wait = 1550; G.then = () => lineUp(true); };
+    stand(Math.atan2(h.pin.y - P.y, h.pin.x - P.x)); faceUp(P, h.pin); G.phase = 'intro'; dress();
+    const b = GT.S.book.holes[GT.bookKey(h)]; if (words) say(words[0], words[1]); else say(`Hole ${no}`, b ? `The record is ${b.best}, by ${b.by}.` : 'Nobody holds the record here yet.');
+    if (calm() || GT.dist(P.x, P.y, h.pin.x, h.pin.y) < 4) { onward(() => lineUp(true)); return; }
+    show([h.pin], 1.1, 0); G.wait = 900; G.then = () => { show([P], 0.9, 1500); G.wait = 1550; G.then = () => onward(() => lineUp(true)); };
   }
 
   /* ---------- lining up ---------- */
@@ -318,26 +332,27 @@
     const P = G.P, q = G.q, W = G.W, L = G.line, res = R.take(P, q, L.club), pin = P.hole.pin, end = q.end, left = GT.dist(end.x, end.y, pin.x, pin.y), went = GT.dist(end.x, end.y, G.from.x, G.from.y); G.phase = 'rest'; G.hurry = false; G.me.strokes = P.n; tally();
     if (q.res === 'water') GT.emit('splash', { x: end.x, y: end.y, g: G.me });
     if (GT.learnMe && !GT.S.demo) for (const k of R.lesson(L, G.o, G.power, q, G.d0, pin)) GT.learnMe(k, 0.02);
+    if (G.rules && G.rules.shot && G.rules.shot(res, q)) return;
     if (res === 'holed') return holed();
     const s = GT.SURFACES[GT.surfAt(W, end.x, end.y)].key, green = s === 'GREEN';
     if (q.res === 'water') say('Splash', 'One shot added. The fish are keeping it.'); else if (q.res === 'out') say('Out of bounds', 'One shot added. That land is not yours.');
     else if (L.putt) say(left < 0.35 ? GT.R.pick(['So close', 'Nearly', 'It looked in']) : 'Still putting', `${short(left)} left.`);
     else if (q.hit.includes('tree') || q.hit.includes('wall')) say(q.hit.includes('wall') ? 'Off the wall' : 'Tree', `${length(went)}, ${PLACE[s]}.`);
     else say(green && left < 0.35 ? 'What a shot' : G.verdict, `${length(went)}, ${PLACE[s]}${green ? `, ${short(left)} from the flag` : ''}.`);
-    if (res === 'up') { G.wait = 1300; G.then = () => over(); return; }
-    const wet = q.res !== 'ok'; if (wet) showBall(false); G.wait = wet ? 1500 : L.putt ? 800 : 1150; G.then = () => { showBall(true); lineUp(false); };
+    if (res === 'up') { G.wait = 1300; G.then = () => onward(over); return; }
+    const wet = q.res !== 'ok'; if (wet) showBall(false); G.wait = wet ? 1500 : L.putt ? 800 : 1150; G.then = () => { showBall(true); onward(() => lineUp(false)); };
   }
 
   /* ---------- the end of a hole ---------- */
-  function holed() {
+  function holed(words) {
     const P = G.P, h = P.hole, S = GT.S, ace = P.n === 1; showBall(false); G.me.pose = P.n <= P.par ? 'cheer' : 'stand'; G.me.t = 0; GT.emit('holed', { g: G.me, hole: h, n: P.n }); if (ace) GT.emit('ace', { g: G.me, hole: h });
-    say(ace ? 'Hole in one' : 'In the hole', ''); if (!S.demo) {
+    say(ace ? 'Hole in one' : words ? words[0] : 'In the hole', words ? words[1] : ''); if (!S.demo) {
       const old = S.book.holes[GT.bookKey(h)]; G.record = !old || P.n < old.best; if (G.record) S.book.holes[GT.bookKey(h)] = { best: P.n, by: G.me.name, day: S.day, you: true };
       if (!h.play.best || P.n < h.play.best) { h.play.best = P.n; h.play.bestBy = G.me.name; } if (ace) { h.play.aces++; S.book.aces.push({ day: S.day, name: G.me.name, hole: h.name, id: h.id, you: true }); }
-    } G.wait = 1100; G.then = () => over();
+    } G.wait = 1100; G.then = () => onward(over);
   }
   function over() {
-    const P = G.P; G.phase = 'card'; G.then = null; count(P); tally(); dress();
+    const P = G.P; G.phase = 'card'; G.then = null; if (G.rules && G.rules.settle) G.rules.settle(P); count(P); tally(); dress(); if (G.rules && G.rules.over) return G.rules.over(P);
     const last = G.at === G.holes.length - 1, name = P.up ? 'Picked up' : R.scoreName(P.n, P.par), good = !P.up && P.n <= P.par, place = G.event ? standing() : ''; if (good) sound('star');
     card(`<header class="${good ? 'good' : ''}"><h2>${name}</h2></header><div class="pl-body"><p class="pl-line">${P.auto ? 'Your golfer took it from there.' : GT.safe(R.scoreLine(P.n, P.par, P.up))}</p>
       <div class="pl-nums"><div><b>${P.n}</b><small>${P.n === 1 ? 'stroke' : 'strokes'}, par ${P.par}</small></div><div><b>${P.putts}</b><small>${P.putts === 1 ? 'putt' : 'putts'}</small></div><div><b>${R.toPar(R.total(G.card).to)}</b><small>${G.card.length > 1 ? `after ${G.card.length} holes` : 'to par'}</small></div></div>
@@ -359,14 +374,14 @@
   function menuCard() {
     if (!G || G.phase === 'up' || G.phase === 'down' || G.phase === 'card' || G.phase === 'sheet') return; const more = G.at < G.holes.length - 1; G.held = G.held || G.phase;
     card(`<header><h2>${GT.safe(G.P.hole.name)}</h2></header><div class="pl-body"><div class="pl-list"><button data-go="back" class="main">Back to the shot</button><button data-go="how">How to swing</button><div class="pl-level"><b>Swing</b><span class="seg">${Object.keys(LEVELS).map(k => `<button data-go="level" data-v="${k}" aria-pressed="${R.level() === k}">${LEVELS[k].name}</button>`).join('')}</span></div>
-      <button data-go="auto">Let my golfer finish${more ? ' this hole' : ''}</button>${more ? '<button data-go="autoall">Let my golfer finish the round</button>' : ''}
-      ${G.event ? '' : '<button data-go="skip">Skip this hole</button>'}<button data-go="leave">${G.event ? 'Withdraw from the tournament' : 'Back to the club'}</button></div></div>`, true);
+      ${G.rules && G.rules.menu ? `${G.rules.menu()}</div></div>` : `<button data-go="auto">Let my golfer finish${more ? ' this hole' : ''}</button>${more ? '<button data-go="autoall">Let my golfer finish the round</button>' : ''}
+      ${G.event ? '' : '<button data-go="skip">Skip this hole</button>'}<button data-go="leave">${G.event ? 'Withdraw from the tournament' : 'Back to the club'}</button></div></div>`}`, true);
   }
   const HOW = `<header><h2>How to swing</h2></header><div class="pl-body"><ol class="pl-how"><li><b>Aim.</b> Drag the ring, or tap where the ball should stop. The arrow keys work too.</li><li><b>Tap the ball</b> to start. The marker climbs.</li><li><b>Tap at the yellow mark</b> for the right distance.</li><li><b>Tap on the white line</b> as it comes back. Early goes left, late goes right.</li></ol><p class="pl-line">The yellow mark allows for hills and for the ground the ball lies on. It does not allow for wind. That part is your job.</p></div><footer><button data-go="back" class="main">Got it</button></footer>`;
   function card(html, over) { if (!over) { quiet(); $('.pl-hint').classList.remove('on'); } const c = $('.pl-card'); c.innerHTML = `<div class="pl-box" role="dialog" aria-modal="true">${html}</div>`; c.hidden = false; c.classList.toggle('over', !!over); const b = c.querySelector('.main'); if (b) b.focus({ preventScroll: true }); }
   function hideCard() { $('.pl-card').hidden = true; if (G) G.held = null; }
   function go(what, v) {
-    sound('tap'); if (what === 'next') nextHole(); else if (what === 'sheet') sheet(); else if (what === 'end') finish(false); else if (what === 'again') { G.card.length = 0; G.counted = G.auto = false; G.at--; nextHole(); } else if (what === 'auto') handOver(false); else if (what === 'autoall') handOver(true); else if (what === 'back') hideCard(); else if (what === 'how') card(HOW, true);
+    sound('tap'); if (G.rules && G.rules.go && G.rules.go(what, v)) return; if (what === 'next') nextHole(); else if (what === 'sheet') sheet(); else if (what === 'end') finish(false); else if (what === 'again') { G.card.length = 0; G.counted = G.auto = false; G.at--; nextHole(); } else if (what === 'auto') handOver(false); else if (what === 'autoall') handOver(true); else if (what === 'back') hideCard(); else if (what === 'how') card(HOW, true);
     else if (what === 'level') { GT.settings = GT.settings || {}; GT.settings.swing = v; if (GT.saveSettings) GT.saveSettings(); GT.emit('settings'); menuCard(); }
     else if (what === 'skip') { G.holes = G.holes.filter((h, i) => i !== G.at); G.at--; G.skipped = true; if (G.at + 1 < G.holes.length) nextHole(); else if (G.card.length) { hideCard(); sheet(); } else finish(true); }
     else if (what === 'leave') { if (G.event) card('<header><h2>Withdraw?</h2></header><div class="pl-body"><p class="pl-line">The others will play on without you, and your card will be torn up.</p></div><footer><button data-go="back">Keep playing</button><button data-go="quit" class="main">Withdraw</button></footer>', true); else finish(true); } else if (what === 'quit') finish(true);
@@ -379,10 +394,11 @@
   function hint() {
     const left = 3 - ((GT.settings && GT.settings.taught) || 0), L = G.line, el = $('.pl-hint'); let t = '';
     if (G.phase === 'aim') t = L.blocked === 'tree' ? 'There is a tree in the way.' : L.blocked ? 'There is a building in the way.' : L.res === 'water' && !L.putt ? 'That would end up in the water.' : left > 0 ? (G.putting ? 'The dotted line shows how the ball will roll. Drag to adjust it.' : 'Drag the ring to aim, then tap the ball.') : '';
+    else if (G.phase === 'foe') t = 'Tap to skip';
     else if (left > 0) t = G.phase === 'up' ? 'Tap at the yellow mark.' : G.phase === 'down' ? 'Now tap on the white line.' : '';
     if (el.textContent !== t) el.textContent = t; el.classList.toggle('on', !!t); if (G.phase === 'fly' && left > 0) { GT.settings = GT.settings || {}; GT.settings.taught = 4 - left; if (GT.saveSettings) GT.saveSettings(); }
   }
-  function tally() { const P = G.P, sum = R.total(G.card); put('.pl-shot', P.done || G.phase === 'card' ? `${GT.plural(P.n, 'stroke')}` : `Shot ${P.n + 1}`); put('.pl-to', G.card.length ? R.toPar(sum.to) : ''); }
+  function tally() { const P = G.P, sum = R.total(G.card), own = G.rules && G.rules.tally && G.rules.tally(P); if (own) { put('.pl-shot', own[0]); put('.pl-to', own[1] || ''); return; } put('.pl-shot', P.done || G.phase === 'card' ? `${GT.plural(P.n, 'stroke')}` : `Shot ${P.n + 1}`); put('.pl-to', G.card.length ? R.toPar(sum.to) : ''); }
   function info() {
     const L = G.line, P = G.P, pin = P.hole.pin, d = GT.dist(P.x, P.y, pin.x, pin.y), putt = L.putt, up = GT.heightAt(G.W, pin.x, pin.y) - GT.heightAt(G.W, P.x, P.y), lie = GT.LIES[L.lie];
     put('.pl-dist b', length(d, putt)); put('.pl-dist small', slope(up, putt));
@@ -481,7 +497,7 @@
   const PAPER = '#ffffff', INK = '#1c2b33', CORAL = '#ff5a4f', SUN = '#ffd23f';
   function drawGround(ctx) {
     if (!G || !G.line || G.phase === 'card' || G.phase === 'sheet' || G.phase === 'intro') return; const P = G.P; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
-    if (G.line.putt || GT.dist(P.x, P.y, P.hole.pin.x, P.hole.pin.y) < 5) slopes(ctx); if (G.phase !== 'fly' && G.phase !== 'rest') { if (G.line.putt) roll(ctx); else ring(ctx); } ctx.restore();
+    if (G.line.putt || GT.dist(P.x, P.y, P.hole.pin.x, P.hole.pin.y) < 5) slopes(ctx); if (G.phase !== 'fly' && G.phase !== 'rest' && G.phase !== 'foe') { if (G.line.putt) roll(ctx); else ring(ctx); } ctx.restore();
   }
   // Little arrows on the green that run downhill. The steeper, the longer and warmer.
   function slopes(ctx) {
@@ -551,7 +567,7 @@
       if (G.phase === 'up') { const p = marker(t); G.me.pose = 'swing'; G.me.t = Math.min(0.24, Math.max(0, p) * 0.24); if (p < 0) { G.phase = 'aim'; say('Swing called off', 'No harm done.'); ready(); dress(); hint(); } }
       else if (G.phase === 'down') { const p = marker(t); G.me.pose = 'swing'; G.me.t = GT.clamp(0.24 + (1 - p / G.power) * 0.16, 0.24, 0.4); if (p < LATE) strike(LATE); }
       else if (G.phase === 'fly' && !held) { G.me.t += dt; if (G.me.pose === 'swing' && G.me.t > 0.9) { G.me.pose = 'look'; G.me.t = 0; } fly(dt); if (G && G.phase === 'fly') chase(dt); }
-      else if (G.phase === 'aim') { G.me.t += dt; dragging(dt); } else G.me.t += dt;
+      else if (G.phase === 'aim') { G.me.t += dt; dragging(dt); } else G.me.t += dt; if (G && G.phase === 'foe' && !held) G.rules.frame(dt);
       if (G && G.then && !held) { G.wait -= dt * 1000 * (G.hurry ? 5 : 1); if (G.wait <= 0) { const f = G.then; G.then = null; G.hurry = false; f(); } }
       if (G) meter(t);
     } catch (e) { console.error(e); play.stop(); }                                    // never leave the club frozen because of a mistake here

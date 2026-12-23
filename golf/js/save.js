@@ -186,7 +186,7 @@
         v: VERSION, id: /^[\w-]{4,40}$/.test(o.id) ? o.id : GT.uid(), name: GT.cleanName(o.name, 28) || 'Bogey Park', mode: o.mode === 'sandbox' ? 'sandbox' : 'career', diff: whole(o.diff, 1, 0, GT.DIFFS.length - 1),
         made: num(o.made, 0, 0), saved: num(o.saved, 0, 0), played: num(o.played, 0, 0), day: whole(o.day, 0, 0), tod: num(o.tod, 7, GT.OPEN, GT.SHUT - 0.01), money: num(o.money, 0), loan: num(o.loan, 0, 0),
         me: goodMe(o.me), club: goodClub(o.club), sites: [], cur: whole(o.cur, 0, 0, o.sites.length - 1), flags: isObj(o.flags) ? plain(o.flags) : {},
-        book: Object.assign({}, plain(book), { holes: isObj(book.holes) ? plain(book.holes) : {}, aces: list(book.aces), rounds: list(book.rounds), wins: list(book.wins), champs: list(book.champs) }),
+        book: Object.assign({}, plain(book), { holes: isObj(book.holes) ? plain(book.holes) : {}, aces: list(book.aces), rounds: list(book.rounds), wins: list(book.wins), champs: list(book.champs) }, book.duels && GT.goodDuels ? { duels: GT.goodDuels(book.duels) } : null),
         news: list(o.news).filter(n => isObj(n) && typeof n.text === 'string').slice(0, 60), ledger: list(o.ledger).filter(isObj), today: isObj(o.today) ? plain(o.today) : {},
       });
       for (const q of o.sites) {
@@ -340,7 +340,7 @@
   const bodyOf = d => typeof d.z === 'string' ? unsqueeze(d.z) : typeof d.body === 'string' ? d.body : null;
   // Take in one document. The newer of the two wins, and a deleted save stays deleted.
   function take(id, d) {
-    if (!isObj(d)) return false;
+    if (!isObj(d)) return false; if (isObj(d.note)) { const q = GT.notes && GT.notes[id]; return !!q && q.join(d.note); }
     if (typeof d.gone === 'number') { cloud.due.delete(id); const had = !!getMeta(id); bury(id, d.gone); forget(id); return had; }
     if (gone()[id]) { cloud.due.add(id); return false; }
     if (typeof d.saved !== 'number' || !isObj(d.meta)) return false;
@@ -382,11 +382,21 @@
     try {
       const snap = await within(cloud.col.get(), saves.WAIT), there = new Set(); let news = false;
       for (const d of snap.docs) if (d.exists !== false) { there.add(d.id); try { if (take(d.id, d.data())) news = true; } catch (e) { /* one odd document must not stop the rest */ } }
-      if (sure(snap)) { cloud.ready = true; looked = Date.now(); for (const m of allMeta()) if (!there.has(m.id)) cloud.due.add(m.id); }
+      if (sure(snap)) { cloud.ready = true; looked = Date.now(); for (const m of allMeta()) if (!there.has(m.id)) cloud.due.add(m.id); for (const id in GT.notes) saves.note(id); }
       if (news) changed(); if (!sure(snap)) later(look, saves.RETRY);
     } catch (e) { if (!e || !['revoked', 'not_granted', 'capability_disabled', 'invalid_argument'].includes(e.code)) later(look, saves.RETRY); }
     looking = false; cloud.pump();
   }
+  // Small things of the player's own that belong to no club, such as the days of the hole of the day (GT.notes: {id: {get(), join(theirs)}}).
+  // Each is one more document beside the saves, {id, note}, and what is there is joined with what is here before it is written.
+  saves.note = async function (id) {
+    if (!cloud.ready || cloud.busy[id]) return; cloud.busy[id] = true;
+    try {
+      const ref = cloud.col.doc(id), snap = await within(ref.get(), saves.WAIT); if (!sure(snap)) throw new Error('cached'); const there = snap.exists ? snap.data() : null; if (there && take(id, there)) changed();
+      const note = GT.notes[id].get(); if (note && !(there && JSON.stringify(there.note) === JSON.stringify(note))) await within(ref.set({ id, note }), saves.WAIT * 4);
+    } catch (e) { /* it is kept in this browser, and goes out with the next one */ }
+    cloud.busy[id] = false;
+  };
   // Ask for the database. It may take a minute, or never answer, so nothing waits for it.
   saves.connect = async function () {
     try {

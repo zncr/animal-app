@@ -42,6 +42,7 @@
       ${s ? `<button class="main" data-m="go" data-v="${safe(s.id)}">${icon('one')}<span>Carry on at ${safe(s.name)}<small>${about(s)}</small></span></button>` : ''}
       <button class="${s ? '' : 'main'}" data-m="new">${icon('land')}<span>Start a new club<small>A career, or a sandbox with no limits</small></span></button>
       ${saves.length > 1 ? `<button data-m="saves">${icon('book')}<span>Your other clubs<small>${GT.plural(saves.length, 'save')}</small></span></button>` : saves.length ? `<button data-m="saves">${icon('book')}<span>Your clubs</span></button>` : ''}
+      <button data-m="daily">${icon('play')}<span>Hole of the day<small>${safe(`${GT.daily.teaser().name}. ${GT.daily.teaser().how}`)}</small></span></button>
       <div class="row"><button data-m="help">How to play</button><button data-m="set">Settings</button></div></div></div><p class="agent">Divot &amp; Daughters, estate agents</p></div>`; post();
   }
 
@@ -141,7 +142,7 @@
 
   el.addEventListener('click', async e => {
     const b = e.target.closest('[data-m]'); if (!b) return; const a = b.dataset.m, v = b.dataset.v; if (GT.sound && GT.sound.start) GT.sound.start(); beep('tap'); const keep = () => { const n = $('nName'); if (n) nu.name = GT.cleanName(n.value).trim() || nu.name; };
-    if (a === 'go') return M.load(v); if (a === 'new') return fresh(); if (a === 'saves') return M.saves(); if (a === 'help') return M.help(); if (a === 'set') return M.settings(); if (a === 'home') return main(); keep(); const y = el.scrollTop;
+    if (a === 'go') return M.load(v); if (a === 'new') return fresh(); if (a === 'saves') return M.saves(); if (a === 'help') return M.help(); if (a === 'daily') return GT.daily.open(); if (a === 'set') return M.settings(); if (a === 'home') return main(); keep(); const y = el.scrollTop;
     if (a === 'pretty') pretty = !pretty; else if (a === 'biome') { nu.biome = v; nu.start = null; } else if (a === 'reroll') { nu.seed = GT.R.int(1, 99999); nu.start = null; } else if (a === 'diff') { nu.diff = +v; nu.mode = 'career'; } else if (a === 'sandbox') nu.mode = 'sandbox'; else if (a === 'nocode') nu.code = null;
     else if (a === 'code') return GT.askText('Paste a course code', '', 90000, t => { try { nu.code = GT.readCode(t.trim()); if (nu.code.club) nu.club = Object.assign({ a: '#0f7c78', b: '#ffd23f', badge: 0 }, nu.code.club); siteKey = ''; form(); } catch (err) { GT.note(err.message, 'bad'); } }, true);
     else if (a === 'start') return start(); form(); el.scrollTop = y;

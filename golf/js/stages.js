@@ -14,6 +14,8 @@
     { key: 'society', name: 'Society days', when: W => W.stars >= 2 && holes(W) >= 5, need: '2 stars', text: 'Groups will start to ring and ask for a morning here. <b>Societies</b>, they call themselves. Good money, loud jumpers. You can always say no.' },
     { key: 'marks', name: 'Landmarks', when: W => W.stars >= 2 && holes(W) >= 7, need: '7 holes', text: 'Something odd and enormous beside a hole gets it talked about. You will find <b>landmarks</b> under Build, then Buildings.', button: 'Show me', go: () => { GT.tools.open('house'); GT.tools.act('group', 'marks'); } },
     { key: 'rivals', name: 'Rival clubs', when: W => W.stars >= 2 && W.members.length >= 4, need: '4 members', text: 'The four clubs down the road have noticed us. There is a <b>league</b>, and they will want a match.', ...page('events', 'rivals', 'Who are they?') },
+    { key: 'ranks', name: 'The hundred best clubs', when: W => W.stars >= 2 && holes(W) >= 7, need: '7 holes', text: 'There is an almanac of the <b>hundred best clubs</b> in the country. We are not in it. I looked twice.', ...page('board', 'land', 'Show me') },
+    { key: 'champ', name: 'Club championship', when: W => W.stars >= 2 && W.members.length >= 8 && holes(W) >= 9, need: '8 members and 9 holes', text: 'We have enough members for a <b>club championship</b>. The winner’s name goes on the board in gold paint, for ever.', ...page('events', 'main', 'Show me') },
     { key: 'cabins', name: 'Cabins', when: W => W.stars >= 3, need: '3 stars', text: 'Three stars. People are driving a long way to play here, so give them a bed. <b>Cabins</b> are under Build.', button: 'Show me', go: () => { GT.tools.open('house'); GT.tools.act('house', 'cabin'); } },
   ]);
   const GAP = 2; // days between one and the next

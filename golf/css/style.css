@@ -239,3 +239,8 @@ button.need.do { width: 100%; border: 0; border-radius: 8px; background: none; t
 .wrap.stay { position: sticky; bottom: -20px; background: var(--paper); padding: 10px 0; margin-bottom: -10px; }
 .nights { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 8px; } .nights span { border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--line); text-align: center; padding: 4px 0; min-height: 44px; } .nights small, .nights b { display: block; line-height: 1.25; } .nights .on { background: var(--teal); color: #fff; box-shadow: none; }
 .waits { display: grid; gap: 2px; margin-top: 6px; } .waits button { display: grid; grid-template-columns: 26px minmax(0, 1fr) 78px; gap: 10px; align-items: center; width: 100%; min-height: 40px; padding: 2px 8px; border: 0; box-shadow: none; background: none; text-align: left; } .waits .num { text-align: right; font-size: 15px; }
+
+/* ---------- leaderboards ---------- */
+.list .mine { background: #fff6d6; border-radius: 10px; } .rk { width: 26px; flex: none; text-align: center; } .rank .gap td { padding: 0; height: 10px; border-bottom: 2px dotted var(--line); } .rank td:first-child { width: 46px; }
+.oak { margin-top: 8px; background: #6b4226; border: 2px solid var(--ink); border-radius: 12px; padding: 8px 14px; color: #ffe08a; box-shadow: inset 0 0 0 4px #8a5a35; } .oak div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 2px; } .oak div + div { border-top: 1px solid rgba(255, 224, 138, .28); } .oak b { font-family: Grandstander, sans-serif; text-align: right; }
+.bars.pts > div { grid-template-columns: 108px minmax(0, 1fr) 62px; }

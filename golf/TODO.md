@@ -16,7 +16,7 @@ Tick things off here. Everything ticked is saved in the repository.
 - [x] A calmer start: extras arrive one at a time as the club grows
 - [x] Tips that say where the next toilet, snack bar or sprinkler should go, and stop when there are enough
 - [x] Choose 8, 10 or 12 minutes between tee times
-- [ ] Club leaderboard (your players, and the country's top 100) and a yearly club championship
+- [x] Club leaderboard (your players, and the country's top 100) and a yearly club championship
 - [ ] Junior academy and golf simulators; weddings and charity days
 - [ ] Host the world championship
 

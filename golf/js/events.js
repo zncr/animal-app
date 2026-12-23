@@ -13,7 +13,7 @@
    * watch on a fine day at a well known club. sponsor: what sponsors pay. fame: most reputation it can bring, and upto: the
    * reputation it can no longer add to, because everyone who follows such things knows you already. gap: days before
    * the same one can be held again. grass: condition the committee asks for. skill: from the weakest player to the best.
-   * net: played off handicap. */
+   * net: played off handicap. own: for members only, and the fewest it takes. entry: what each of them pays to play. */
   GT.EVENTS = [
     {
       key: 'club',
@@ -34,6 +34,28 @@
       net: true,
       skill: [0.15, 0.5],
       line: 'Locals, a raffle and a very small cup.',
+    },
+    {
+      key: 'champs',
+      name: 'Club championship',
+      star: 2,
+      holes: 9,
+      days: 1,
+      cost: 600,
+      purse: 0,
+      field: 24,
+      tickets: 0,
+      crowd: 60,
+      sponsor: 0,
+      entry: 20,
+      fame: 2,
+      upto: 60,
+      gap: 28,
+      grass: 0,
+      net: true,
+      own: 8, // only members play, and at least this many
+      skill: [0.05, 0.95],
+      line: 'Members only, once a year. The winner’s name goes on the honours board.',
     },
     {
       key: 'cup',
@@ -176,6 +198,7 @@
     const T = typeOf(key);
     if (!T) return 'There is no such tournament.';
     if (W.stars < T.star && !GT.free()) return `Needs ${GT.plural(T.star, 'star')}.`;
+    if (T.own && W.members.length < T.own) return `Needs ${T.own} members. You have ${W.members.length}.`;
     const n = GT.openHoles(W).length;
     if (n < T.holes) return `Needs ${T.holes} open holes. You have ${n}.`;
     if (W.event && W.event.state !== 'done')
@@ -219,7 +242,7 @@
       mark: 0,
     };
     clubPros(W, W.event);
-    GT.tell(`${T.name.replace(/^The /, 'The ')} booked for ${GT.dateText(day)}. ${GT.plural(T.field, 'player')} have said yes.`, 'good');
+    GT.tell(`${T.name.replace(/^The /, 'The ')} booked for ${GT.dateText(day)}. ${GT.plural(W.event.field.length, T.own ? 'member' : 'player')} have said yes.`, 'good');
     if (likesFast(key) && cutOf(W) !== 2) GT.tell(`The committee is fond of fast greens. Yours are ${CUT[cutOf(W)]}.`, 'info');
     GT.emit('event', { e: W.event, state: 'booked' });
     return { ok: true, event: W.event };
@@ -317,7 +340,9 @@
     tour = { id: GT.S.id, list: list.sort((a, b) => b.skill - a.skill) };
     return tour.list;
   }
+  const ownField = (W, T) => W.members.slice().sort((a, b) => b.skill - a.skill).slice(0, T.field).map(q => entry({ id: q.id, name: q.name, look: q.look, skill: q.skill, reach: q.reach, member: true }));
   function makeField(W, T) {
+    if (T.own) return ownField(W, T);
     const r = GT.R,
       names = new Set(),
       out = [],
@@ -364,6 +389,10 @@
   function clubPros(W, e) {
     const L = GT.proField ? GT.proField(W) : [],
       T = typeOf(e.key);
+    if (T.own) {
+      e.field = ownField(W, T).concat(e.field.filter(p => p.you));
+      return;
+    }
     e.field = e.field.filter(p => !p.ours || L.some(q => q.id === p.id));
     for (const q of L) {
       if (e.field.some(p => p.id === q.id)) continue;
@@ -620,7 +649,7 @@
     const sky = { sun: 1.05, cloud: 1, rain: 0.65, storm: 0.4, fog: 0.8, frost: 0.7, snow: 0.3 }[kind],
       came = Math.round(T.crowd * (0.45 + W.rep * 0.0065) * sky * (0.75 + view.mark / 300)),
       stalls = W.builds.filter(b => (GT.BUILDS[b.type].need || []).includes('food')).length;
-    const tickets = came * T.tickets,
+    const tickets = came * T.tickets + (T.entry && !dayNo(e) ? T.entry * e.field.filter(p => !p.you).length : 0),
       food = Math.round(came * 2.6 * W.food * clamp(0.5 + stalls * 0.18, 0, 1.4)),
       sponsor = Math.round(T.sponsor / T.days);
     GT.earn(tickets, 'event');
@@ -684,14 +713,16 @@
       you: !!champ.you,
       ours: !!champ.ours,
       at: W.name,
+      site: W.id,
     });
     const how = extra ? `after a play-off over ${GT.plural(extra, 'hole')}` : by > 1 ? `${by} shots clear` : 'by a single shot',
       at = par(to) + (e.net ? ' after handicap' : '');
     GT.tell(`${champ.you ? 'You win' : champ.name + ' wins'} ${the(T)} at ${at}, ${how}.${again && !champ.you ? ' Again.' : ''}`, 'good');
     const q = W.members.find(x => x.id === champ.id);
+    if (T.own) GT.tell(`${champ.you ? 'Your name' : champ.name + '’s name'} goes on the honours board, in gold paint.`, 'good');
     if (q) {
       q.mood = Math.min(100, q.mood + 20);
-      GT.tell(`${q.name} is one of your own members. There will be no living with them.`, 'good');
+      if (!T.own) GT.tell(`${q.name} is one of your own members. There will be no living with them.`, 'good');
     }
     if (rows.some(p => p.ours && p.pos <= 3)) W.stats.podiums = (W.stats.podiums || 0) + 1;
     if (champ.ours) GT.tell(`${champ.name} is your own professional. The shop has sold out of photographs.`, 'good');

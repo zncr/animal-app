@@ -458,6 +458,7 @@
         const s = favour(W, q);
         if (s) add(s, s.saving ? 30 : 45 - Math.min(12, ((s.cost || 0) / Math.max(1, S.money)) * 12));
       }
+    if (GT.isOpen('champ') && !(W.event && W.event.state !== 'done') && !GT.eventWhyNot(W, 'champs')) add(tournament(W, GT.EVENTS.find(e => e.key === 'champs'), 'It is time for this year’s. Members love it, and one of them gets their name on the board. You can play as well.'), 47);
     if (W.event && W.event.state !== 'done') add(tournament(W, { key: W.event.key, name: W.event.name }, ''), W.event.state === 'live' ? 96 : 46);
     // Grumbles count by how much they spoil an ordinary visit.
     const people = Math.max(30, (W.week ? W.week.n : 0) + (W.now ? W.now.n : 0));

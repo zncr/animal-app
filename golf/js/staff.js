@@ -1,5 +1,6 @@
 /* The staff and the grass. Grass wears with play, dry weather and time. Greenkeepers set up every hole in the morning (tees, bunkers,
- * a new hole, a mown green), treat fungus, clear up after animals, and then see to the worst grass they can find. Marshals hurry slow groups and chase geese. Drinks carts sell to thirsty golfers.
+ * a new hole, a mown green), treat fungus, clear up after animals, and then see to the worst grass they can find.
+ * Marshals hurry slow groups and chase geese. Drinks carts sell to thirsty golfers. Golf pros stand where pros.js wants them.
  * W.staff is the saved list; GT.crew holds the same people walking about, made afresh when a course is entered. */
 (function () {
   'use strict';
@@ -403,7 +404,9 @@
       near = d;
       q = m;
     }
-    return q && { kind: 'clean', text: q.kind === 'poo' ? 'Clearing up after the geese' : 'Filling in a gopher hole', mess: q, x: q.x, y: q.y, secs: JOB };
+    return (
+      q && { kind: 'clean', text: q.kind === 'poo' ? 'Clearing up after the geese' : 'Filling in a gopher hole', mess: q, x: q.x, y: q.y, secs: JOB }
+    );
   }
   // The patch that needs work most, with nearer ones counting for more. sort: only look at this sort of work.
   function worstPatch(W, c, sort) {
@@ -601,7 +604,8 @@
   }
   function noteMown(W, c) {
     W.mown = W.mown || {};
-    for (const x of [-REACH, 0, REACH]) for (const y of [-REACH, 0, REACH]) if (GT.inside(c.x + x, c.y + y)) W.mown[cellOf(GT.at(c.x + x, c.y + y))] = GT.S.day;
+    for (const x of [-REACH, 0, REACH])
+      for (const y of [-REACH, 0, REACH]) if (GT.inside(c.x + x, c.y + y)) W.mown[cellOf(GT.at(c.x + x, c.y + y))] = GT.S.day;
   }
 
   /* ---------- doing the job ---------- */
@@ -703,7 +707,11 @@
     const h = GT.R.pick(L.filter(q => !W.sick.some(o => o.hole === q.id))),
       none = !W.staff.some(s => s.kind === 'green');
     W.sick.push({ hole: h.id, v: 0.3 });
-    GT.tell(`Fungus has appeared on the ${holeNo(W, h)} green.${none ? ' There is nobody here to treat it.' : ' It needs a greenkeeper with a spray.'}`, 'bad', h.pin);
+    GT.tell(
+      `Fungus has appeared on the ${holeNo(W, h)} green.${none ? ' There is nobody here to treat it.' : ' It needs a greenkeeper with a spray.'}`,
+      'bad',
+      h.pin,
+    );
   }
   const cutOf = W => (W.cut === undefined ? 1 : W.cut);
 
@@ -722,7 +730,8 @@
     if (!W.staff.some(s => s.kind === 'green')) return 'You need a greenkeeper for that.';
     if (GT.healing(W) > 0) return 'The greens are still healing from the last time.';
     if (W.tined !== undefined && age < 7) return `It was done only ${GT.plural(age, 'day')} ago.`;
-    if (e && (e.state === 'live' || (e.state !== 'done' && e.day - GT.S.day <= HEAL))) return 'There is a tournament too soon. The greens need two days to heal.';
+    if (e && (e.state === 'live' || (e.state !== 'done' && e.day - GT.S.day <= HEAL)))
+      return 'There is a tournament too soon. The greens need two days to heal.';
     return GT.can(GT.aerateCost(W)) ? null : 'You cannot afford that yet.';
   };
   GT.aerate = function (W) {
@@ -740,11 +749,13 @@
     const age = airAge(W),
       never = W.tined === undefined,
       ago = `${GT.plural(age, 'day')} ago`;
-    if (GT.healing(W) > 0) return { key: 'healing', text: `The greens are healing. They should be smooth again by ${GT.DAYS[GT.weekday(Math.ceil(W.healed))]}.` };
+    if (GT.healing(W) > 0)
+      return { key: 'healing', text: `The greens are healing. They should be smooth again by ${GT.DAYS[GT.weekday(Math.ceil(W.healed))]}.` };
     if (!never && age < LASTS) return { key: 'fine', text: `The greens were aerated ${ago}, and they wear more slowly for it.` };
     if (age < LASTS) return { key: 'fine', text: 'The greens are young and can breathe. They need nothing yet.' };
-    if (age < GT.YEAR) return { key: 'soon', text: `${never ? 'The greens have never been aerated.' : `The greens were aerated ${ago}.`} It should be done within ${GT.plural(GT.YEAR - age, 'day')}.` };
-    return { key: 'due', text: `The greens ${never ? 'have never been aerated' : `were last aerated ${ago}`}. They are packed hard and wear faster every week.` };
+    const last = never ? 'The greens have never been aerated.' : `The greens were aerated ${ago}.`;
+    if (age < GT.YEAR) return { key: 'soon', text: `${last} It should be done within ${GT.plural(GT.YEAR - age, 'day')}.` };
+    return { key: 'due', text: `${last} They are packed hard and wear faster every week.` };
   };
   // How fast greens wear because of it, against 1.
   function airWear(W) {
@@ -890,6 +901,28 @@
   }
 
   /* ---------- golf pros ---------- */
+  // The building that covers a point, if there is one. Bays and lesson rooms are inside, and the only way in is by the door.
+  const under = (W, x, y) =>
+    GT.surfAt(W, x, y) !== SURF.FLOOR
+      ? undefined
+      : W.builds.find(b => {
+          const [w, d] = GT.footprint(b);
+          return x >= b.x && x < b.x + w && y >= b.y && y < b.y + d;
+        });
+  // Set off for a place that may be indoors, from a place that may be indoors.
+  function sendInside(W, c, p) {
+    const here = under(W, c.x, c.y),
+      there = under(W, p.x, p.y);
+    if (here && here === there) c.path = [{ x: p.x, y: p.y }];
+    else {
+      const a = here ? GT.door(here) : c,
+        b = there ? GT.door(there) : p,
+        way = GT.clearWay(W, a.x, a.y, b.x, b.y) ? [{ x: b.x, y: b.y }] : GT.route(W, a.x, a.y, b.x, b.y);
+      if (!way) return false;
+      c.path = [...(here ? [a] : []), ...way, ...(there ? [{ x: p.x, y: p.y }] : [])];
+    }
+    return true;
+  }
   // pros.js says where each one should be: beside a pupil, or outside the shop. They look about, and wave now and then.
   function pro(dt, W, c) {
     if (c.path.length) {
@@ -905,8 +938,7 @@
     c.rest = 0.5;
     if (!p) return pose(c, 'look');
     c.at = p;
-    if (GT.dist(c.x, c.y, p.x, p.y) > 0.4) {
-      send(W, c, p.x, p.y);
+    if (GT.dist(c.x, c.y, p.x, p.y) > 0.4 && sendInside(W, c, p)) {
       c.rest = 0;
       return;
     }

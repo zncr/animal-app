@@ -67,6 +67,9 @@
     },
   };
   const showTip = () => { if (GT.phone && GT.phone() && GT.panels.name) return hide(); show(tip.text, tip.fix ? 'Not now' : 'Right', false, tip.fix); };
+  // The very first golfers turn up a few seconds after the first hole opens, so there is something to watch.
+  let first = 0; GT.on('holes', () => { if (GT.S && !GT.S.demo && GT.S.day === 0 && !GT.S.flags.firstPair && holes() === 1 && GT.S.tod < 17) { GT.S.flags.firstPair = true; first = 4; } });
+  GT.systems.push({ name: 'first pair', reset() { first = 0; }, step(dt) { if (!(first > 0)) return; first -= dt; if (first > 0) return; if (holes() && !GT.golfers.length) GT.spawnGroup({ kind: 'visitor', players: [GT.newPerson(), GT.newPerson()] }); } });
   function next() { const s = STEPS[step]; hide(); if (s && s.go) s.go(); step = s && s.last ? -1 : step + 1; GT.S.flags.guide = step; GT.emit('guide', step); }
   box.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; if (GT.sound && GT.sound.ui) GT.sound.ui('tap'); if (b.dataset.g === 'skip') return GT.guide.stop(); if (b.dataset.g === 'fix') { const t = tip; tip = null; hide(); const r = t && t.go(); if (r && r.ok === false && r.why) GT.note(r.why, 'bad'); GT.panels.refresh(); return; } if (tip && (step < 0 || !STEPS[step] || (STEPS[step].when && !STEPS[step].when()))) { tip = null; hide(); } else next(); });
   for (const t of TIPS) GT.on(t.on, d => { if (!GT.S || GT.S.demo || GT.S.flags['tip_' + t.key] || GT.S.mode === 'sandbox' || tip || !t.if(d)) return; if (step >= 0 && STEPS[step] && !STEPS[step].when) return; GT.S.flags['tip_' + t.key] = true; tip = t; });

@@ -249,7 +249,7 @@
     G.P = R.begin(W, h); G.me.holeId = h.id; G.club = null; G.line = null; G.to = null; G.ball.x = h.tee.x; G.ball.y = h.tee.y; G.ball.h = GT.heightAt(W, h.tee.x, h.tee.y); G.ball.trail = []; showBall(true); put('.pl-say b', ''); put('.pl-say span', '');
     const no = W.holes.indexOf(h) + 1; put('.pl-no', String(no)); put('.pl-name', h.name); put('.pl-par', `Par ${h.par}, ${length(h.len)}`); tally(); wind();
     stand(Math.atan2(h.pin.y - h.tee.y, h.pin.x - h.tee.x)); faceUp(h.tee, h.pin); G.phase = 'intro'; dress();
-    const b = GT.S.book.holes[h.id]; say(`Hole ${no}`, b ? `The record is ${b.best}, by ${b.by}.` : 'Nobody holds the record here yet.');
+    const b = GT.S.book.holes[GT.bookKey(h)]; say(`Hole ${no}`, b ? `The record is ${b.best}, by ${b.by}.` : 'Nobody holds the record here yet.');
     if (calm() || GT.dist(h.tee.x, h.tee.y, h.pin.x, h.pin.y) < 4) { lineUp(true); return; }
     show([h.pin], 1.1, 0); G.wait = 900; G.then = () => { show([h.tee], 0.9, 1500); G.wait = 1550; G.then = () => lineUp(true); };
   }
@@ -332,7 +332,7 @@
   function holed() {
     const P = G.P, h = P.hole, S = GT.S, ace = P.n === 1; showBall(false); G.me.pose = P.n <= P.par ? 'cheer' : 'stand'; G.me.t = 0; GT.emit('holed', { g: G.me, hole: h, n: P.n }); if (ace) GT.emit('ace', { g: G.me, hole: h });
     say(ace ? 'Hole in one' : 'In the hole', ''); if (!S.demo) {
-      const old = S.book.holes[h.id]; G.record = !old || P.n < old.best; if (G.record) S.book.holes[h.id] = { best: P.n, by: G.me.name, day: S.day, you: true };
+      const old = S.book.holes[GT.bookKey(h)]; G.record = !old || P.n < old.best; if (G.record) S.book.holes[GT.bookKey(h)] = { best: P.n, by: G.me.name, day: S.day, you: true };
       if (!h.play.best || P.n < h.play.best) { h.play.best = P.n; h.play.bestBy = G.me.name; } if (ace) { h.play.aces++; S.book.aces.push({ day: S.day, name: G.me.name, hole: h.name, id: h.id, you: true }); }
     } G.wait = 1100; G.then = () => over();
   }

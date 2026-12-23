@@ -43,7 +43,7 @@
   GT.feeFair = function (W) {
     const all = GT.courseMarks(W).all,
       name = (0.9 + W.rep / 400) * (1 - 0.06 * (GT.healing ? GT.healing(W) : 0));
-    return Math.max(1, (2 + 1.1 * all) * (0.62 + 0.42 * grassOf(W)) * STAR_WORTH[W.stars - 1] * name * GT.DIFFS[GT.S.diff].pay);
+    return Math.max(1, (2.6 + 1.2 * all) * (0.62 + 0.42 * grassOf(W)) * STAR_WORTH[W.stars - 1] * name * GT.DIFFS[GT.S.diff].pay);
   };
   const chargeIn = (W, tod, day) => (GT.feeNow ? GT.feeNow(W, tod, day) : W.fee);
   const worthIn = (W, tod, day) => GT.feeFair(W) * (GT.feeWhen ? GT.feeWhen(tod, day) : 1);
@@ -73,7 +73,8 @@
     }[which] || [undefined, undefined, ' at the moment'];
     const worth = worthIn(W, tod, day),
       charge = chargeIn(W, tod, day);
-    return `Golfers think a hole here is worth about ${m(worth)}${when}. ${which === 'off' ? `You charge ${m(charge)} then. ` : ''}${verdict(charge / worth)}`;
+    const mine = which === 'off' ? `You charge ${m(charge)} then. ` : '';
+    return `Golfers think a hole here is worth about ${m(worth)}${when}. ${mine}${verdict(charge / worth)}`;
   };
   // How many still come at a price, against a fair one.
   const byPrice = r => (r < 1 ? 1 + (1 - r) * 0.6 : 1 / (1 + ((r - 1) / 0.45) ** 2));
@@ -270,7 +271,7 @@
   // The whole day's crowd as things stand, worked out again when something changes or a second has gone by.
   function crowd(W) {
     const S = GT.S,
-      key = `${W.id}.${chargeIn(W)}.${W.fee}.${W.feeEnd}.${W.offCut}.${W.cut}.${W.dues}.${W.stars}.${W.rev}.${W.holes.reduce((a, h) => a + (h.open && !h.wrong ? 1 : 0), 0)}.${live(W)}`;
+      key = [W.id, chargeIn(W), W.fee, W.feeEnd, W.offCut, W.cut, W.dues, W.stars, W.rev, GT.openHoles(W).length, live(W)].join();
     if (now && was.key === key && S.played - was.at < 1 && S.played >= was.at) return now;
     was = { key, at: S.played };
     const none = { golf: 0, member: 0, range: 0, family: 0, lost: 0, why: [] };
@@ -291,7 +292,7 @@
       );
     const mild = Math.min(1.2, of('sky') * of('wind') * of('season') * price.all),
       pros = n && GT.proDraw ? GT.proDraw(W) * mild * diff : 0;
-    const golf = n ? (71 * by + extra * mild) * diff + pros : 0;
+    const golf = n ? (76 * by + extra * mild) * diff + pros : 0;
     // The driving range and crazy golf live off the club's name, the weather and the weekend, but not off the holes.
     const sky = SKY[GT.sky.kind] || 1,
       fun = (0.7 + W.rep * 0.008) * WEEK[GT.weekday()] * (1 + (W.buzz || 0) + (W.hype || 0)) * diff;
@@ -321,16 +322,15 @@
       .sort((a, b) => b.big - a.big)
       .slice(0, 7)
       .map(q => ({ text: q.text, up: q.up }));
-    if (lost > 1)
-      out.unshift({
-        text: `The car park is full. About ${GT.plural(Math.round(lost), 'person', 'people')} a day ${Math.round(lost) === 1 ? 'turns' : 'turn'} round and ${Math.round(lost) === 1 ? 'goes' : 'go'} home.`,
-        up: false,
-      });
-    if (Math.round(pros) > 0)
-      out.push({
-        text: `Your golf ${W.staff.filter(s => s.kind === 'pro' && !s.away).length === 1 ? 'pro brings' : 'pros bring'} in about ${GT.plural(Math.round(pros), 'person', 'people')} a day.`,
-        up: true,
-      });
+    const people = n => GT.plural(Math.round(n), 'person', 'people');
+    if (Math.round(lost) > 0) {
+      const go = Math.round(lost) === 1 ? 'turns round and goes' : 'turn round and go';
+      out.unshift({ text: `The car park is full. About ${people(lost)} a day ${go} home.`, up: false });
+    }
+    if (Math.round(pros) > 0) {
+      const one = W.staff.filter(s => s.kind === 'pro').length === 1;
+      out.push({ text: `Your golf ${one ? 'pro brings' : 'pros bring'} in about ${people(pros)} a day.`, up: true });
+    }
     for (const t in EXTRA) if (having(W, t).length) out.push({ text: EXTRA[t], up: true });
     return out;
   }
@@ -346,7 +346,12 @@
       t = GT.S.tod,
       late = having(W, 'range').some(b => b.lvl >= 2),
       g = golfHours(t);
-    return { golf: c.golf * g * (isPeak(t) ? c.busy : c.quiet) || 0, member: c.member * g, range: c.range * (late ? lateHours : funHours)(t), family: c.family * funHours(t) };
+    return {
+      golf: c.golf * g * (isPeak(t) ? c.busy : c.quiet) || 0,
+      member: c.member * g,
+      range: c.range * (late ? lateHours : funHours)(t),
+      family: c.family * funHours(t),
+    };
   };
 
   /* ---------- what people take home ---------- */
@@ -438,11 +443,12 @@
     for (const g of GT.golfers || []) {
       if (!g.card || !g.card.length || (g.skill >= 0.35 && g.skill <= 0.6)) continue;
       const h = W.holes.find(q => q.id === g.card[0].id);
-      GT.feel(g, (W.cut === 2 ? 'fast' : 'slow') + ((g.skill > 0.6) === (W.cut === 2) ? 'Up' : 'Down'), undefined, { hole: h ? h.name : 'the first' });
+      GT.feel(g, (W.cut === 2 ? 'fast' : 'slow') + (g.skill > 0.6 === (W.cut === 2) ? 'Up' : 'Down'), undefined, { hole: h ? h.name : 'the first' });
     }
   }
 
-  const LUCK = new Set(['The weather', 'The sunshine', 'Playing well', 'Playing badly']); // true, but nothing the player can do much about, so these come lower
+  // True, but nothing the player can do much about, so these come lower down the list.
+  const LUCK = new Set(['The weather', 'The sunshine', 'Playing well', 'Playing badly']);
   const weekOf = W => W.week || (W.week = { n: 0, mood: 0, up: {}, down: {} }),
     dayOf = W => W.now || (W.now = { n: 0, mood: 0, off: 0 });
   function noteCauses(W) {
@@ -495,9 +501,9 @@
     null,
     null,
     { holes: 5, rep: 35, visitors: 650, club: 1, grass: 55 },
-    { holes: 9, rep: 52, visitors: 2800, club: 1, grass: 60, marks: 5, members: 15, event: 'cup', other: 1 },
-    { holes: 14, rep: 64, visitors: 7000, club: 2, grass: 66, marks: 5.6, members: 40, event: 'county', other: 2 },
-    { holes: 18, rep: 74, visitors: 18000, club: 3, grass: 74, marks: 6.2, members: 90, event: 'national', other: 3 },
+    { holes: 9, rep: 52, visitors: 2800, club: 1, grass: 60, marks: 4.7, members: 15, event: 'cup', other: 1 },
+    { holes: 14, rep: 64, visitors: 7000, club: 2, grass: 66, marks: 5.2, members: 40, event: 'county', other: 2 },
+    { holes: 18, rep: 74, visitors: 18000, club: 3, grass: 74, marks: 5.7, members: 90, event: 'national', other: 3 },
   ];
   const OTHER = ['range', 'crazy', 'shop', 'school', 'cafe', 'buggy', 'trolley'];
   GT.starList = function (W) {
@@ -520,11 +526,8 @@
     if (N.members) add(`${N.members} members. You have ${W.members.length}.`, W.members.length, N.members);
     if (N.other) {
       const n = OTHER.filter(t => having(W, t).length).length;
-      add(
-        `${N.other === 1 ? 'One extra: a pro shop, trolley hire, driving range, crazy golf or buggy shed.' : `${N.other} different extras, such as a pro shop, trolley hire, driving range or golf school. You have ${n}.`}`,
-        n,
-        N.other,
-      );
+      if (N.other === 1) add('One extra: a pro shop, trolley hire, driving range, crazy golf or buggy shed.', n, 1);
+      else add(`${N.other} different extras, such as a pro shop, trolley hire, driving range or golf school. You have ${n}.`, n, N.other);
     }
     if (ev) {
       const n = (W.held && W.held[N.event] && W.held[N.event].n) || 0;
@@ -548,11 +551,9 @@
     if (!L.length || L.some(q => !q.done)) return;
     W.stars++;
     W.rep = Math.min(100, W.rep + 2);
-    const got = GT.unlocks(W.stars);
-    GT.tell(
-      `${['', '', 'The second star', 'The third star', 'The fourth star', 'The fifth and last star'][W.stars]} for ${W.name}.${got.length ? ` You can now have: ${list(got)}.` : ''}`,
-      'good',
-    );
+    const got = GT.unlocks(W.stars),
+      which = { 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth and last' }[W.stars];
+    GT.tell(`The ${which} star for ${W.name}.${got.length ? ` You can now have: ${list(got)}.` : ''}`, 'good');
     if (W.stars === 2) GT.tell('People who enjoy a visit may now ask to become members.', 'info');
     if (W.stars === 3 && GT.S.sites.length === 1) GT.tell('Estate agents have started ringing. You can buy a second course.', 'info');
     if (W.stars === 5) GT.tell('Only one thing is left to do: host the major, and host it well.', 'info');
@@ -575,14 +576,23 @@
     G('fun6', 'Build a hole with 6.5 out of 10', 6.5, 250, 'A golf magazine', W => topFun(W)),
     G('t1', 'Take $1,000 in one day', 1000, 300, 'Your bank manager', takings),
     G('rep30', 'A reputation of 30', 30, 300, 'The parish council', W => Math.floor(W.rep)),
-    side(1, G('ace', 'See a hole in one', 1, 300, 'The insurance company', () => GT.S.book.aces.length)),
+    side(
+      1,
+      G('ace', 'See a hole in one', 1, 300, 'The insurance company', () => GT.S.book.aces.length),
+    ),
     G('v50', 'Have 50 visitors in one day', 50, 500, 'The bus company', W => dayOf(W).n),
     side(2, G('teach', 'Give 25 golf lessons', 25, 600, 'The village school', stat('lessons'))),
-    side(2, G('mower', 'Turn the greenkeepers’ shed into a mower garage', 1, 500, 'A mower maker', W => (GT.mowers ? GT.mowers(W) : 0))),
+    side(
+      2,
+      G('mower', 'Turn the greenkeepers’ shed into a mower garage', 1, 500, 'A mower maker', W => (GT.mowers ? GT.mowers(W) : 0)),
+    ),
     G('m10', 'Have 10 members', 10, 500, 'A blazer maker', W => W.members.length),
     G('t2', 'Take $2,500 in one day', 2500, 600, 'Your bank manager', takings),
     G('rep45', 'A reputation of 45', 45, 600, 'The tourist board', W => Math.floor(W.rep)),
-    side(2, G('trews', 'Sell 20 pairs of loud trousers', 20, 700, 'A tailor with no regrets', W => (W.shop && W.shop.all && W.shop.all.trousers) || 0)),
+    side(
+      2,
+      G('trews', 'Sell 20 pairs of loud trousers', 20, 700, 'A tailor with no regrets', W => (W.shop && W.shop.all && W.shop.all.trousers) || 0),
+    ),
     side(2, G('podium', 'One of your own pros in the top three of a tournament', 1, 1000, 'The local paper', stat('podiums'))),
     G('fun7', 'Build a hole with 7.5 out of 10', 7.5, 800, 'A golf magazine', W => topFun(W)),
     G('g85', 'Grass in 88% condition with 9 holes', 88, 800, 'A mower maker', W => (GT.openHoles(W).length >= 9 ? Math.round(grassOf(W) * 100) : 0)),
@@ -614,7 +624,14 @@
       pick = sides.length ? [...main.slice(0, 2), sides[Math.floor(GT.S.day / GT.WEEK) % sides.length]] : main.slice(0, 3);
     return pick.map(q => {
       const have = q.have(W);
-      return { key: q.key, text: q.text.replace('$', GT.currency), have, need: q.need, gift: q.gift, show: q.show ? q.show(W) : `${count(have)} of ${count(q.need)}` };
+      return {
+        key: q.key,
+        text: q.text.replace('$', GT.currency),
+        have,
+        need: q.need,
+        gift: q.gift,
+        show: q.show ? q.show(W) : `${count(have)} of ${count(q.need)}`,
+      };
     });
   };
   GT.on('lesson', () => {
@@ -705,11 +722,10 @@
     S.red = (S.red || 0) + 1;
     const left = GT.loanMost() - S.loan,
       hard = GT.DIFFS[S.diff].broke;
-    if (S.red === 1)
-      GT.tell(
-        `You are ${m(-S.money)} overdrawn. ${left > 0 ? `The bank would still lend you ${m(left)}.` : 'The bank will not lend you any more.'}${hard ? ' Seven days like this and the club is finished.' : ''}`,
-        'bad',
-      );
+    if (S.red === 1) {
+      const bank = left > 0 ? `The bank would still lend you ${m(left)}.` : 'The bank will not lend you any more.';
+      GT.tell(`You are ${m(-S.money)} overdrawn. ${bank}${hard ? ' Seven days like this and the club is finished.' : ''}`, 'bad');
+    }
     if (hard) {
       if (S.red < 7) {
         if (S.red > 3) GT.tell(`Still overdrawn. ${GT.plural(7 - S.red, 'day')} left.`, 'bad');

@@ -20,15 +20,16 @@
 
   /* ---------- the handicap ---------- */
   // Each round of three holes or more becomes shots over par for eighteen holes, with disasters capped and hard holes allowed for.
-  // The handicap is the average of the best two in every five of the last twenty. Until three rounds are in, the rest count as 24.
-  GT.handicap = function () { ab(); const L = GT.S.me.rounds.slice(0, 20).map(q => q.d).sort((a, b) => a - b), n = L.length; if (!n) return NEW; const k = Math.max(1, Math.round(n * 0.4)), h = L.slice(0, k).reduce((a, v) => a + v, 0) / k; return Math.round(clamp(n < 3 ? (h * n + NEW * (3 - n)) / 3 : h, -5, 54) * 10) / 10; };
+  // A short round says less about somebody than a full one, so it moves the handicap less.
+  // The handicap is the average of the best two in every five of the last twenty. Until six rounds are in, the missing ones count as 24.
+  GT.handicap = function () { ab(); const L = GT.S.me.rounds.slice(0, 20).map(q => q.d).sort((a, b) => a - b), n = L.length; if (!n) return NEW; const k = Math.max(1, Math.round(n * 0.4)), h = L.slice(0, k).reduce((a, v) => a + v, 0) / k; return Math.round(clamp(n < 6 ? (h * n + NEW * (6 - n)) / 6 : h, -5, 54) * 10) / 10; };
   GT.hcpText = v => { v = v === undefined ? GT.handicap() : v; return v < 0 ? `+${(-v).toFixed(1)}` : v.toFixed(1); };         // golfers write a handicap better than par with a plus
   GT.shotsFor = (hcp, holes) => Math.round(hcp * holes / 18);
   GT.addRound = function (o) {
     const me = GT.S.me; ab(); let card = (o.card || []).filter(c => c && c.par && c.n); if (!card.length) return null; const was = GT.handicap();
     if (card.length < 3) { me.loose = (Array.isArray(me.loose) ? me.loose : []).concat(card.map(c => ({ id: c.id, par: c.par, n: c.n }))); if (me.loose.length < 3) return { was, now: was, short: 3 - me.loose.length }; card = me.loose; me.loose = []; }
     const hard = card.reduce((a, c) => { const h = GT.W.holes.find(q => q.id === c.id); return a + (h && h.rate ? clamp((h.rate.tough - 4) * 0.06, -0.15, 0.3) : 0); }, 0), over = card.reduce((a, c) => a + Math.min(4, c.n - c.par), 0);
-    me.rounds.unshift({ day: GT.S.day, name: o.name || GT.W.name, n: card.length, to: card.reduce((a, c) => a + c.n - c.par, 0), d: Math.round((over - hard) / card.length * 18 * 10) / 10, event: !!o.event, auto: !!o.auto }); if (me.rounds.length > 20) me.rounds.length = 20;
+    me.rounds.unshift({ day: GT.S.day, name: o.name || GT.W.name, n: card.length, to: card.reduce((a, c) => a + c.n - c.par, 0), d: Math.round((was + ((over - hard) / card.length * 18 - was) * Math.min(1, Math.sqrt(card.length / 18))) * 10) / 10, event: !!o.event, auto: !!o.auto }); if (me.rounds.length > 20) me.rounds.length = 20;
     const now = GT.handicap(); if (now !== was) GT.emit('handicap', { was, now }); return { was, now };
   };
 

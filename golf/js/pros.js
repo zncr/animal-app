@@ -89,7 +89,8 @@
   GT.lessonOf = s => busy.get(s.id) || null;
   // Where a pro on duty stands: beside a pupil who has arrived, else at the place they teach, else by the clubhouse.
   GT.proPost = function (W, s) {
-    const q = busy.get(s.id); if (q && q.g && q.g.x !== undefined && q.b && GT.dist(q.g.x, q.g.y, q.b.x + 0.5, q.b.y + 0.5) < 9) return { x: q.g.x + 0.55, y: q.g.y + 0.35, face: Math.PI, b: q.b };
+    const q = busy.get(s.id);
+    if (q && q.b) { const e = GT.door(q.b); return q.g && q.g.x !== undefined && GT.dist(q.g.x, q.g.y, e.x, e.y) < 7 ? { x: q.g.x + 0.55, y: q.g.y + 0.35, face: Math.PI, b: q.b } : { x: e.x + 0.45, y: e.y + 0.3, face: 0, b: q.b }; }
     const b = placeFor(W, s) || W.builds.find(x => x.type === 'shop') || W.builds.find(x => x.type === 'club'); if (!b) return { x: W.gate.x, y: W.gate.y - 2, face: 0, b: null }; const d = GT.door(b), k = GT.pros(W).indexOf(s); return { x: d.x + 0.45 + k * 0.7, y: d.y + 0.3, face: 0, b };
   };
 

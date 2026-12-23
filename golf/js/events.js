@@ -161,7 +161,10 @@
       L = [
         { text: `Grass in 88% condition. Yours is ${g}%.`, done: g >= 88 },
         { text: `Holes worth 7 out of 10 taken together. Yours get ${all.toFixed(1)}.`, done: all >= 6.95 },
-        { text: `A toilet and somewhere to eat for every six holes. You have ${GT.plural(n, 'hole')}.`, done: places(W, 'toilet') >= 1 && places(W, 'food') >= 1 },
+        {
+          text: `A toilet and somewhere to eat for every six holes. You have ${GT.plural(n, 'hole')}.`,
+          done: places(W, 'toilet') >= 1 && places(W, 'food') >= 1,
+        },
       ];
     if (likesFast(key)) L.push({ text: `Fast greens. Yours are ${CUT[cutOf(W)]}.`, done: cutOf(W) === 2 });
     return L;
@@ -270,7 +273,7 @@
       kit = GT.meKit ? GT.meKit() : {};
     if (p) {
       p.skill = kit.skill === undefined ? 0.4 : clamp(kit.skill, 0, 1);
-      p.reach = kit.reach || 0.9;
+      p.reach = (kit.reach || 0.9) * ((GT.CLUBSETS || [])[GT.S.me.clubs] || { reach: 1 }).reach;
       p.hcp = hcpOf(p);
     }
   }
@@ -682,10 +685,9 @@
       ours: !!champ.ours,
       at: W.name,
     });
-    GT.tell(
-      `${champ.you ? 'You win' : champ.name + ' wins'} ${the(T)} at ${par(to)}${e.net ? ' after handicap' : ''}${extra ? `, after a play-off over ${GT.plural(extra, 'hole')}` : by > 1 ? `, ${by} shots clear` : ', by a single shot'}.${again && !champ.you ? ' Again.' : ''}`,
-      'good',
-    );
+    const how = extra ? `after a play-off over ${GT.plural(extra, 'hole')}` : by > 1 ? `${by} shots clear` : 'by a single shot',
+      at = par(to) + (e.net ? ' after handicap' : '');
+    GT.tell(`${champ.you ? 'You win' : champ.name + ' wins'} ${the(T)} at ${at}, ${how}.${again && !champ.you ? ' Again.' : ''}`, 'good');
     const q = W.members.find(x => x.id === champ.id);
     if (q) {
       q.mood = Math.min(100, q.mood + 20);
@@ -710,10 +712,9 @@
     if (e.fame > 0) W.hype = Math.min(0.4, (W.hype || 0) + T.star * 0.05 * clamp(e.mark / 80, 0, 1));
     const bad = e.notes.find(n => !n.up),
       good = e.notes.find(n => n.up);
-    GT.tell(
-      `${e.crowd.toLocaleString('en-US')} people came and spent ${m(e.took)}. ${e.fame >= 0 ? (good ? good.text : 'It went smoothly.') : bad ? bad.text : 'It could have gone better.'}`,
-      e.fame >= 0 ? 'good' : 'bad',
-    );
+    const well = e.fame >= 0,
+      verdict = well ? (good ? good.text : 'It went smoothly.') : bad ? bad.text : 'It could have gone better.';
+    GT.tell(`${e.crowd.toLocaleString('en-US')} people came and spent ${m(e.took)}. ${verdict}`, well ? 'good' : 'bad');
     GT.emit('event', { e, state: 'done' });
     if (e.key === 'major') {
       if (e.mark >= GT.WELL) {

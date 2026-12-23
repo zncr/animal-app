@@ -160,7 +160,8 @@
       if (GT.dist(nx, ny, cx, cy) < R && (!last || GT.dist(tx, ty, cx, cy) > R + 0.1)) {
         const a = Math.atan2(g.y - cy, g.x - cx), b = Math.atan2(ty - cy, tx - cx), t = Math.atan2(Math.sin(b - a), Math.cos(b - a)),
           c = a + GT.clamp(t, -step / R, step / R);
-        nx = cx + Math.cos(c) * R; ny = cy + Math.sin(c) * R;
+        nx = cx + Math.cos(c) * R; ny = cy + Math.sin(c) * R; const m = GT.dist(nx, ny, g.x, g.y);
+        if (m > step) { nx = g.x + (nx - g.x) / m * step; ny = g.y + (ny - g.y) / m * step; }
       }
     }
     g.x = GT.clamp(nx, 0.01, N - 0.01); g.y = GT.clamp(ny, 0.01, N - 0.01); g.trod += step; if (W.s[here] === SURF.PATH) g.paved += step;

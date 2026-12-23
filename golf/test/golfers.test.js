@@ -122,7 +122,8 @@ test('trolleys are hired by some, paid for once, quicker to walk with and easier
   assert.equal(b.cash, got.length * GT.stat(b, 'take')); assert.ok(got.some(g => g.felt.trolley !== undefined));
   assert.ok(L.some(g => !g.trolley && got.some(q => q.group === g.group)), 'not everybody in a group wants one');
   const far = trolley => { const g = send(W, 1, { players: [{ name: 'A', skill: 0.5,
-  reach: 0.9 }] }).players[0]; g.trolley = trolley; g.pace = 1; g.need.rest = 0; g.tick = GT.S.played + 0.3; g.need.food = g.need.drink = g.need.toilet = 0; let d = 0, x = g.x, y = g.y;
+  reach: 0.9 }] }).players[0]; g.trolley = trolley; g.pace = 1; g.tick = GT.S.played + 0.3;
+    Object.assign(g.need, { rest: 0, food: 0, drink: 0, toilet: 0 }); let d = 0, x = g.x, y = g.y;
     for (let k = 0; k < 40; k++) { GT.step(); d += GT.dist(x, y, g.x, g.y); x = g.x; y = g.y; } const rest = g.need.rest; GT.clearCourse(true); return { d,
     rest }; };
   GT.demand = () => ({ golf: 0, member: 0, range: 0, family: 0 }); GT.clearCourse(true); const on = far(true), off = far(false);

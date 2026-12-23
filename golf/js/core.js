@@ -121,6 +121,8 @@
     { name: 'Hard', line: 'Tight money and fussy golfers. You can go bankrupt.', money: 52000, loan: 60000, rate: 0.035, cost: 1.12, pay: 0.92, crowd: 0.88, broke: true },
   ];
 
+  // The record book is shared by every course you own, so a hole's records are filed under its course as well.
+  GT.bookKey = h => { const k = GT.S.sites.indexOf(GT.W); return k > 0 ? `${k}:${h.id}` : String(h.id); };
   // The club's own colours and badge, for flags, awnings, uniforms and signs.
   GT.clubLook = () => (GT.S && GT.S.club) || { a: '#0f7c78', b: '#ffd23f', badge: 0 };
 

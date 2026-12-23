@@ -2781,8 +2781,8 @@
     const c = ctx,
       r = ballSize();
     oval(c, q.x + r * 0.2, q.y - r * 0.7 + r * 0.25, r * 1.14, r * 1.14, 'rgba(30,40,60,.55)');
-    oval(c, q.x, q.y - r * 0.7, r, r, '#ffffff');
-    oval(c, q.x + r * 0.25, q.y - r * 0.45, r * 0.55, r * 0.5, '#d5dde3');
+    oval(c, q.x, q.y - r * 0.7, r, r, (q.g && q.g.tint) || '#ffffff');
+    oval(c, q.x + r * 0.25, q.y - r * 0.45, r * 0.55, r * 0.5, q.g && q.g.tint ? 'rgba(28,43,51,.16)' : '#d5dde3');
     oval(c, q.x - r * 0.1, q.y - r * 0.85, r * 0.6, r * 0.55, '#ffffff');
   };
   // Everything alive, with its place on the screen. Also gathers shadows (into one path) and thoughts.
@@ -4232,6 +4232,13 @@
     glide = null;
     heat = null;
     bump();
+  };
+  // Another piece of land is about to be drawn, or the old one is back (see daily.js). Gives back where people had walked, to be handed in again.
+  GT.redraw = paths => {
+    const was = trod.slice();
+    fresh();
+    if (paths) trod.set(paths);
+    return was;
   };
   const grown = b => {
     const [w, d] = GT.footprint(b);

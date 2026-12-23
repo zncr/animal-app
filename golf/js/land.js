@@ -172,7 +172,7 @@
     if (why || dry) { back(); return { ok: !why, cost, why }; }
     if (x1 < 0 && !more.length) return { ok: false, cost: 0, why: null };
     if (cost) GT.spend(cost, (opt && opt.cat) || 'build');
-    stack.push({ label, day: GT.S.day, cost, cat: (opt && opt.cat) || 'build', back, touch }); if (stack.length > 160) stack.shift();
+    if (!GT.S.demo) stack.push({ label, day: GT.S.day, cost, cat: (opt && opt.cat) || 'build', back, touch }); if (stack.length > 160) stack.shift();
     W.rev++; touch(); GT.emit('undo', stack.length); GT.emit('edit', { label, cost }); return { ok: true, cost, why: null };
   };
   GT.undo = function () {

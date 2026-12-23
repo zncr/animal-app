@@ -184,7 +184,7 @@
       step = (key, text, more, how) => Object.assign({ key, text, why: `${why} ${more}` }, how);
     if (GT.greenPower(W) < n && !GT.hireWhyNot('green'))
       return step('keeper', keepers(W) ? 'Hire another greenkeeper' : 'Hire a greenkeeper', keepers(W) ? `${GT.plural(keepers(W), 'greenkeeper')} cannot keep up with ${GT.plural(n, 'hole')}.` : 'Nobody is looking after it.', hire('green'));
-    if (W.cut === 2 && !(W.event && W.event.state !== 'done'))
+    if (W.cut === 2 && GT.byHand(W, 'green') && !(W.event && W.event.state !== 'done'))
       return step('cut', 'Let the greens grow a little', 'Cutting them this short wears them out.', { button: 'Back to normal', go: () => GT.setCut(GT.W, 1) });
     if (GT.airState(W).key === 'due' && !GT.aerateWhyNot(W))
       return afford(step('air', 'Aerate the greens', 'They are packed hard, and need holes in them to breathe.', { button: `Do it, ${m(GT.aerateCost(W))}`, cost: GT.aerateCost(W), go: () => GT.aerate(GT.W) }));
@@ -266,8 +266,8 @@
     'Holes that are too easy': (W, n) => betterHole(W, least(W, q => q.rate.tough), `People found the holes too easy ${times(n)}.`),
     'Worn out grass': (W, n) => grass(W, `People grumbled about worn out grass ${times(n)}.`),
     'Fungus on the greens': (W, n) => grass(W, `People noticed fungus on the greens ${times(n)}.`),
-    'Greens too fast for them': W => (W.cut === 2 ? { key: 'cut', text: 'Let the greens grow a little', why: 'Weaker players cannot stop the ball on greens cut this short.', button: 'Back to normal', go: () => GT.setCut(GT.W, 1) } : null),
-    'Greens too slow for them': W => (W.cut === 0 ? { key: 'cut', text: 'Cut the greens shorter', why: 'Good players find the greens too slow.', button: 'Back to normal', go: () => GT.setCut(GT.W, 1) } : null),
+    'Greens too fast for them': W => (W.cut === 2 && GT.byHand(W, 'green') ? { key: 'cut', text: 'Let the greens grow a little', why: 'Weaker players cannot stop the ball on greens cut this short.', button: 'Back to normal', go: () => GT.setCut(GT.W, 1) } : null),
+    'Greens too slow for them': W => (W.cut === 0 && GT.byHand(W, 'green') ? { key: 'cut', text: 'Cut the greens shorter', why: 'Good players find the greens too slow.', button: 'Back to normal', go: () => GT.setCut(GT.W, 1) } : null),
     'The green fee': (W, n) => fee(W, `The price put people off ${times(n)}.`),
     'The price of the food': (W, n) => Object.assign({ key: 'food', text: 'Look at the food prices', why: `People grumbled about the price of the food ${times(n)}.` }, tab('prices', 'See the prices')),
     'The price of a lesson': (W, n) => Object.assign({ key: 'lesson', text: 'Look at the price of lessons', why: `People thought a lesson was too dear ${times(n)}.` }, tab('pros', 'See the lessons')),
@@ -426,7 +426,7 @@
       n = W.builds.filter(b => b.type === 'tribune').length,
       K = GT.WORLD;
     if (w.state === 'won') {
-      const q = GT.worldTasks(W).find(t => !t.done && t.key !== 'fast' && (t.key !== 'grass' || w.day - GT.S.day < 8)) || GT.worldTasks(W).find(t => !t.done && w.day - GT.S.day < 4);
+      const q = GT.worldTasks(W).find(t => !t.done && t.key !== 'fast' && (t.key !== 'grass' || w.day - GT.S.day < 8)) || GT.worldTasks(W).find(t => !t.done && (t.key !== 'fast' || GT.byHand(W, 'green')) && w.day - GT.S.day < 4);
       if (!q) return null;
       if (q.key === 'stands') return stand(n, K.ALL, 'The world championship needs eight.');
       if (q.key === 'grass') return grass(W, 'The world is coming to look at it.');

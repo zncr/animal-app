@@ -75,6 +75,8 @@ const guest = o =>
 test('when the tee times run out the player is told, and more holes are the cure', () => {
   const W = course(3);
   W.rep = 90;
+  for (const k in GT.HEIGHTS) GT.setHeight(W, k, 1); // set by hand, as a new height means the holes are rated afresh
+  for (let k = 0; k < 200; k++) GT.step();
   for (const h of W.holes) h.rate.interest = 6; // holes worth queueing for
   W.stars = 4;
   const line = () => GT.demandWhy(W).find(q => /no tee time left/.test(q.text));

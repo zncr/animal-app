@@ -173,7 +173,13 @@
     const all = GROW[GT.season()] * HARD[W.biome] * day * (wet ? 0.7 : 1),
       frost = GT.sky && GT.sky.kind === 'frost' ? 1.3 : 1,
       cut = (CLOSE[cutOf(W)] || 1) * airWear(W),
-      sick = new Map((W.sick || []).map(q => [q.hole, q.v]));
+      sick = new Map((W.sick || []).map(q => [q.hole, q.v])),
+      tough = [],
+      parched = [];
+    for (const s of KINDS) {
+      tough[s] = GT.turfWear ? GT.turfWear(W, s) : 1;
+      parched[s] = GT.turfThirst ? GT.turfThirst(W, s) : 1;
+    }
     for (let k = 0; k < n; k++) {
       const i = L[T.at++];
       if (T.at >= L.length) {
@@ -188,11 +194,11 @@
         h = W.holes[T.near[i]],
         busy = h ? T.busy.get(h.id) || 0 : 0;
       // Weeds are tougher than grass, so the worse it gets the slower it goes. Sand does not care how dry it is.
-      const thirst = s === SURF.SAND ? 1 : 1 + dry * (W.wet[i] ? 0 : 1.1),
+      const thirst = s === SURF.SAND ? 1 : 1 + dry * (W.wet[i] ? 0 : 1.1 * parched[s]),
         rot = s === SURF.GREEN && h ? sick.get(h.id) || 0 : 0,
         close = s === SURF.GREEN ? cut : 1,
         still = h && h.setup !== GT.S.day && (s === SURF.GREEN || s === SURF.TEE) ? UNSET : 1,
-        v = loss * all * close * still * (0.45 + 0.55 * Math.min(1.8, busy / 24)) * thirst * frost * (0.2 + (0.8 * g) / 230),
+        v = loss * all * tough[s] * close * still * (0.45 + 0.55 * Math.min(1.8, busy / 24)) * thirst * frost * (0.2 + (0.8 * g) / 230),
         less = Math.floor(v + rot * 40 * day + GT.R());
       if (less) set(W, i, Math.max(20, g - less));
     }
@@ -612,9 +618,11 @@
   // Machines help with grass. Bunkers are raked by hand.
   function mend(W, c, dt) {
     const s = c.staff,
-      power = ((17 + 18 * s.skill) * (shedNear(W, c.x, c.y) ? 1.3 : 1) * dt) / JOB,
+      here = WORK[GT.surfAt(W, c.x, c.y)] || 'fairway',
+      power = ((17 + 18 * s.skill) * (shedNear(W, c.x, c.y) ? 1.3 : 1) * GT.turfWork(W) * GT.knack(s, here) * dt) / JOB,
       mown = power * FASTER[GT.mowers(W)],
       top = best(s);
+    GT.practise(s, here, dt);
     for (let y = Math.max(0, Math.floor(c.y - REACH)); y <= Math.min(N - 1, c.y + REACH); y++)
       for (let x = Math.max(0, Math.floor(c.x - REACH)); x <= Math.min(N - 1, c.x + REACH); x++) {
         const i = y * N + x;
@@ -703,7 +711,7 @@
     const wet = ['rain', 'storm', 'fog'].includes(sky.kind) || (GT.dryness && GT.dryness(W) < 0.02),
       spread = W.sick.some(q => q.v > 0.8) ? 0.25 : 0;
     if (L.length < 2 || W.sick.length >= L.length) return;
-    if (!GT.R.chance(spread + (wet && sky.temp >= 13 ? 0.055 * [0.6, 1, 1.9][cutOf(W)] : 0))) return;
+    if (!GT.R.chance(spread + (wet && sky.temp >= 13 ? 0.055 * [0.6, 1, 1.9][cutOf(W)] * (GT.turfSick ? GT.turfSick(W) : 1) : 0))) return;
     const h = GT.R.pick(L.filter(q => !W.sick.some(o => o.hole === q.id))),
       none = !W.staff.some(s => s.kind === 'green');
     W.sick.push({ hole: h.id, v: 0.3 });
@@ -947,7 +955,7 @@
   // A pro who is away on a course is not here to be seen. Pros are hired elsewhere, so new ones are noticed here.
   function musterPros(W) {
     GT.crew = GT.crew.filter(c => W.staff.includes(c.staff) && !c.staff.away);
-    for (const s of W.staff) if (s.kind === 'pro' && !s.away && !GT.crew.some(c => c.staff === s)) GT.crew.push(walkOn(W, s));
+    for (const s of W.staff) if ((s.kind === 'pro' || s.kind === 'green') && !s.away && !GT.crew.some(c => c.staff === s)) GT.crew.push(walkOn(W, s));
   }
 
   /* ---------- everything, each step ---------- */
@@ -979,7 +987,7 @@
   }
   // How many holes the greenkeepers can keep in good order, for anyone who wants to know before the grass tells them.
   GT.greenPower = W =>
-    (W.staff.filter(s => s.kind === 'green').reduce((a, s) => a + 2.6 + s.skill * 3, 0) * [1, 1.25, 1.5][GT.mowers(W)]) / HARD[W.biome];
+    (W.staff.filter(s => s.kind === 'green').reduce((a, s) => a + 2.6 + s.skill * 3, 0) * GT.turfWork(W) * [1, 1.25, 1.5][GT.mowers(W)]) / HARD[W.biome];
 
   let fresh = 0;
   GT.systems.push({

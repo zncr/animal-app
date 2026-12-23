@@ -152,7 +152,7 @@
     const f = n => 1 - Math.exp(-n / 22); let bend = 0; if (h.bends.length) { const a = Math.atan2(h.pin.y - h.tee.y, h.pin.x - h.tee.x); for (const b of h.bends) bend = Math.max(bend, Math.abs(Math.sin(Math.atan2(b.y - h.tee.y, b.x - h.tee.x) - a)) * GT.dist(b.x, b.y, h.tee.x, h.tee.y)); }
     const climb = Math.abs(GT.heightAt(W, h.pin.x, h.pin.y) - GT.heightAt(W, h.tee.x, h.tee.y));
     const over = avg[1] - h.par, tough = GT.clamp(1.2 + over * 3.4 + (avg[2] - h.par + 0.5) * 1.5, 1, 10);
-    const interest = GT.clamp(1.5 + f(seen.water) * 2.4 + f(seen.sand * 1.6) * 2.2 + f(seen.trees * 0.8) * 1.3 + Math.min(1.5, bend * 0.22) + Math.min(1.1, climb * 0.7) + Math.min(1, (hi - lo) * 0.2) + Math.min(0.9, high.size * 0.18) + (GT.SLOPES ? GT.SLOPES[GT.slopeOf(h)].fun : 0), 0, 10);
+    const interest = GT.clamp(1.5 + f(seen.water) * 2.4 + f(seen.sand * 1.6) * 2.2 + f(seen.trees * 0.8) * 1.3 + Math.min(1.5, bend * 0.22) + Math.min(1.1, climb * 0.7) + Math.min(1, (hi - lo) * 0.2) + Math.min(0.9, high.size * 0.18) + (GT.SLOPES ? GT.SLOPES[GT.slopeOf(h)].fun : 0) + (GT.turfFun ? GT.turfFun(W) : 0), 0, 10);
     const pain = Math.max(0, avg[0] - h.par - 3.4) * 1.3 + Math.max(0, over - 1.9) * 1.2, fun = GT.clamp(interest * 0.55 + beauty * 0.45 + 0.6 - pain, 0, 10), notes = [], per = n => n / (ROUNDS * 2);
     if (water && per(water) > 0.9) notes.push(['bad', 'Water swallows about a ball a round. Give weaker golfers a dry way past it.']); else if (seen.water > 6 && water) notes.push(['good', 'The water makes people think twice.']);
     if (per(out) > 0.35) notes.push(['bad', 'Too many shots fly off your land. Move it in, or buy the plot next door.']);

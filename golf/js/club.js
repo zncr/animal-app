@@ -178,14 +178,17 @@
     return { peak, off, all: peak * busyShare + off * (1 - busyShare), helps: off / byPrice(flat), now: isPeak(GT.S.tod) ? r1 : r2 };
   }
   // How fast greens are cut suits some and not others, so it depends on how good the people who come here are.
-  function byCut(W) {
-    const v = W.cut === undefined ? 1 : W.cut;
-    if (v === 1) return 1;
+  // Above zero: the people who come here would sooner have fast greens. Below: slow ones.
+  GT.cutTaste = function (W) {
     const mean = 0.29 + W.stars * 0.03,
       good = clamp(0.5 - (0.6 - mean) * 1.55, 0.05, 0.5),
       weak = clamp(0.5 + (0.35 - mean) * 1.9, 0.2, 0.7),
-      by = good * 0.38 - weak * 0.13;
-    return 1 + (v === 2 ? by : -by);
+      weight = good * 0.38 - weak * 0.13;
+    return weight;
+  };
+  function byCut(W) {
+    const v = W.cut === undefined ? 1 : W.cut;
+    return v === 1 ? 1 : 1 + (v === 2 ? 1 : -1) * GT.cutTaste(W);
   }
 
   const CUTWORDS = {

@@ -288,7 +288,7 @@ test('a mower garage makes the same person do much more, and riding is for grass
 test('fast greens wear faster than slow ones', () => {
   const run = cut => {
     const W = course(2);
-    W.cut = cut;
+    GT.setCut(W, cut); // by hand, or Morag would change it back
     W.g.fill(230);
     days(4);
     let a = 0,

@@ -22,7 +22,7 @@ Tick things off here. Everything ticked is saved in the repository.
 - [x] Taller trees that balls have to go around
 - [x] Three tees on every hole, and flags that move each day
 - [x] Greens with slopes and steps
-- [ ] Greenkeeping that runs itself: heights for every grass, types of grass, and greenkeepers who learn. Automatic, with no choices the player must make
+- [x] Greenkeeping that runs itself: heights for every grass, types of grass, and greenkeepers who learn. Automatic, with no choices the player must make
 
 ## Before calling it finished
 - [x] Run every test and walk through the game on phone and computer

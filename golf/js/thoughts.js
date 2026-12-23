@@ -90,6 +90,10 @@
     'The greens have just been cut. It feels rude to walk on them.',
     'Dew on my shoes, a fresh hole and raked bunkers. I shall ruin it presently.', 'They raked the bunkers this morning. I will be the first to visit.');
 
+  // The regulars (regulars.js) have lines of their own
+  def('pal', 'heart', 5, 20, '{line}');
+  def('palSad', 'cross', -3, 20, '{moan}');
+
   // Society days
   def('lunch', 'food', 5, 999, 'Soup, then pie, then a speech about pie.', 'Lunch with everyone at one long table. This is why we come.', 'I sat next to the treasurer. We had the good pudding.');
 

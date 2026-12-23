@@ -111,17 +111,23 @@
 
   /* ---------- people ---------- */
   V.golfers = {
-    title: () => 'Golfers', tabs: [['here', 'On the course'], ['talk', 'What they say']],
+    title: () => 'Golfers', tabs: [['here', 'On the course'], ['pals', 'Regulars'], ['talk', 'What they say']],
     here() {
       const L = (GT.golfers || []).slice().sort((a, b) => a.mood - b.mood); if (!L.length) return `<p class="lead">${GT.openHoles(GT.W).length ? 'Nobody is here at the moment. The gate opens at six and most people arrive in the morning.' : 'There is nothing here to play yet. Build a hole and they will come.'}</p>`;
       return `<p class="dim">${GT.plural(L.length, 'person', 'people')}, unhappiest first. Tap one to follow them.</p><div class="list">${L.slice(0, 60).map(g => `<button data-act="golfer" data-v="${safe(g.id)}">${mug(g.look)}<span class="grow"><b>${safe(g.name)}</b><small>${safe(doing(g))}</small></span>${GT.face(g.mood)}</button>`).join('')}</div>`;
+    },
+    pals() {
+      const W = GT.W, L = GT.regulars ? GT.regulars(W) : [], left = GT.regularsLeft ? GT.regularsLeft(W) : 0, steps = GT.nextSteps(W); if (!L.length) return '<p class="lead">Some people come once. Others come back, ask for things, and remember what you did about it. You have not met any yet, but they are on their way.</p>';
+      return `${L.map(q => { const k = steps.find(s => s.key === 'pal.' + q.key); return `<section class="pal"><div class="wrap" style="flex-wrap:nowrap">${mug(q.look, 64)}<div class="grow"><h3>${safe(q.name)}</h3><p class="dim">${safe(q.of)}.${q.here ? ' Here now.' : ''}</p><p class="hearts" aria-label="${q.kept} of ${q.all} favours done">${Array.from({ length: q.all }, (_, i) => `<i${i < q.kept ? ' class="on"' : ''}>${GT.icon('heart')}</i>`).join('')}</p></div>${q.here ? btn('golfer', q.here.id, 'Find', 'small') : ''}</div>
+      ${q.ask ? `<div class="top1"><p>“${safe(q.ask.text)}”</p><p><b>${safe(q.ask.want)}</b>${q.ask.need > 1 ? `: ${+q.ask.have.toFixed(1)} of ${q.ask.need} so far` : ''}</p>${q.ask.need > 1 ? `<div class="meter"><i style="width:${(q.ask.have / q.ask.need * 100).toFixed(0)}%"></i></div>` : ''}<p class="dim">${q.ask.by > GT.S.day ? `They would like it by ${GT.dateText(q.ask.by)}.` : 'Today is the last day.'}</p><div class="wrap">${k ? btn('favour', q.key, k.button, 'main') : ''}${btn('nofavour', q.key, 'Not this time', 'small')}</div></div>` : ''}
+      ${q.story.length ? `<details><summary>What has happened</summary><div class="says">${q.story.map(s => `<p>${safe(s.text)} <small>${GT.dateText(s.day)}</small></p>`).join('')}</div></details>` : ''}</section>`; }).join('')}${left ? `<p class="dim">${GT.plural(left, 'other')} will turn up as the club grows.</p>` : ''}`;
     },
     talk() {
       const count = {}; for (const g of GT.golfers || []) for (const t of (g.thoughts || []).slice(0, 5)) { const q = count[t.t] = count[t.t] || { n: 0, g }; q.n++; } const L = Object.entries(count).sort((a, b) => b[1].n - a[1].n).slice(0, 24);
       return L.length ? `<div class="says">${L.map(([t, q]) => `<p>${safe(t)} <small>${safe(q.g.name)}${q.n > 1 ? ` and ${q.n - 1} more` : ''}</small></p>`).join('')}</div>` : '<p class="lead">Nobody has said anything yet.</p>';
     },
   };
-  const doing = g => { const n = g.holeId ? holeNo(g.holeId) : null, thru = (g.card || []).length, s = (g.card || []).reduce((a, c) => a + c.n - c.par, 0); return g.kind === 'range' ? 'Here for the driving range' : g.kind === 'family' ? 'Here for the crazy golf' : `${n ? 'Hole ' + n : 'Walking'}${thru ? `, ${toPar(s)} after ${thru}` : ''}${g.kind === 'member' ? ', member' : g.kind === 'pro' ? ', professional' : ''}`; };
+  const doing = g => { const n = g.holeId ? holeNo(g.holeId) : null, thru = (g.card || []).length, s = (g.card || []).reduce((a, c) => a + c.n - c.par, 0); return g.kind === 'range' ? 'Here for the driving range' : g.kind === 'family' ? 'Here for the crazy golf' : `${n ? 'Hole ' + n : 'Walking'}${thru ? `, ${toPar(s)} after ${thru}` : ''}${g.pal ? ', a regular' : g.kind === 'member' ? ', member' : g.kind === 'pro' ? ', professional' : ''}`; };
   V.golfer = {
     title: () => { const g = GT.findGolfer && GT.findGolfer(P.data.id); return g ? g.name : P.data.name || 'Gone home'; },
     main() {
@@ -252,6 +258,8 @@
   const beep = k => GT.sound && GT.sound.ui && GT.sound.ui(k), oops = why => { if (why) { beep('no'); GT.note(why, 'bad'); } };
   const byId = id => GT.W.holes.find(h => h.id === +id);
   const A = {
+    favour: v => { const s = GT.nextSteps(GT.W).find(q => q.key === 'pal.' + v); if (s && s.go) { if (GT.phone() && !/^(club|events|building)$/.test(P.name)) P.close(); s.go(); } },
+    nofavour: v => { const r = GT.declineRegular(GT.W, v); if (!r.ok) oops(r.why); else GT.note('You explained. They took it well.', 'info'); },
     society: v => {
       const W = GT.W, q = W.soc && W.soc.ask; if (v === 'more') { const r = GT.haggleSociety(W); if (!r.ok) return oops(r.why); beep(r.good ? 'cash' : 'no'); return GT.note(r.said, r.good ? 'good' : r.gone ? 'bad' : 'info'); }
       const r = GT.answerSociety(W, v === 'yes'); if (!r.ok) return oops(r.why); if (v === 'yes') { beep('cash'); P.teeDay = q.day - GT.S.day; P.teeFrom = GT.S.day; }

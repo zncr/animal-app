@@ -120,8 +120,8 @@ test('a save deleted on one device does not come back from another', async () =>
 });
 
 test('a cached or missing answer is not taken for an empty database', async () => {
-  clean(); const S = start('Careful', 9); const db = fakeDb(); await GT.saves.put(); await connect(db); await sleep(20); const far = Object.assign({}, db.docs.get(S.id), { saved: Date.now() + 9e6 }); const T = GT.unpack(far.body); T.saved = far.saved; T.money = 77; far.body = JSON.stringify(GT.pack(T)); db.docs.set(S.id, far); db.sets.length = 0;
-  db.cached = 'empty'; await connect(db); GT.S.played++; await sleep(20); assert.equal(db.sets.length, 0, 'nothing is written on the strength of a cached answer'); db.cached = false; await sleep(60); assert.equal(db.docs.get(S.id).saved, far.saved); assert.equal((await GT.saves.get(S.id)).money, 77);
+  clean(); const S = start('Careful', 9), id = S.id; const db = fakeDb(); await GT.saves.put(); await connect(db); await sleep(20); const far = Object.assign({}, db.docs.get(id), { saved: Date.now() + 9e6 }); const T = GT.unpack(far.body); T.saved = far.saved; T.money = 77; far.body = JSON.stringify(GT.pack(T)); db.docs.set(id, far); db.sets.length = 0;
+  db.cached = 'empty'; await connect(db); GT.S.played++; await sleep(20); assert.equal(db.sets.length, 0, 'nothing is written on the strength of a cached answer'); db.cached = false; await sleep(60); assert.equal(db.docs.get(id).saved, far.saved); assert.equal((await GT.saves.get(id)).money, 77); // by its first number: an autosave in the meantime rightly makes ours a new club
 });
 
 test('the same club played on two devices at once ends up as two clubs', async () => {

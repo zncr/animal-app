@@ -42,7 +42,7 @@
     const r = GT.R, pro = player(kind), base = Number.isFinite(p.mood) ? (p.mood + 60) / 2 : 55 + r() * 12;
     return {
       id: 'g' + ++lastPerson, name: p.name, kind, skill: p.skill, reach: p.reach || 1, look: p.look || GT.randomLook(r),
-      memberId: p.memberId || null, group: grp, slot: k,
+      memberId: p.memberId || null, pal: p.pal || null, group: grp, slot: k,
       hole: 0, holeId: null, card: [], strokes: 0, mood: pro ? 65 : base, need: { food: r() * 45, drink: r() * 45, toilet: r() * 40, rest: r() * 25 },
         spent: 0, thoughts: [], felt: {},
       state: 'walk', since: now, next: 'wait', x: 0, y: 0, face: -Math.PI / 2, pose: 'walk', t: 0, say: null, buggy: false, trolley: false, ball: null,
@@ -275,6 +275,7 @@
     const hours = dt * (GT.SHUT - GT.OPEN) / GT.DAY * (GT.pace || 1); for (const k in due) due[k] = Math.min(12, due[k] + Math.max(0, want[k] || 0) * hours);
     if (now < gateFree || people.length >= 170) return;
     const row = GT.nextBooked && GT.nextBooked(W); if (row) { booked(row, W); return; }
+    const pal = GT.regularDue && GT.regularDue(W); if (pal) { gateFree = now + 0.9; GT.spawnGroup({ kind: 'visitor', players: pal.players }); return; }
     if (due.golf >= size && seconds(LAST_TEE) > 24) {
       due.golf -= size; const n = size; size = party();
       if (spare(W) || GT.R() < 0.2) { gateFree = now + 0.9; GT.spawnGroup({ kind: 'visitor', players: fresh(n) }); } return;

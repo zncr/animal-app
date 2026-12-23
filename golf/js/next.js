@@ -45,6 +45,22 @@
   const upgrade = b => ({ button: 'Have a look', cost: GT.buildCost(b.type, (b.lvl || 0) + 1), go: () => GT.panels.open('building', { id: b.id }) });
   const hire = kind => ({ button: `Hire one, ${m(GT.STAFF[kind].wage)} a day`, go: () => GT.hire(kind) });
 
+  // What one of the regulars has asked for (regulars.js), as a step.
+  function favour(W, q) {
+    const a = q.ask,
+      f = a.favour,
+      left = a.by - GT.S.day,
+      out = { key: 'pal.' + q.key, text: `${a.want}, for ${q.name}`, why: `“${a.text}” ${left > 0 ? `${GT.plural(left, 'day')} left` : 'Today is the last day'}${a.gift ? `, and worth about ${m(a.gift)}` : ''}.`, have: a.have, need: a.need };
+    if (!(a.need > 1)) delete out.need;
+    if (f.place) return Object.assign(out, place(f.place));
+    if (f.paint !== undefined) return Object.assign(out, paint(f.paint));
+    if (f.plant) return Object.assign(out, { button: 'Plant some', go: () => { GT.tools.open('plants'); GT.tools.act('plant', f.plant); } });
+    if (f.upgrade) return Object.assign(out, upgrade(W.builds.find(b => b.type === f.upgrade)));
+    if (f.hole) return Object.assign(out, { button: 'Build a hole', go: () => GT.tools.open('hole') });
+    if (f.events) return Object.assign(out, { button: 'See the tournaments', go: () => GT.panels.open('events') });
+    return Object.assign(out, tab(f.tab || 'main', 'Have a look'));
+  }
+
   /* ---------- room for another hole ---------- */
   const WANTED = { 3: ['short', 'beach', 'pond'], 4: ['left', 'right', 'temptation', 'straight'], 5: ['horseshoe', 'elbow', 'snake'] };
   // A course is best with about twice as many par 4s as par 3s or par 5s, and it should start with something cheap.
@@ -403,6 +419,11 @@
       const o = GT.societyOffer(W, W.soc.ask);
       add(Object.assign({ key: 'society', text: `Answer ${GT.societyName(W.soc.ask)}`, why: `${o.text} That is ${m(o.sum)}. ${W.soc.ask.by <= S.day ? 'They need to know by this evening.' : 'They need to know by tomorrow evening.'}` }, tab('tees', 'See the offer')), 91);
     }
+    if (GT.regulars)
+      for (const q of GT.regulars(W).filter(p => p.ask)) {
+        const s = favour(W, q);
+        if (s) add(s, s.saving ? 30 : 45 - Math.min(12, ((s.cost || 0) / Math.max(1, S.money)) * 12));
+      }
     if (W.event && W.event.state !== 'done') add(tournament(W, { key: W.event.key, name: W.event.name }, ''), W.event.state === 'live' ? 96 : 46);
     // Grumbles count by how much they spoil an ordinary visit.
     const people = Math.max(30, (W.week ? W.week.n : 0) + (W.now ? W.now.n : 0));

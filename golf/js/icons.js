@@ -18,6 +18,7 @@
     pause: p('M9 7h5v18H9zM18 7h5v18h-5z', 'currentColor'), one: p('M11 7l13 9-13 9z', 'currentColor'), two: p('M5 8l10 8-10 8zM16 8l10 8-10 8z', 'currentColor'), four: p('M2 9l8.500 7L2 23zM11.500 9l8.500 7-8.500 7zM21 9l8.500 7-8.500 7z', 'currentColor'),
     left: line('M12 9H8a1 1 0 0 0-1 1v0M7 10a11 11 0 1 1-1 9', 2.8) + line('M12 4L6.500 9.500 12 14', 2.8), right: `<g transform="translate(32 0) scale(-1 1)">${line('M7 10a11 11 0 1 1-1 9', 2.8)}${line('M12 4L6.500 9.500 12 14', 2.8)}</g>`,
     plus: line('M16 7v18M7 16h18', 3.4), minus: line('M7 16h18', 3.4), layers: p('M16 5l12 6-12 6L4 11z', C.sun, `stroke="${C.ink}" stroke-width="2" stroke-linejoin="round"`) + line('M4 16.500l12 6 12-6M4 21.500l12 6 12-6', 2.2),
+    heart: p('M16 28C4 20 2 13 5 8.500 8 4 14 5 16 10c2-5 8-6 11-1.500 3 4.500 1 11.500-11 19.500z', C.coral, `stroke="${C.ink}" stroke-width="1.800" stroke-linejoin="round"`),
     go: line('M12 6l10 10-10 10', 3.6), flag: line('M9 29V4', 3) + p('M10 5l17 6.5L10 18z', C.coral),
     undo: line('M10 6L4.500 11.500 10 17M5 11.500h13a8 7 0 0 1 0 14h-6', 3), turn: line('M25 9a11 11 0 1 0 2 8M26 4v6h-6', 3), find: line('M20 20l7 7', 3.6) + `<circle cx="14" cy="14" r="8" fill="none" stroke="${C.ink}" stroke-width="3"/>`,
     sun: dot(16, 16, 7, C.sun) + line('M16 3v3M16 26v3M3 16h3M26 16h3M7 7l2 2M23 23l2 2M25 7l-2 2M9 23l-2 2', 2.4, '#f0a500'), cloud: dot(12, 18, 6, '#dfe9ee') + dot(20, 16, 7, '#eef4f7') + p('M7 24h18a4 4 0 0 0 0-8H9a4 4 0 0 0-2 8z', '#eef4f7'),

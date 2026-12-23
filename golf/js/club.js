@@ -277,7 +277,7 @@
     add('season', ...YEAR[W.biome][season].flatMap((v, i) => (i ? [v, v] : [v])));
     add('week', WEEK[day], `It is ${GT.DAYS[day]}, and people are off work.`, `It is ${GT.DAYS[day]}, and most people are at work.`);
     if (W.buzz) add('ads', 1 + W.buzz, 'The advertising is working.', '');
-    if (W.hype) add('hype', 1 + W.hype, 'People are still talking about the tournament.', '');
+    if (W.hype) add('hype', 1 + W.hype, 'People are still talking about what went on here.', '');
     if (S.day < 3 && !W.made) add('new', 1.3, 'The neighbours are curious about the new place.', '');
     return out;
   }
@@ -895,7 +895,7 @@
     return q;
   }
   function maybeJoin(W, g, mood) {
-    if (mood < 64 || W.members.length >= GT.memberRoom(W) || !g.name || W.members.some(q => q.name === g.name)) return;
+    if (mood < 64 || W.members.length >= GT.memberRoom(W) || !g.name || g.pal || W.members.some(q => q.name === g.name)) return;
     const r = W.dues / GT.duesFair(W);
     const p = clamp((mood - 60) / 30, 0, 1) * 0.055 * (r < 1 ? 1 + (1 - r) * 0.8 : 1 / (1 + ((r - 1) / 0.35) ** 2));
     if (GT.R() < p) join(W, g);

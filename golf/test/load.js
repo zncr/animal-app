@@ -1,4 +1,4 @@
 // Loads the parts of the game that need no browser, in order, and hands back GT.
 const fs = require('fs'), path = require('path');
-for (const f of ['core', 'land', 'bridges', 'shot', 'holes', 'thoughts', 'golfers', 'tees', 'animals', 'club', 'staff', 'weather', 'events', 'pros', 'goods', 'society', 'next', 'me', 'save']) { const p = path.join(__dirname, '../js', f + '.js'); if (fs.existsSync(p)) require(p); }
+for (const f of ['core', 'land', 'bridges', 'shot', 'holes', 'thoughts', 'golfers', 'tees', 'animals', 'club', 'staff', 'weather', 'events', 'pros', 'goods', 'society', 'regulars', 'next', 'me', 'save']) { const p = path.join(__dirname, '../js', f + '.js'); if (fs.existsSync(p)) require(p); }
 module.exports = globalThis.GT;

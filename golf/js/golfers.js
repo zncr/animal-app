@@ -1015,6 +1015,7 @@
     const c = { id: h.id, name: h.name, par: h.par, n }; if (!g.best || to < g.best.n - g.best.par) g.best = c;
     if (!g.worst || to > g.worst.n - g.worst.par) g.worst = c;
     record(g, h, n, up); if (!up) GT.emit('holed', { g, hole: h, n }); feels.score(g, h, n, up);
+    const wild = GT.slopeOf ? GT.slopeOf(h) : 1; if (wild > 2 && g.skill < 0.42 && GT.R() < 0.2) feel(g, 'wildGreen', undefined, { hole: h.name }); else if (wild > 1 && g.skill > 0.5 && GT.R() < 0.12) feel(g, 'fineGreen', undefined, { hole: h.name });
     if (!up && n === 1) { GT.emit('ace', { g, hole: h }); GT.tell(`${g.name} had a hole in one on ${h.name}.`, 'good', { x: h.pin.x, y: h.pin.y }); }
     const long = g.sunk && g.sunk.long; g.sunk = null; const joy = !up && (to < 0 || long); pose(g, joy ? 'cheer' : to >= 3 || up ? 'sulk' : 'stand');
     set(g, 'react', n === 1 && !up ? 2.2 : joy ? 0.9 : to >= 3 ? 0.6 : 0.15);

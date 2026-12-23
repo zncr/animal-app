@@ -121,7 +121,7 @@
     if (plan.wrong.length) return { ok: false, why: plan.wrong[0], cost: plan.cost }; let h;
     const r = GT.edit('New hole', (e, W) => {
       e.pay(plan.cost); if (!GT.can(plan.cost)) return; GT.layHole(e, W, plan);
-      h = { id: plan.id || W.nextId++, name: name || GT.holeName(W), tee: plan.tee, pin: plan.pin, bends: plan.bends, open: true, made: GT.S ? GT.S.day : 0, play: { n: 0, strokes: 0, aces: 0, best: 0, bestBy: '', water: 0 }, rate: null }; W.holes.push(h); GT.freshen(W, h); if (GT.setTees) GT.setTees(W, h, e); e.also(() => { W.holes = W.holes.filter(q => q !== h); GT.emit('holes', W); });
+      h = { id: plan.id || W.nextId++, name: name || GT.holeName(W), tee: plan.tee, pin: plan.pin, bends: plan.bends, open: true, made: GT.S ? GT.S.day : 0, play: { n: 0, strokes: 0, aces: 0, best: 0, bestBy: '', water: 0 }, rate: null }; W.holes.push(h); GT.freshen(W, h); if (GT.shapeGreen) GT.shapeGreen(W, h, e, 1); if (GT.setTees) GT.setTees(W, h, e); e.also(() => { W.holes = W.holes.filter(q => q !== h); GT.emit('holes', W); });
     });
     if (r.ok) { r.hole = h; GT.emit('holes', GT.W); GT.emit('newHole', h); } return r;
   };
@@ -152,7 +152,7 @@
     const f = n => 1 - Math.exp(-n / 22); let bend = 0; if (h.bends.length) { const a = Math.atan2(h.pin.y - h.tee.y, h.pin.x - h.tee.x); for (const b of h.bends) bend = Math.max(bend, Math.abs(Math.sin(Math.atan2(b.y - h.tee.y, b.x - h.tee.x) - a)) * GT.dist(b.x, b.y, h.tee.x, h.tee.y)); }
     const climb = Math.abs(GT.heightAt(W, h.pin.x, h.pin.y) - GT.heightAt(W, h.tee.x, h.tee.y));
     const over = avg[1] - h.par, tough = GT.clamp(1.2 + over * 3.4 + (avg[2] - h.par + 0.5) * 1.5, 1, 10);
-    const interest = GT.clamp(1.5 + f(seen.water) * 2.4 + f(seen.sand * 1.6) * 2.2 + f(seen.trees * 0.8) * 1.3 + Math.min(1.5, bend * 0.22) + Math.min(1.1, climb * 0.7) + Math.min(1, (hi - lo) * 0.2) + Math.min(0.9, high.size * 0.18), 0, 10);
+    const interest = GT.clamp(1.5 + f(seen.water) * 2.4 + f(seen.sand * 1.6) * 2.2 + f(seen.trees * 0.8) * 1.3 + Math.min(1.5, bend * 0.22) + Math.min(1.1, climb * 0.7) + Math.min(1, (hi - lo) * 0.2) + Math.min(0.9, high.size * 0.18) + (GT.SLOPES ? GT.SLOPES[GT.slopeOf(h)].fun : 0), 0, 10);
     const pain = Math.max(0, avg[0] - h.par - 3.4) * 1.3 + Math.max(0, over - 1.9) * 1.2, fun = GT.clamp(interest * 0.55 + beauty * 0.45 + 0.6 - pain, 0, 10), notes = [], per = n => n / (ROUNDS * 2);
     if (water && per(water) > 0.9) notes.push(['bad', 'Water swallows about a ball a round. Give weaker golfers a dry way past it.']); else if (seen.water > 6 && water) notes.push(['good', 'The water makes people think twice.']);
     if (per(out) > 0.35) notes.push(['bad', 'Too many shots fly off your land. Move it in, or buy the plot next door.']);
@@ -160,6 +160,7 @@
     if (high.size) notes.push(L.length > 1 && GT.tallWay(W, h.tee.x, h.tee.y, L[Math.min(L.length - 1, Math.round(L.length * 0.2))].x, L[Math.min(L.length - 1, Math.round(L.length * 0.2))].y, 0) ? ['bad', 'A tall tree stands right in front of the tee. Nobody can hit over it.'] : ['good', 'The tall trees make people choose a side.']);
     if (seen.trees < 8 && seen.water < 6) notes.push(['tip', 'It is a bit bare. Trees, water or flowers would lift the view.']); if (beauty > 6.8) notes.push(['good', 'A lovely place to stand, whatever the score.']);
     if (!bend && h.par > 3 && interest < 5) notes.push(['tip', 'It is dead straight. A bend would give people a choice.']); if (greenN && greenN / Math.max(1, new Set(L.map(p => p.x)).size) < 0.1) notes.push(['tip', 'The green is tiny.']);
+    if (GT.slopeOf && GT.slopeOf(h) === 3) notes.push(avg[0] - h.par > 3.2 ? ['bad', 'The green is wild and beginners are lost on it. Make it gentler.'] : ['good', 'The green is wild. People talk about it afterwards.']);
     if (tough > 8) notes.push(['bad', 'Beginners will be here until dark.']); else if (tough < 2.2) notes.push(['tip', 'Good players will find it too easy.']); if (h.par > 3 && fairN < h.len) notes.push(['tip', 'There is hardly any fairway to hit.']);
     h.rate = { avg, tough, beauty, interest, fun, water: per(water), sand: per(sand), notes }; h.stale = false; return h.rate;
   };

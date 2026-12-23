@@ -57,6 +57,8 @@
   def('ugly', 'sad', -3, 34, '{hole} looks like a car park that gave up.', 'It is a bit bare round here. One tree would be company.',
     'Nothing to look at on {hole} but my own scorecard.', 'I have seen prettier motorway verges than {hole}.',
     'They could plant something. Anything. A shrub.');
+  def('wildGreen', 'cross', -3, 60, 'I putted up the green on {hole}. The ball came back to say hello.', 'The green on {hole} has been ironed by somebody with a grudge.', 'I have now putted from every side of {hole}. It is downhill from all of them.');
+  def('fineGreen', 'happy', 3, 60, 'The slopes on {hole} are a proper puzzle. I like a green that argues.', 'I aimed a yard left on {hole} and it went in. I shall be telling people for years.');
   def('frontTee', 'happy', 2, 90, 'The front tee. At last, a hole that comes to meet me.', 'I start from the red ones. They are red so that nobody can see me blush.', 'From up here I can almost see the green.');
   def('backTee', 'happy', 2, 90, 'The back tee. This is a proper walk, and I like it.', 'From back here it is a different hole. A longer one, mainly.');
   def('statue', 'star', 2, 80, 'A bronze golfer. His grip is worse than mine.', 'I nodded to the statue. It seemed polite.');

@@ -178,6 +178,9 @@
   // L: the places on the green with grass all round.
   GT.pickFlag = function (W, h, L) {
     if (!L.length) return null;
+    // Not where a ball could never stop.
+    const level = L.filter(p => Math.hypot(...GT.slopeAt(W, p.x, p.y)) < 0.1);
+    if (level.length) L = level;
     const m = GT.flagToday(W, h),
       n = L.length,
       R = L.map(p => ({ p, v: GT.flagRisk(W, p) })).sort((a, b) => a.v - b.v),

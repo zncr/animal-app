@@ -1049,7 +1049,7 @@
       for (let v = -1; v < 2; v++)
         for (let u = -1; u < 2; u++)
           if (GT.inside(x + u, y + v)) {
-            const o = W.o && W.o[(y + v) * N + x + u];
+            const o = W.o && GT.kindOf(W.o[(y + v) * N + x + u]);
             if (o === OBJ.OAK || o === OBJ.BIRCH || o === OBJ.CHERRY) near += u || v ? 1 : 3;
           }
       for (let q = 0; q < Math.min(12, near * 2.2); q++) {
@@ -2283,7 +2283,7 @@
         y: (u + v) * HY - h * HZ,
         tree: o,
         H: T.tall * 40 * k * (o === OBJ.ROCK ? 0.8 : 1.05),
-        R: T.wide * 46 * k * (o === OBJ.PINE || o === OBJ.PALM ? 1.25 : 1.1),
+        R: T.wide * 46 * k * (GT.kindOf(o) === OBJ.PINE || GT.kindOf(o) === OBJ.PALM ? 1.25 : 1.1),
       });
     }
     if (art.plan) for (const b of W.builds.concat(dressing(W))) standBuilding(b, r);
@@ -2444,7 +2444,7 @@
       c.ellipse(q.x + sx * q.H * 0.35, q.y + sy * q.H * 0.35, q.R * 0.95 + L * q.H * 0.3, q.R * 0.5, a, 0, TAU);
       return;
     }
-    if (q.tree === OBJ.PINE) {
+    if (GT.kindOf(q.tree) === OBJ.PINE) {
       const w = q.R * 0.95;
       c.moveTo(q.x + w, q.y);
       c.ellipse(q.x + sx * q.H * 0.12, q.y + sy * q.H * 0.12, w, w * 0.5, 0, 0, TAU);
@@ -4169,7 +4169,7 @@
       sway = GT.detail >= 2 && !still && vw.z > 0.55 && sky.blow > 0.12;
     let j = 0;
     for (const q of things) {
-      if (q.type !== 1 && (q.x < x0 || q.x > x1 || q.y < y0 || q.y > y1)) continue;
+      if (q.type !== 1 && (q.x < x0 || q.x > x1 || q.y < y0 || q.y > (q.o > OBJ.REEDS ? y1 + 110 : y1))) continue;
       if (q.type === 1 && (q.x < x0 - 700 || q.x > x1 + 700 || q.y < y0 - 760 || q.y > y1 + 260)) continue;
       while (j < live.length && live[j].d < q.d) {
         const a = live[j++];

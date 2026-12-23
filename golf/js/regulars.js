@@ -14,7 +14,7 @@
     level = (W, type) => W.builds.reduce((a, b) => (b.type === type ? Math.max(a, b.lvl || 0) : a), -1),
     squares = (W, surf) => W.s.reduce((a, v) => a + (v === surf), 0),
     things = (W, obj) => W.o.reduce((a, v) => a + (v === obj), 0),
-    trees = W => W.o.reduce((a, v) => a + ((v >= OBJ.OAK && v <= OBJ.CACTUS) || v === OBJ.CHERRY), 0),
+    trees = W => W.o.reduce((a, v) => a + ((v >= OBJ.OAK && v <= OBJ.CACTUS) || v === OBJ.CHERRY || v > OBJ.REEDS), 0),
     held = W => Object.values(W.held || {}).reduce((a, q) => a + (q.n || 0), 0);
   // Something more than there was on the day they asked: n more of whatever is counted.
   const more = (count1, n) => ({ base: count1, n, now: count1 });

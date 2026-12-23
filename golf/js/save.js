@@ -53,7 +53,7 @@
       lively = Math.min(11, (lively + d + 1) >> 1);
     }
     for (let i = 0; i < N * N; i++) { const l = i % N ? L.s[i - 1] : 11, u = i >= N ? L.s[i - N] : 11, v = io.num(cS + 16 * (l * 12 + u), L.s[i], 4); if (io.read) L.s[i] = v > 10 ? 0 : v; }
-    for (let i = 0; i < N * N; i++) { const l = i % N && L.o[i - 1] ? 1 : 0, u = i >= N && L.o[i - N] ? 2 : 0, v = io.num(cO + 16 * (Math.min(11, L.s[i]) * 4 + l + u), L.o[i], 4); if (io.read) L.o[i] = v > 10 ? 0 : v; }
+    for (let i = 0; i < N * N; i++) { const l = i % N && L.o[i - 1] ? 1 : 0, u = i >= N && L.o[i - N] ? 2 : 0, v = io.num(cO + 16 * (Math.min(11, L.s[i]) * 4 + l + u), L.o[i], 4); if (io.read) L.o[i] = v >= GT.OBJECTS.length ? 0 : v; }
     let last = 230, calm = 1;                                                                                  // turf health means nothing where there is no turf
     for (let i = 0; i < N * N; i++) {
       if (!GT.SURFACES[L.s[i]]?.turf) { if (io.read) L.g[i] = 230; continue; }

@@ -43,7 +43,7 @@
         const high = GT.clamp((z - GT.heightAt(W, x, y)) * 1.2, 0.15, 1); vx += ax * DT * (bounces ? 0.2 : high); vy += ay * DT * (bounces ? 0.2 : high); vz -= G * DT; x += vx * DT; y += vy * DT; z += vz * DT;
         if (!GT.inside(x, y)) { res = 'out'; break; }
         const i = GT.at(x, y), gr = GT.heightAt(W, x, y), ob = W.o[i];
-        if (ob && i !== struck && t > 0.05) { const O = GT.OBJECTS[ob]; if (z - gr < O.tall && GT.dist(x, y, (x | 0) + 0.5, (y | 0) + 0.5) < O.wide) { struck = i; if (rnd() < 0.72) { hits.push('tree'); vx *= 0.12 + rnd() * 0.16; vy *= 0.12 + rnd() * 0.16; vz = Math.min(vz, 0) * 0.3; } else { vx *= 0.8; vy *= 0.8; } } }
+        if (ob && i !== struck && t > 0.05) { const O = GT.OBJECTS[ob]; if (z - gr < O.tall && GT.dist(x, y, (x | 0) + 0.5, (y | 0) + 0.5) < O.wide) { struck = i; if (rnd() < (O.of ? 0.96 : 0.72)) { hits.push('tree'); const back = O.of ? -0.6 : 1; vx *= back * (0.12 + rnd() * 0.16); vy *= back * (0.12 + rnd() * 0.16); vz = Math.min(vz, 0) * 0.3; } else { vx *= 0.8; vy *= 0.8; } } }
         if (W.b[i] && z - gr < 0.75) { hits.push('wall'); x -= vx * DT * 2; y -= vy * DT * 2; vx *= -0.3; vy *= -0.3; vz *= 0.4; if (W.b[GT.at(x, y)]) z = Math.max(z, gr + 0.8); }
         if (z <= gr) {
           z = gr; if (!bounces) carry = GT.dist(o.x, o.y, x, y); bounces++; const s = W.s[i]; if (s === SURF.WATER) { res = 'water'; break; }
@@ -84,6 +84,15 @@
   const rough = (W, x, y) => { if (!GT.inside(x, y) || !GT.owned(W, x, y)) return 1.9; const i = GT.at(x, y); return PENAL[W.s[i]] + (W.o[i] ? 0.35 : 0); };
   // Tuned until scores on par threes, fours and fives, drives and putts holed from each distance matched real averages for each handicap.
   GT.spread = (g, lie) => { const m = (T[lie] || T[0]).miss, q = 1 - g.skill; return { side: (0.08 + q * 0.09 + q * q * 0.03) * m, len: (0.08 + q * 0.06 + q * q * 0.03) * m }; };
+  // Trees too high to hit over: whether a course has any, and how much of the way between two places they close. half: how wide the ball may stray, for every square.
+  let tallest = null;
+  const hasTall = W => { if (!tallest || tallest.W !== W || tallest.o !== W.o || tallest.rev !== W.rev) tallest = { W, o: W.o, rev: W.rev, any: W.o.some(v => v > GT.OBJ.REEDS) }; return tallest.any; };
+  GT.tallWay = function (W, ax, ay, bx, by, half) {
+    if (!hasTall(W)) return 0; const L = GT.dist(ax, ay, bx, by), ux = (bx - ax) / (L || 1), uy = (by - ay) / (L || 1); let mid = -1, side = new Set(), n = 0;
+    const at = (x, y) => GT.inside(x, y) && W.o[GT.at(x, y)] > GT.OBJ.REEDS ? GT.at(x, y) : -1;
+    for (let k = 0.6; k < L; k += 0.4) { const x = ax + ux * k, y = ay + uy * k, i = at(x, y); if (i >= 0 && i !== mid) { mid = i; n += 0.75; } if (half) for (const s of [-1, 1]) { const w = s * (0.35 + k * half), j = at(x - uy * w, y + ux * w); if (j >= 0 && j !== mid && !side.has(j)) { side.add(j); n += 0.2; } } }
+    return Math.min(1.7, n);
+  };
   const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1.7, 0.4], [-1.7, -0.4], [0.5, -1.5]];
   GT.plan = function (W, g, pin, x, y, wind, hole) {
     const theirs = hole && GT.theirs ? GT.theirs(W, hole) : null, fine = theirs && GT.hasBounds(hole) ? 0.6 : 0.3;      // ground of other holes, and how much a ball there is to be feared
@@ -95,10 +104,12 @@
     // Where the straight way goes over another hole, look along this one instead.
     const bent = theirs && d > 3 && GT.crosses(theirs, x, y, pin.x, pin.y) > 2 && !GT.wetAhead(W, hole, x, y, total);
     if (bent) for (const p of hole.line) { const v = GT.dist(p.x, p.y, x, y); if (v > 4 && v <= total) { const a = Math.atan2(p.y - y, p.x - x) - base; aims.push([Math.atan2(Math.sin(a), Math.cos(a)), v]); } }
+    // Behind a tree nobody can hit over: look further to the sides, and for shorter shots that open up the next one.
+    const tall = hasTall(W); if (tall && d <= total * 0.8 && GT.tallWay(W, x, y, pin.x, pin.y, sp.side * 0.5)) for (const L of [d * 0.95, d * 0.65, Math.min(4, d * 0.4)]) for (const a of [0.12, -0.12, 0.25, -0.25, 0.42, -0.42, 0.7, -0.7, 1.1, -1.1]) aims.push([a, L]);
     const blockedBy = dir => { let b = 0; for (let k = 0.7; k < 4.5; k += 0.5) { const u = x + Math.cos(dir) * k, v = y + Math.sin(dir) * k; if (!GT.inside(u, v)) break; const i = GT.at(u, v); if (W.o[i] && GT.OBJECTS[W.o[i]].tall > 0.35 + k * 0.45) b += 0.45; if (W.b[i]) b += 1; } return b; };
     for (const [a, L] of aims) {
       const dir = base + a, tx = x + Math.cos(dir) * L, ty = y + Math.sin(dir) * L; let s = 0; for (const [u, v] of RING) { const px = tx + Math.cos(dir) * u * sp.len * L - Math.sin(dir) * v * sp.side * L, py = ty + Math.sin(dir) * u * sp.len * L + Math.cos(dir) * v * sp.side * L, left = GT.dist(px, py, pin.x, pin.y); s += rough(W, px, py) + (theirs && GT.inside(px, py) && theirs[GT.at(px, py)] ? fine : bent && GT.surfAt(W, px, py) === SURF.WATER ? 1.4 : 0) + 2.2 + left / (20 * reach) + (left > 1.5 && left < 5 ? 0.06 : 0); }
-      s = s / RING.length + blockedBy(dir);
+      s = s / RING.length + blockedBy(dir) + (tall ? GT.tallWay(W, x, y, tx, ty, sp.side * 0.5) + (L < d - 1.5 ? 0.35 * Math.min(1, GT.tallWay(W, tx, ty, pin.x, pin.y, 0)) : 0) : 0);
       if (bent) { const over = GT.crosses(theirs, x, y, tx, ty); if (over > 2) s += Math.min(0.95, 0.3 + over * 0.12); if (GT.crosses(theirs, tx, ty, pin.x, pin.y) > 2) s += Math.min(0.5, 0.2 + Math.max(0, GT.lineLeft(hole, tx, ty) - GT.dist(tx, ty, pin.x, pin.y)) / (20 * reach)); }
       if (!best || s < best.s) best = { s, dir, L };
     }

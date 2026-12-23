@@ -393,7 +393,7 @@
   function sayLater(a, b) { setTimeout(() => { if (G && G.phase === 'aim') say(a, b); }, 300); }
   function hint() {
     const left = 3 - ((GT.settings && GT.settings.taught) || 0), L = G.line, el = $('.pl-hint'); let t = '';
-    if (G.phase === 'aim') t = L.blocked === 'tree' ? 'There is a tree in the way.' : L.blocked ? 'There is a building in the way.' : L.res === 'water' && !L.putt ? 'That would end up in the water.' : left > 0 ? (G.putting ? 'The dotted line shows how the ball will roll. Drag to adjust it.' : 'Drag the ring to aim, then tap the ball.') : '';
+    if (G.phase === 'aim') t = L.blocked === 'tree' ? (GT.tallWay(G.W, G.P.x, G.P.y, L.to.x, L.to.y, 0) ? 'That tree is too tall to hit over. Drag the ring to go round it.' : 'There is a tree in the way.') : L.blocked ? 'There is a building in the way.' : L.res === 'water' && !L.putt ? 'That would end up in the water.' : left > 0 ? (G.putting ? 'The dotted line shows how the ball will roll. Drag to adjust it.' : 'Drag the ring to aim, then tap the ball.') : '';
     else if (G.phase === 'foe') t = 'Tap to skip';
     else if (left > 0) t = G.phase === 'up' ? 'Tap at the yellow mark.' : G.phase === 'down' ? 'Now tap on the white line.' : '';
     if (el.textContent !== t) el.textContent = t; el.classList.toggle('on', !!t); if (G.phase === 'fly' && left > 0) { GT.settings = GT.settings || {}; GT.settings.taught = 4 - left; if (GT.saveSettings) GT.saveSettings(); }

@@ -62,7 +62,7 @@
   ];
 
   // Things that grow or lie on a square. tall is in squares and stops balls; look is how much it adds to a view.
-  const OBJ = GT.OBJ = { NONE: 0, OAK: 1, BIRCH: 2, PINE: 3, PALM: 4, CACTUS: 5, BUSH: 6, ROCK: 7, CHERRY: 8, SCRUB: 9, REEDS: 10 };
+  const OBJ = GT.OBJ = { NONE: 0, OAK: 1, BIRCH: 2, PINE: 3, PALM: 4, CACTUS: 5, BUSH: 6, ROCK: 7, CHERRY: 8, SCRUB: 9, REEDS: 10, TALLOAK: 11, TALLBIRCH: 12, TALLPINE: 13, TALLPALM: 14 };
   GT.OBJECTS = [
     null,
     { key: 'OAK', name: 'Oak', cost: 90, tall: 1.6, wide: 0.42, look: 1 },
@@ -75,7 +75,14 @@
     { key: 'CHERRY', name: 'Cherry tree', cost: 160, tall: 1.2, wide: 0.36, look: 1.8 },
     { key: 'SCRUB', name: 'Dry scrub', cost: 20, tall: 0.25, wide: 0.3, look: 0.2 },
     { key: 'REEDS', name: 'Reeds', cost: 25, tall: 0.35, wide: 0.3, look: 0.5 },
+    // Higher than anybody can hit a ball, so everyone has to go round. of: the ordinary tree they are a taller sort of.
+    { key: 'TALLOAK', name: 'Tall oak', cost: 450, tall: 3.8, wide: 0.66, look: 1.7, of: 1 },
+    { key: 'TALLBIRCH', name: 'Tall birch', cost: 380, tall: 3.8, wide: 0.6, look: 1.5, of: 2 },
+    { key: 'TALLPINE', name: 'Tall pine', cost: 420, tall: 3.9, wide: 0.62, look: 1.5, of: 3 },
+    { key: 'TALLPALM', name: 'Tall palm', cost: 520, tall: 3.8, wide: 0.55, look: 1.9, of: 4 },
   ];
+  GT.kindOf = o => (o ? GT.OBJECTS[o].of || o : 0); // the ordinary tree a tall one belongs to
+  GT.tallOf = o => GT.OBJECTS.findIndex(q => q && q.of === o); // the tall sort of a tree, or -1
 
   // turf: what grass costs to lay and to keep there, compared with parkland. wind: usual strength in miles an hour.
   GT.BIOMES = {

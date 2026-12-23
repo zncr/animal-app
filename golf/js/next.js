@@ -288,7 +288,7 @@
     'No paths between the holes': (W, n) => Object.assign({ key: 'path', text: 'Lay some paths', why: `People wished for a path between the holes ${times(n)}. I can join each green to the next tee.` }, GT.pathsLeft(W).n ? { button: 'Join them up', go: () => GT.askPaths() } : paint(SURF.PATH)),
     'Water with no dry way across': (W, n) => Object.assign({ key: 'bridge', text: 'Build a bridge', why: `People had to wade ${times(n)}. A path painted across water makes a bridge.` }, paint(SURF.PATH)),
     'Goose mess and gopher holes': (W, n) => (!GT.hireWhyNot('marshal') && !W.staff.some(s => s.kind === 'marshal') ? Object.assign({ key: 'marshal', text: 'Hire a marshal', why: `People trod in something, or fell down it, ${times(n)}. A marshal keeps animals off.` }, hire('marshal')) : GT.hireWhyNot('green') ? null : Object.assign({ key: 'keeper', text: 'Hire another greenkeeper', why: `People trod in something, or fell down it, ${times(n)}. Greenkeepers clean up.` }, hire('green'))),
-    'Balls flying in from the next hole': (W, n) => ({ key: 'fore', text: 'Plant trees between holes', why: `A ball flew in from the next hole ${times(n)}. Trees between them stop most.`, button: 'Plant trees', go: () => GT.tools.open('plants') }),
+    'Balls flying in from the next hole': (W, n) => ({ key: 'fore', text: 'Plant trees between holes', why: `A ball flew in from the next hole ${times(n)}. Trees between them stop most, and tall ones stop nearly all.`, button: 'Plant trees', go: () => GT.tools.open('plants') }),
   };
   GT.CURED = CURES;
   GT.cure = (W, what, n) => (CURES[what] ? CURES[what](W, n) : null);

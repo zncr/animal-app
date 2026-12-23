@@ -215,21 +215,24 @@
     const birch = kind === OBJ.BIRCH,
       cherry = kind === OBJ.CHERRY,
       bark = birch ? '#f1efe6' : cherry ? '#7a4b41' : '#86603f',
-      H = (birch ? 60 : cherry ? 46 : 62) * o.size,
-      R = (birch ? 15 : cherry ? 21 : 24) * o.size,
+      H = (o.tall ? 152 : birch ? 60 : cherry ? 46 : 62) * o.size,
+      R = (o.tall ? (birch ? 25 : 39) : birch ? 15 : cherry ? 21 : 24) * o.size,
       cy = -H + R * 0.92;
     if (o.season === 3 && !o.green) return bare(c, r, bark, H, R, birch, o);
     const col = o.tint(r.pick(LEAF[kind][Math.min(2, o.season)]));
-    trunk(c, 0, birch ? 5 : 7.5, cy + R * 0.3, o.tint(bark), birch ? 1.5 : 0);
-    if (birch) for (let i = 0; i < 5; i++) line(c, [-2.4 + r() * 2, -5 - i * 6, 0.6 + r() * 1.6, -5 - i * 6], 1.3, '#4a4642');
+    trunk(c, 0, (birch ? 5 : 7.5) * (o.tall ? 1.7 : 1), cy + R * 0.3, o.tint(bark), birch ? 1.5 : 0);
+    if (birch) for (let i = 0; i < (o.tall ? 14 : 5); i++) line(c, [-2.4 + r() * 2, -5 - i * 6, 0.6 + r() * 1.6, -5 - i * 6], 1.3, '#4a4642');
     else line(c, [0.5, cy + R * 0.75, 5, cy + R * 0.3], 2.6, T(o.tint(bark), -0.2));
+    if (o.tall && !birch)
+      for (const [s, h] of [[-1, 0.42], [1, 0.52]]) line(c, [0, -H * (h - 0.1), s * R * 0.5, -H * h - 6], 4, T(o.tint(bark), -0.1));
     const puffs = [],
-      n = birch ? 7 : 9;
+      n = birch ? (o.tall ? 10 : 7) : o.tall ? 11 : 9,
+      deep = o.tall ? 3 : 1.75; // how far down the leaves of a birch hang
     if (birch)
       for (let i = 0; i < n; i++) {
         const t = i / (n - 1),
           w = Math.sin(Math.PI * (0.18 + t * 0.74));
-        puffs.push([(i % 2 ? 1 : -1) * w * R * 0.5 * r.range(0.6, 1) + 1.5, -H + R * 0.5 + t * R * 1.75, R * (0.42 + w * 0.22)]);
+        puffs.push([(i % 2 ? 1 : -1) * w * R * 0.5 * r.range(0.6, 1) + 1.5, -H + R * 0.5 + t * R * deep, R * (0.42 + w * 0.22)]);
       }
     else {
       for (let i = 0; i < n; i++) {
@@ -238,6 +241,8 @@
         puffs.push([Math.cos(a) * R * d * 1.08, cy + Math.sin(a) * R * d * 0.82, R * r.range(0.4, 0.52)]);
       }
       puffs.push([-R * 0.14, cy - R * 0.16, R * 0.6]);
+      // Clumps of leaves on the lower branches.
+      if (o.tall) for (const [x, h, q] of [[-0.62, 0.46, 0.34], [0.66, 0.57, 0.4], [-0.5, 0.58, 0.36]]) puffs.push([x * R, -H * h, q * R]);
     }
     puffs.sort((a, b) => a[1] - b[1]);
     if (!birch) puffs.push([-R * 0.2, cy - R * 0.22, R * 0.46]);
@@ -258,8 +263,8 @@
   }
   function bare(c, r, bark, H, R, birch, o) {
     const col = o.tint(bark);
-    trunk(c, 0, birch ? 4.5 : 7, -H * 0.42, col, 0);
-    for (const a of [-2.35, -1.95, -1.5, -1.12, -0.75]) boughs(c, r, 0, -H * 0.4, H * 0.24 * r.range(0.85, 1.1), a, birch ? 2.2 : 3.2, col, 2);
+    trunk(c, 0, (birch ? 4.5 : 7) * (o.tall ? 1.7 : 1), -H * 0.42, col, 0);
+    for (const a of [-2.35, -1.95, -1.5, -1.12, -0.75]) boughs(c, r, 0, -H * 0.4, H * 0.24 * r.range(0.85, 1.1), a, (birch ? 2.2 : 3.2) * (o.tall ? 1.6 : 1), col, o.tall ? 3 : 2);
     if (o.frost)
       for (let i = 0; i < 16; i++) {
         const a = -Math.PI * r(),
@@ -268,15 +273,16 @@
       }
   }
   function pine(c, r, v, o) {
-    const H = 78 * o.size * r.range(0.92, 1.08),
+    const H = (o.tall ? 158 : 78) * o.size * r.range(0.92, 1.08),
       col = o.tint(r.pick(['#2f8f5b', '#2a8454', '#3a9862'])),
-      n = 4,
-      W = 19 * o.size;
-    trunk(c, 0, 6, -14, o.tint('#7d5637'));
+      n = o.tall ? 7 : 4,
+      W = (o.tall ? 31 : 19) * o.size,
+      foot = o.tall ? 24 : 9;
+    trunk(c, 0, o.tall ? 10 : 6, -foot - 5, o.tint('#7d5637'));
     for (let i = 0; i < n; i++) {
       const t = i / n,
-        base = -9 - t * H * 0.7,
-        top = base - H * (0.42 - t * 0.12),
+        base = -foot - t * H * (o.tall ? 0.74 : 0.7),
+        top = base - H * (o.tall ? 0.28 - t * 0.08 : 0.42 - t * 0.12),
         w = W * (1 - t * 0.68),
         k = t * 0.1;
       const skirt = (sh, sx) => {
@@ -315,15 +321,15 @@
     }
   }
   function palm(c, r, v, o) {
-    const H = 66 * o.size,
-      lean = (v % 2 ? 1 : -1) * r.range(5, 10),
+    const H = (o.tall ? 150 : 66) * o.size,
+      lean = (v % 2 ? 1 : -1) * r.range(5, 10) * (o.tall ? 1.8 : 1),
       col = o.tint(r.pick(['#4caf4a', '#43a546', '#5ab84c'])),
       px = t => lean * t * t,
       n = 9;
     for (let i = 0; i < n; i++) {
       const t = i / n,
         t1 = (i + 1) / n,
-        w = 4.6 - t * 1.8;
+        w = (4.6 - t * 1.8) * (o.tall ? 1.5 : 1);
       poly(c, [px(t) - w * 0.82, -H * t, px(t1) - w, -H * t1, px(t1) + w, -H * t1, px(t) + w * 0.82, -H * t], T('#b98a58', -0.22));
       poly(c, [px(t) - w * 0.82, -H * t, px(t1) - w, -H * t1, px(t1) + w * 0.1, -H * t1, px(t), -H * t], T('#c99a63', 0.1));
     }
@@ -347,7 +353,7 @@
     const list = [];
     for (let i = 0; i < 9; i++) list.push((i / 9) * TAU + v * 0.4);
     list.sort((a, b) => Math.sin(a) - Math.sin(b));
-    for (const a of list) frond(a, 27 * o.size, Math.sin(a) < -0.2 ? -0.2 : Math.cos(a) < 0 ? 0.08 : -0.04);
+    for (const a of list) frond(a, (o.tall ? 40 : 27) * o.size, Math.sin(a) < -0.2 ? -0.2 : Math.cos(a) < 0 ? 0.08 : -0.04);
     disc(c, lean - 2.5, -H + 2.5, 2.6, '#a8642f');
     disc(c, lean + 2.6, -H + 3, 2.6, '#8d5127');
     disc(c, lean - 3.2, -H + 1.7, 1, '#d99a5b');
@@ -496,10 +502,16 @@
     [OBJ.CHERRY]: [-30, -58, 30, 6],
     [OBJ.SCRUB]: [-18, -18, 18, 4],
     [OBJ.REEDS]: [-20, -28, 20, 6],
+    [OBJ.TALLOAK]: [-52, -176, 52, 8],
+    [OBJ.TALLBIRCH]: [-36, -176, 36, 8],
+    [OBJ.TALLPINE]: [-42, -196, 42, 10],
+    [OBJ.TALLPALM]: [-70, -190, 70, 8],
   };
   art.VARIANTS = 6;
   // o: {biome, season, dull (land that is not yours yet), snow}. The same kind and variant always look the same.
   art.tree = function (c, kind, v, o) {
+    const tall = !!GT.OBJECTS[kind].of;
+    kind = GT.kindOf(kind);
     const r = GT.rng(kind * 977 + v * 131 + 5),
       cold = o.season === 3 && (o.biome === 'park' || o.biome === 'mountain'),
       haze = o.haze || [196, 208, 196];
@@ -509,7 +521,8 @@
       snow: o.biome === 'mountain' && (o.season === 3 || o.snow),
       frost: cold,
       green: o.biome === 'desert',
-      size: 0.9 + (v % 3) * 0.09,
+      tall,
+      size: tall ? 0.94 + (v % 3) * 0.05 : 0.9 + (v % 3) * 0.09,
       tint: col => {
         let k = cold ? mix(col, [225, 236, 240], 0.16) : rgb(col);
         if (o.dull) k = mix(k, haze, 0.42);

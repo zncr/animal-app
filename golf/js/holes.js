@@ -16,29 +16,66 @@
   GT.parFor = len => len <= 23 ? 3 : len <= 46 ? 4 : 5;             // squares; about 230 and 460 yards
   GT.MIN_LEN = 7; GT.MAX_LEN = 62; GT.MAX_HOLES = 18;
 
-  // Work out what a new hole would change, without changing anything. o: {tee, pin, bends, bunkers (0 to 3), wide (1 normal)}.
+  // Ready-made holes to drop on the land and pull about, grouped by par. len: squares from tee to flag in a straight line.
+  // bends: how far along (0 to 1) and how far to the side. water: ponds, the same way, with a radius.
+  // bridge: a walkway off an island green, as an angle from the line of play in half turns.
+  GT.SHAPES = [
+    { key: 'short', par: 3, name: 'Short and sweet', line: 'A gentle one. Everyone gets there in the end.', len: 14, bends: [], bunkers: 1 },
+    { key: 'pond', par: 3, name: 'Over the pond', line: 'Nothing but water between you and the flag.', len: 16, bends: [], bunkers: 1, water: [{ t: 0.5, off: 0, r: 3 }] },
+    { key: 'island', par: 3, name: 'Island green', line: 'Hit the green or get wet. Golfers will talk about it for weeks.', len: 14, bends: [], bunkers: 0, water: [{ t: 1, off: 0, r: 5 }], bridge: 0.7 },
+    { key: 'beach', par: 3, name: 'Beach party', line: 'Sand on every side. Bring a bucket.', len: 15, bends: [], bunkers: 5 },
+    { key: 'cannon', par: 3, name: 'The cannon', line: 'A par 3 so long that some will need a driver, and a lie down.', len: 21.5, bends: [], bunkers: 1 },
+    { key: 'straight', par: 4, name: 'Straight four', line: 'An honest hole. What you see is what you get.', len: 36, bends: [], bunkers: 2 },
+    { key: 'left', par: 4, name: 'Dogleg left', line: 'Bends left halfway. Brave players cut the corner.', len: 34, bends: [[0.56, -7.5]], bunkers: 2 },
+    { key: 'right', par: 4, name: 'Dogleg right', line: 'Bends right halfway, which suits a slice.', len: 34, bends: [[0.56, 7.5]], bunkers: 2 },
+    { key: 'lake', par: 4, name: 'Round the lake', line: 'The more water you dare to carry, the shorter it gets.', len: 33, bends: [[0.5, 8.5]], bunkers: 1, water: [{ t: 0.52, off: 0.8, r: 4.4 }] },
+    { key: 'stream', par: 4, name: 'The stream', line: 'Water runs right across. Lay up short of it, or carry it and look clever.', len: 35, bends: [], bunkers: 1, water: [-6.5, -4, -1.5, 1.5, 4, 6.5].map((off, k) => ({ t: 0.7 + Math.sin(k * 1.3) * 0.012, off, r: 1.7 })), over: 0.7 },
+    { key: 'temptation', par: 4, name: 'Temptation', line: 'Short enough to drive. Most who try will regret it.', len: 25, bends: [[0.5, -3.5]], bunkers: 3 },
+    { key: 'long', par: 5, name: 'The long one', line: 'Room to open your shoulders.', len: 50, bends: [], bunkers: 4, wide: 1.35 },
+    { key: 'snake', par: 5, name: 'The snake', line: 'It bends twice. Nobody plays it the same way.', len: 46, bends: [[0.34, -6], [0.68, 6]], bunkers: 3 },
+    { key: 'horseshoe', par: 5, name: 'The horseshoe', line: 'All the way round a lake. Fits on a small plot.', len: 32, bends: [[0.08, 11], [0.5, 17], [0.92, 11]], bunkers: 2, water: [{ t: 0.36, off: 4.6, r: 4.6 }, { t: 0.62, off: 4.2, r: 4.8 }] },
+    { key: 'elbow', par: 5, name: 'The big elbow', line: 'One huge bend, with sand and temptation on the inside.', len: 41, bends: [[0.52, 14.5]], bunkers: 5 },
+    { key: 'shore', par: 5, name: 'Along the shore', line: 'Water beside you the whole way. Aim at the other side.', len: 47, bends: [[0.5, 4]], bunkers: 1, water: [0.3, 0.4, 0.5, 0.6, 0.7].map(t => ({ t, off: -3.4, r: 3.3 })) },
+  ];
+  // Where a shape would lie with its middle at (x, y), pointing along ang. flip mirrors it.
+  GT.shapeHole = function (S, x, y, ang, flip) {
+    const c = Math.cos(ang), s = Math.sin(ang), m = flip ? -1 : 1, L = S.len, far = S.bends.length ? (Math.max(0, ...S.bends.map(b => b[1])) + Math.min(0, ...S.bends.map(b => b[1]))) / 2 : 0;
+    const at = (t, off) => ({ x: x + c * (t - 0.5) * L - s * (off - far) * m, y: y + s * (t - 0.5) * L + c * (off - far) * m });
+    return { tee: at(0, 0), pin: at(1, 0), bends: S.bends.map(b => at(b[0], b[1])), bunkers: S.bunkers, wide: S.wide || 1, water: (S.water || []).map(w => ({ t: w.t, off: w.off * m, r: w.r })), bridge: S.bridge === undefined ? undefined : S.bridge * m, over: S.over };
+  };
+
+  // Work out what a new hole would change, without changing anything. o: {tee, pin, bends, bunkers (0 to 5), wide (1 normal), water, bridge, over}.
   GT.planHole = function (W, o) {
     const tee = { x: Math.floor(o.tee.x) + 0.5, y: Math.floor(o.tee.y) + 0.5 }, pin = { x: Math.floor(o.pin.x) + 0.5, y: Math.floor(o.pin.y) + 0.5 }, h = { tee, pin, bends: (o.bends || []).map(b => ({ x: b.x, y: b.y })) };
     const line = GT.holeLine(h), len = GT.lineLength(line), par = GT.parFor(len), r = GT.rng(GT.hash([tee.x, tee.y, pin.x, pin.y].join())), lay = new Map(), clear = new Set(), wrong = [], wide = o.wide || 1, w0 = r() * 9, w1 = r() * 9;
-    const put = (x, y, s) => { if (!GT.inside(x, y)) return; const i = y * N + x, was = lay.get(i); if (was === SURF.GREEN || was === SURF.TEE || (was === SURF.SAND && s !== SURF.GREEN)) return; lay.set(i, s); };
+    let off = 0; const put = (x, y, s) => { if (!GT.inside(x, y)) { if (s === SURF.GREEN || s === SURF.TEE || s === SURF.FAIRWAY) off++; return; } const i = y * N + x, was = lay.get(i); if (was === SURF.GREEN || was === SURF.TEE || (was === SURF.SAND && s !== SURF.GREEN) || (was === SURF.WATER && s !== SURF.PATH) || (was === SURF.PATH && s === SURF.FAIRWAY)) return; lay.set(i, s); };
     const blob = (cx, cy, R, s, wob, stretch, turn) => { const c = Math.cos(turn || 0), q = Math.sin(turn || 0); for (let y = Math.floor(cy - R * 1.6); y <= cy + R * 1.6; y++) for (let x = Math.floor(cx - R * 1.6); x <= cx + R * 1.6; x++) { const dx = x + 0.5 - cx, dy = y + 0.5 - cy, u = (dx * c + dy * q) / (stretch || 1), v = (-dx * q + dy * c) * (stretch || 1), a = Math.atan2(v, u); if (Math.hypot(u, v) < R * (1 + (wob || 0) * Math.sin(a * 2 + w0) * 0.6 + (wob || 0) * Math.sin(a * 3 + w1) * 0.4)) put(x, y, s); } };
     const end = line[line.length - 1], pre = line[Math.max(0, line.length - 4)], dir = Math.atan2(end.y - pre.y, end.x - pre.x), a0 = Math.atan2(line[Math.min(3, line.length - 1)].y - tee.y, line[Math.min(3, line.length - 1)].x - tee.x);
     blob(pin.x, pin.y, par === 3 ? 2.25 : 2.5, SURF.GREEN, 0.16, 1.1, dir + r.range(-0.6, 0.6));
     { const bx = Math.abs(Math.cos(a0)) > Math.abs(Math.sin(a0)); for (let k = 0; k < 2; k++) put(Math.floor(tee.x) - (bx ? k * Math.sign(Math.cos(a0)) : 0), Math.floor(tee.y) - (bx ? 0 : k * Math.sign(Math.sin(a0))), SURF.TEE); }
+    // The ponds of a ready-made hole keep their place beside the line from tee to flag, however that is pulled about.
+    if (o.water && o.water.length) {
+      const dx = pin.x - tee.x, dy = pin.y - tee.y, D = Math.hypot(dx, dy) || 1; for (const w of o.water) blob(tee.x + dx * w.t - dy / D * w.off, tee.y + dy * w.t + dx / D * w.off, w.r, SURF.WATER, 0.14, 1, w0);
+      const plank = (px, py, a, a1, n) => { let ly; for (let k = a1; k < n; k += 0.25) { const x = Math.floor(px + Math.cos(a) * k), y = Math.floor(py + Math.sin(a) * k); if (ly && ly.x !== x && ly.y !== y && lay.get(ly.y * N + x) === SURF.WATER) put(x, ly.y, SURF.PATH); if (lay.get(y * N + x) === SURF.WATER) put(x, y, SURF.PATH); ly = { x, y }; } };
+      if (o.bridge !== undefined) plank(pin.x, pin.y, Math.atan2(dy, dx) + o.bridge * Math.PI, 1.5, 9);
+      if (o.over !== undefined) plank(tee.x + dx * o.over + dy / D * 2.4, tee.y + dy * o.over - dx / D * 2.4, Math.atan2(dy, dx), -5, 5);
+    }
     const from = par === 3 ? len - 4.6 : Math.min(8.5, len * 0.3); let run = 0;
     for (let k = 1; k < line.length; k++) { run += GT.dist(line[k].x, line[k].y, line[k - 1].x, line[k - 1].y); if (run < from) { if (run < 7) blob(line[k].x, line[k].y, 1.1, -1); continue; } const near = len - run < 4, R = ((near ? 1.7 : 2.05) + Math.sin(run * 0.32 + w0) * 0.32) * wide; blob(line[k].x, line[k].y, R, SURF.FAIRWAY); }
     // A bunker or two that a poor approach will find.
     const n = o.bunkers === undefined ? (par === 3 ? 1 : 1 + (r() < 0.5 ? 1 : 0)) : o.bunkers; const side = r.chance(0.5) ? 1 : -1;
-    for (let k = 0; k < n; k++) { const a = dir + (k === 2 ? Math.PI : (k ? -side : side) * r.range(1.1, 1.9)) , R = k === 2 ? 3.6 : 3.5; const bx = pin.x + Math.cos(a) * R, by = pin.y + Math.sin(a) * R; blob(bx, by, r.range(1, 1.25), SURF.SAND, 0.2, 1.2, a + Math.PI / 2); }
+    // The fourth and fifth wait where drives come down on longer holes, and at the back corners of a short one.
+    for (let k = 3; k < Math.min(n, 5) && par > 3; k++) { const run2 = k === 3 ? Math.min(len * 0.6, 21.5) : par === 5 ? Math.min(len * 0.78, 38) : Math.min(len * 0.68, 25), i = GT.clamp(Math.round(run2 / len * (line.length - 1)), 1, line.length - 2), p = line[i], t = Math.atan2(line[i + 1].y - line[i - 1].y, line[i + 1].x - line[i - 1].x), sd = k === 3 ? side : -side; blob(p.x - Math.sin(t) * 2.7 * wide * sd, p.y + Math.cos(t) * 2.7 * wide * sd, r.range(1.1, 1.35), SURF.SAND, 0.2, 1.35, t); }
+    for (let k = 0; k < Math.min(n, par > 3 ? 3 : 5); k++) { if (k > 2) { const a = dir + (k === 3 ? side : -side) * 0.62; blob(pin.x + Math.cos(a) * 3.6, pin.y + Math.sin(a) * 3.6, r.range(0.95, 1.15), SURF.SAND, 0.2, 1.2, a + Math.PI / 2); continue; } const a = dir + (k === 2 ? Math.PI : (k ? -side : side) * r.range(1.1, 1.9)) , R = k === 2 ? 3.6 : 3.5; const bx = pin.x + Math.cos(a) * R, by = pin.y + Math.sin(a) * R; blob(bx, by, r.range(1, 1.25), SURF.SAND, 0.2, 1.2, a + Math.PI / 2); }
     const tiles = []; let cost = 0, greenWet = 0, unowned = 0, built = 0, green = 0; const native = GT.BIOMES[W.biome].native;
-    for (const [i, s] of lay) { const x = i % N, y = i / N | 0; if (!GT.owned(W, x, y)) { unowned++; if (s !== -1) tiles.push({ i, s, bad: true }); continue; } if (W.b[i]) { built++; tiles.push({ i, s, bad: true }); continue; } if (s === -1) { if (W.o[i]) clear.add(i); continue; } if (s === SURF.GREEN) green++; if (W.s[i] === SURF.WATER) { if (s === SURF.GREEN || s === SURF.TEE) greenWet++; continue; } const was = W.s[i]; if (s === SURF.FAIRWAY && (was === SURF.GREEN || was === SURF.TEE || was === SURF.PATH || was === SURF.SAND)) continue; if ((s === SURF.SAND || s === SURF.FAIRWAY) && was === SURF.TEE) continue; tiles.push({ i, s }); cost += GT.paintCost(W, i, s); }
+    for (const [i, s] of lay) { const x = i % N, y = i / N | 0; if (!GT.owned(W, x, y)) { unowned++; if (s !== -1) tiles.push({ i, s, bad: true }); continue; } if (W.b[i]) { built++; tiles.push({ i, s, bad: true }); continue; } if (s === -1) { if (W.o[i]) clear.add(i); continue; } if (s === SURF.GREEN) green++; if (W.s[i] === SURF.WATER) { if (s === SURF.GREEN || s === SURF.TEE) greenWet++; if (s !== SURF.PATH) continue; } const was = W.s[i]; if (s === SURF.FAIRWAY && (was === SURF.GREEN || was === SURF.TEE || was === SURF.PATH || was === SURF.SAND)) continue; if ((s === SURF.SAND || s === SURF.FAIRWAY) && was === SURF.TEE) continue; tiles.push({ i, s }); cost += GT.paintCost(W, i, s); }
     // On the links the long grass is cut back beside the fairway, or no ball would ever be seen again.
     if (native === SURF.DEEP) for (const [i, s] of [...lay]) if (s === SURF.FAIRWAY || s === SURF.GREEN) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const x = i % N + dx, y = (i / N | 0) + dy, j = y * N + x; if (GT.inside(x, y) && !lay.has(j) && (W.s[j] === SURF.DEEP || W.s[j] === SURF.BARE) && !GT.whyNot(W, x, y)) { lay.set(j, SURF.ROUGH); tiles.push({ i: j, s: SURF.ROUGH }); cost += GT.paintCost(W, j, SURF.ROUGH); } }
     for (const i of lay.keys()) if (W.o[i] && !clear.has(i) && !GT.SURFACES[lay.get(i)]?.turf && lay.get(i) !== SURF.SAND && lay.get(i) !== SURF.ROUGH) clear.add(i);
-    if (len < GT.MIN_LEN) wrong.push(`Too short: a hole needs at least ${GT.MIN_LEN * GT.YD} yards.`); if (len > GT.MAX_LEN) wrong.push(`Too long: ${GT.MAX_LEN * GT.YD} yards is the most.`);
-    if (unowned) wrong.push('Part of it is on land you do not own.'); if (built) wrong.push('A building is in the way.'); if (greenWet) wrong.push('The tee or the green would be under water.'); if (W.holes.length >= GT.MAX_HOLES) wrong.push('Eighteen holes is a full course.');
+    if (len < GT.MIN_LEN) wrong.push(`Too short: a hole needs at least ${GT.far(GT.MIN_LEN)}.`); if (len > GT.MAX_LEN) wrong.push(`Too long: ${GT.far(GT.MAX_LEN)} is the most.`);
+    if (off) wrong.push('Part of it hangs off the edge of the map.'); else if (unowned) wrong.push('Part of it is on land you do not own.'); if (built) wrong.push('A building is in the way.'); if (greenWet) wrong.push('The tee or the green would be under water.'); if (W.holes.length >= GT.MAX_HOLES) wrong.push('Eighteen holes is a full course.');
     for (const q of W.holes) { if (GT.dist(q.pin.x, q.pin.y, pin.x, pin.y) < 5.5) { wrong.push(`Too close to the green of hole ${W.holes.indexOf(q) + 1}.`); break; } if (GT.dist(q.tee.x, q.tee.y, tee.x, tee.y) < 2.5) { wrong.push(`Too close to the tee of hole ${W.holes.indexOf(q) + 1}.`); break; } }
-    return { tee, pin, bends: h.bends, line, len, par, tiles, clear: [...clear], cost: Math.round(cost + clear.size * GT.costOf(15) + GT.costOf(400)), wrong };
+    return { tee, pin, bends: h.bends, wet: tiles.filter(t => t.s === SURF.WATER && !t.bad).map(t => t.i), line, len, par, tiles, clear: [...clear], cost: Math.round(cost + clear.size * GT.costOf(15) + GT.costOf(400)), wrong };
   };
 
   const NAMES = { start: ['Gentle', 'Crooked', 'Old', 'Lost', 'Hungry', 'Lazy', 'Windy', 'Sneaky', 'Quiet', 'Greedy', 'Wobbly', 'Long', 'Little', 'Cheeky', 'Sleepy', 'Grumpy', 'Lucky', 'Muddy'], end: ['Badger', 'Elbow', 'Kettle', 'Postman', 'Pancake', 'Vicar', 'Trombone', 'Sixpence', 'Dogleg', 'Goose', 'Teapot', 'Umbrella', 'Handkerchief', 'Wellington', 'Biscuit', 'Bishop', 'Marrow', 'Hat'] };
@@ -52,10 +89,18 @@
     const lim = kind === SURF.GREEN ? 0.09 : 0, gx = GT.clamp(xx ? sx / xx : 0, -lim, lim), gy = GT.clamp(yy ? sy / yy : 0, -lim, lim); for (const k of ok) e.high(k, m + gx * (k % V - mx) + gy * ((k / V | 0) - my) + (W.h[k] - m) * keep);
   }
 
+  // Dig out the ponds of a ready-made hole, and lift a green or a bridge that stands in one just clear of the water.
+  function flood(e, W, plan) {
+    const lvl = GT.waterLevel(W, plan.wet), corners = i => { const x = i % N, y = i / N | 0; return [y * V + x, y * V + x + 1, (y + 1) * V + x, (y + 1) * V + x + 1]; }, low = new Set(plan.wet.flatMap(corners)), isle = plan.tiles.filter(t => !t.bad && t.s === SURF.GREEN).flatMap(t => corners(t.i));
+    if (isle.some(k => low.has(k))) for (const k of isle) if (!low.has(k)) e.high(k, lvl + 0.1875); for (const k of low) e.high(k, lvl);
+    GT.gradeBanks(e, W, low, lvl);
+  }
+
   GT.addHole = function (plan, name) {
     if (plan.wrong.length) return { ok: false, why: plan.wrong[0], cost: plan.cost }; let h;
     const r = GT.edit('New hole', (e, W) => {
       e.pay(plan.cost); if (!GT.can(plan.cost)) return; for (const i of plan.clear) e.obj(i, 0); gentle(e, W, plan.tiles, SURF.GREEN, 0.1); gentle(e, W, plan.tiles, SURF.TEE, 0); for (const t of plan.tiles) if (!t.bad) { e.surf(t.i, t.s); if (W.o[t.i] && t.s !== SURF.ROUGH) e.obj(t.i, 0); }
+      if (plan.wet.length) flood(e, W, plan);
       h = { id: W.nextId++, name: name || GT.holeName(W), tee: plan.tee, pin: plan.pin, bends: plan.bends, open: true, made: GT.S ? GT.S.day : 0, play: { n: 0, strokes: 0, aces: 0, best: 0, bestBy: '', water: 0 }, rate: null }; W.holes.push(h); GT.freshen(W, h); e.also(() => { W.holes = W.holes.filter(q => q !== h); GT.emit('holes', W); });
     });
     if (r.ok) { r.hole = h; GT.emit('holes', GT.W); GT.emit('newHole', h); } return r;
@@ -77,7 +122,7 @@
     h.stale = true;
   };
 
-  const SORTS = [{ skill: 0.12, reach: 0.76 }, { skill: 0.5, reach: 0.89 }, { skill: 0.97, reach: 1.05 }];
+  const SORTS = [0.15, 0.6, 0.98].map(skill => ({ skill, reach: GT.reachOf(skill) }));      // about a 30 handicap, an 11 and a professional
   // Judge a hole. All marks are out of 10. notes say in plain words what is good and what to change.
   GT.rateHole = function (W, h) {
     const rnd = GT.rng(h.id * 31 + 7), wind = { x: 0, y: 0 }, avg = [], ROUNDS = 14; let water = 0, sand = 0, out = 0, shots = 0, lo = 99, hi = 0;

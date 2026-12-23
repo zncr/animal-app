@@ -168,6 +168,7 @@
     for (const i of list) { const x = i % N, y = i / N | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (GT.inside(x + dx, y + dy)) { const j = (y + dy) * N + x + dx; if (!mine.has(j) && W.s[j] === SURF.WATER) return W.h[(y + dy) * V + x + dx]; } low = Math.min(low, W.h[y * V + x], W.h[y * V + x + 1], W.h[(y + 1) * V + x], W.h[(y + 1) * V + x + 1]); }
     return Math.max(0, q16(low - 0.12));
   }
+  GT.waterLevel = waterLevel;
   // Lay a surface on squares, inside an edit. Skips squares that cannot be changed and returns why the last one was skipped.
   GT.lay = function (e, W, list, surf) {
     let why = null; const ok = list.filter(i => { const t = GT.whyNot(W, i % N, i / N | 0); if (t) why = t; return !t; });
@@ -183,14 +184,54 @@
       for (const i of list) { const t = GT.whyNot(W, i % N, i / N | 0); if (t) { skipped = t; continue; } if (!obj) { if (W.o[i]) { e.pay(GT.costOf(15)); e.obj(i, 0); } continue; } if (!keeps(W.s[i]) && !(obj === OBJ.REEDS && W.s[i] === SURF.WATER)) { skipped = 'Trees need rough, long grass or bare ground.'; continue; } if (W.o[i] === obj || (thick < 1 && GT.R() > thick)) continue; e.pay(GT.costOf(GT.OBJECTS[obj].cost)); e.obj(i, obj); }
     }, opt); if (!r.ok && !r.why) r.why = skipped; return r;
   };
-  // Raise (by above 0), lower (below 0) or level (mode 'flat') the ground in a circle around a point. Water and buildings stay as they are.
+  // Ready-made landforms. at(u, v) gives the lift from 0 to 1 (or below 0 for a dip) at a place inside the form, where u runs along it
+  // and v across it, both from -1 to 1. long and wide are half its size in squares, high its height in squares of ten yards.
+  const bump = d => d >= 1 ? 0 : 0.5 + 0.5 * Math.cos(d * Math.PI), rim = (u, v) => Math.hypot(u, v);
+  GT.FORMS = [
+    { key: 'mound', name: 'Mound', long: 3, wide: 3, high: 0.55, line: 'A small bump. Two or three beside a green make a chip interesting.', at: (u, v) => bump(rim(u, v)) },
+    { key: 'hill', name: 'Big hill', long: 8, wide: 7, high: 1.9, line: 'Something to climb, and something to hit over.', at: (u, v) => bump(rim(u, v)) },
+    { key: 'ridge', name: 'Ridge', long: 11, wide: 4, high: 1.2, line: 'A long back of land. Put a tee on top for a grand view.', at: (u, v) => bump(Math.abs(v)) * bump(Math.max(0, Math.abs(u) - 0.45) / 0.55) },
+    { key: 'valley', name: 'Valley', long: 11, wide: 5, high: 1.1, line: 'Balls roll into it, and so do golfers.', at: (u, v) => -bump(Math.abs(v)) * bump(Math.max(0, Math.abs(u) - 0.45) / 0.55) },
+    { key: 'bowl', name: 'Bowl', long: 5.5, wide: 5.5, high: 0.7, line: 'A hollow with a raised edge. A green in the bottom gathers every ball.', at: (u, v) => { const d = rim(u, v); return d < 0.62 ? 0.35 - 1.1 * bump(d / 0.62) : 0.35 * bump((d - 0.62) / 0.38); } },
+    { key: 'plateau', name: 'Plateau', long: 6.5, wide: 5.5, high: 1.1, line: 'A flat top with sloping sides. Good for a green or a clubhouse with airs.', at: (u, v) => bump(Math.max(0, rim(u, v) - 0.55) / 0.45) },
+    { key: 'waves', name: 'Rolling bumps', long: 9, wide: 9, high: 0.5, line: 'Restless ground, like the seaside. No two bounces the same.', at: (u, v) => { const d = rim(u, v); return (Math.sin(u * 8.5 + v * 2.2) * Math.cos(v * 7.4 - u * 1.7)) * bump(Math.max(0, d - 0.5) / 0.5); } },
+    { key: 'pond', name: 'Pond', long: 3.2, wide: 2.7, high: 0, line: 'Pretty, and always hungry for golf balls.', wet: (u, v) => rim(u, v) < 0.98 + 0.1 * Math.sin(Math.atan2(v, u) * 3) },
+    { key: 'lake', name: 'Lake', long: 7, wide: 5.2, high: 0, line: 'Big enough for ducks, geese and regret.', wet: (u, v) => rim(u, v) < 0.9 + 0.12 * Math.sin(Math.atan2(v, u) * 3 + 1) + 0.05 * Math.sin(Math.atan2(v, u) * 5) },
+    { key: 'stream', name: 'Stream', long: 10, wide: 3, high: 0, line: 'Runs across a hole. Lay a path over it, or people will have to walk round.', wet: (u, v) => Math.abs(v * 3 - Math.sin(u * 4.2) * 1.5) < 0.95 && Math.abs(u) < 1 },
+  ];
+  // Drop a landform. size makes it bigger, steep makes it higher, ang turns it. Water, buildings and land you do not own stay as they are.
+  GT.formCells = function (F, x, y, size, ang) {
+    const out = [], L = F.long * size, B = F.wide * size, R = Math.hypot(L, B), c = Math.cos(ang), q = Math.sin(ang); for (let j = Math.floor(y - R); j <= y + R; j++) for (let i = Math.floor(x - R); i <= x + R; i++) { if (!GT.inside(i, j)) continue; const dx = i + 0.5 - x, dy = j + 0.5 - y, u = (dx * c + dy * q) / L, v = (-dx * q + dy * c) / B; if (F.wet ? F.wet(u, v) : Math.abs(F.at(u, v)) > 0.06) out.push(j * N + i); } return out;
+  };
+  // Pull the ground beside new water down or up to meet it, so that a pond on a hillside does not end in a cliff.
+  GT.gradeBanks = function (e, W, low, lvl) {
+    let ring = [...low]; const seen = new Set(low); for (let d = 1; d <= 5 && ring.length; d++) { const next = []; for (const k of ring) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = k % V + dx, y = (k / V | 0) + dy, j = y * V + x; if (x < 0 || y < 0 || x > N || y > N || seen.has(j)) continue; seen.add(j); next.push(j); let free = true; for (const [a, b] of [[x - 1, y - 1], [x, y - 1], [x - 1, y], [x, y]]) if (GT.inside(a, b) && (GT.whyNot(W, a, b) || W.s[b * N + a] === SURF.WATER || W.b[b * N + a])) free = false; if (free) e.high(j, GT.clamp(W.h[j], lvl - 0.3 * d, lvl + 0.32 * d)); } ring = next; }
+  };
+  // How high a landform ends up. Never so high for its width that the sides turn into cliffs.
+  GT.formHigh = (F, size, steep) => Math.min(F.high * steep * Math.sqrt(size), Math.min(F.long, F.wide) * size * (F.key === 'plateau' ? 0.17 : F.key === 'waves' ? 0.09 : 0.36));
+  GT.stamp = function (key, x, y, size, steep, ang, opt) {
+    const F = GT.FORMS.find(f => f.key === key); let skipped = null;
+    const r = GT.edit(F.name, (e, W) => {
+      if (F.wet) { const list = GT.formCells(F, x, y, size, ang), low = new Set(); skipped = GT.lay(e, W, list, SURF.WATER); for (const i of list) if (W.s[i] === SURF.WATER) { const a = i % N, b = i / N | 0; for (const k of [b * V + a, b * V + a + 1, (b + 1) * V + a, (b + 1) * V + a + 1]) low.add(k); } if (low.size) GT.gradeBanks(e, W, low, W.h[low.values().next().value]); return; }
+      const L = F.long * size, B = F.wide * size, R = Math.hypot(L, B), c = Math.cos(ang), q = Math.sin(ang), H = GT.formHigh(F, size, steep);
+      const x0 = Math.max(0, Math.floor(x - R)), x1 = Math.min(N, Math.ceil(x + R)), y0 = Math.max(0, Math.floor(y - R)), y1 = Math.min(N, Math.ceil(y + R)), wide = x1 - x0 + 1, far = new Float32Array(wide * (y1 - y0 + 1)).fill(99); let ring = [];
+      // Ground that cannot move: how far every corner is from it, so that the form slopes down to meet it.
+      for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { if (!GT.inside(a, b)) continue; const t = GT.whyNot(W, a, b) || (W.s[b * N + a] === SURF.WATER ? 'Fill the water in first.' : null); if (t) { skipped = t; const q = (j - y0) * wide + i - x0; if (far[q]) { far[q] = 0; ring.push([i, j]); } } }
+      for (let d = 1; ring.length && d < 14; d++) { const next = []; for (const [i, j] of ring) for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + u, b = j + v; if (a < x0 || a > x1 || b < y0 || b > y1) continue; const q = (b - y0) * wide + a - x0; if (far[q] > d) { far[q] = d; next.push([a, b]); } } ring = next; }
+      for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+        const dx = i - x, dy = j - y, room = far[(j - y0) * wide + i - x0] * 0.32, lift = GT.clamp(F.at((dx * c + dy * q) / L, (-dx * q + dy * c) / B) * H, -room, room); if (Math.abs(lift) < 0.03) continue;
+        const k = j * V + i, h = W.h[k]; if (e.high(k, h + lift)) e.pay(GT.costOf(Math.abs(W.h[k] - h) * 40));
+      }
+    }, opt); if (!r.ok && !r.why) r.why = skipped; r.skipped = skipped; return r;
+  };
+  // Raise (by above 0), lower (below 0), level (mode 'flat') or smooth (mode 'smooth') the ground in a circle around a point. Water and buildings stay as they are.
   GT.shape = function (x, y, size, by, mode, opt) {
-    let skipped = null; const r = GT.edit(mode === 'flat' ? 'Level ground' : by > 0 ? 'Raise ground' : 'Lower ground', (e, W) => {
+    let skipped = null; const r = GT.edit(mode === 'flat' ? 'Level ground' : mode === 'smooth' ? 'Smooth ground' : by > 0 ? 'Raise ground' : 'Lower ground', (e, W) => {
       const R = Math.max(0.9, size / 2 + 0.6), cx = Math.round(x), cy = Math.round(y), mid = W.h[GT.clamp(cy, 0, N) * V + GT.clamp(cx, 0, N)];
       for (let j = Math.max(0, Math.floor(cy - R)); j <= Math.min(N, cy + R); j++) for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(N, cx + R); i++) {
         const d = Math.hypot(i - cx, j - cy); if (d > R) continue; let bad = null;
         for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { if (!GT.inside(a, b)) continue; const t = GT.whyNot(W, a, b); if (t) bad = t; else if (W.s[b * N + a] === SURF.WATER) bad = 'Fill the water in first.'; }
-        if (bad) { skipped = bad; continue; } const k = j * V + i, soft = Math.cos(d / R * Math.PI / 2), h = W.h[k], to = mode === 'flat' ? GT.lerp(h, mid, 0.5 + soft * 0.5) : h + by * soft; if (e.high(k, to)) e.pay(GT.costOf(Math.abs(W.h[k] - h) * 55));
+        if (bad) { skipped = bad; continue; } const k = j * V + i, soft = Math.cos(d / R * Math.PI / 2), h = W.h[k], mean = () => { let a = 0, n = 0; for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) if (i + c >= 0 && j + b >= 0 && i + c <= N && j + b <= N) { a += W.h[k + b * V + c]; n++; } return a / n; }, to = mode === 'flat' ? GT.lerp(h, mid, 0.5 + soft * 0.5) : mode === 'smooth' ? GT.lerp(h, mean(), 0.4 + soft * 0.6) : h + by * soft; if (e.high(k, to)) e.pay(GT.costOf(Math.abs(W.h[k] - h) * 55));
       }
     }, opt); if (!r.ok && !r.why) r.why = skipped; return r;
   };

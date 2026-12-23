@@ -35,6 +35,10 @@
   /* ---------- the land ---------- */
   GT.N = 96;            // the map is 96 by 96 squares
   GT.YD = 10;           // one square is 10 yards
+  const metric = () => !!(GT.settings && GT.settings.units === 'm');
+  GT.unit = () => metric() ? 'metres' : 'yards'; GT.unitShort = () => metric() ? 'm' : 'yds';
+  GT.farN = (sq, step) => { const v = sq * GT.YD * (metric() ? 0.9144 : 1); return Math.round(v / (step || 1)) * (step || 1); };
+  GT.far = (sq, step) => `${GT.farN(sq, step)} ${GT.unit()}`;
   GT.PLOT = 16;         // land is sold in plots of 16 by 16 squares
   GT.PLOTS = 6;         // so there are 6 by 6 plots
 
@@ -88,15 +92,16 @@
     snack: { name: 'Snack bar', w: 2, d: 1, cost: [2600], keep: [25], star: [1], need: ['food', 'drink'], take: [6], look: -0.2, line: 'Sausage rolls and lemonade. Put one halfway round.' },
     toilet: { name: 'Toilets', w: 1, d: 1, cost: [1200], keep: [10], star: [1], need: ['toilet'], take: [0], look: -0.4, line: 'Nobody praises them. Everybody notices when there are none.' },
     bench: { name: 'Bench', w: 1, d: 1, cost: [180], keep: [0], star: [1], need: ['rest'], take: [0], look: 0.3, line: 'A sit down by the next tee makes waiting easier.' },
-    shed: { name: 'Greenkeepers’ shed', w: 2, d: 2, cost: [3200], keep: [15], star: [1], look: -0.4, line: 'Greenkeepers nearby work faster. Mostly tea and spare parts.' },
-    sprink: { name: 'Sprinkler', w: 1, d: 1, cost: [650], keep: [6], star: [1], reach: 6, look: 0, line: 'Keeps the grass within 60 yards alive in dry weather.' },
-    shop: { name: 'Pro shop', w: 2, d: 2, cost: [9000], keep: [45], star: [2], need: ['shop'], take: [16], look: 0, line: 'Balls, gloves and loud trousers. Also sells better clubs to you.' },
+    shed: { name: 'Greenkeepers’ shed', w: 2, d: 2, cost: [3200, 14000, 38000], keep: [15, 45, 110], names: ['Greenkeepers’ shed', 'Mower garage', 'Machinery barn'], star: [1, 2, 3], look: -0.4, line: 'Greenkeepers nearby work faster. A better one holds machines, which speed up everyone.' },
+    sprink: { name: 'Sprinkler', w: 1, d: 1, cost: [650], keep: [6], star: [1], reach: 6, look: 0, line: 'Keeps the grass around it alive in dry weather.' },
+    shop: { name: 'Pro shop', w: 2, d: 2, cost: [9000, 13000, 30000, 64000], keep: [45, 80, 140, 230], names: ['Shop counter', 'Pro shop', 'Golf shop', 'Golf emporium'], star: [2, 2, 3, 4], need: ['shop'], take: [16, 20, 26, 34], look: 0, line: 'Balls, gloves, loud trousers and clubs. A bigger shop has room for more kinds of things.' },
     putt: { name: 'Practice green', w: 4, d: 4, cost: [5200], keep: [30], star: [1], pull: 3, need: ['warm'], take: [2], look: 0.6, line: 'A warm-up calms the nerves on the first tee.' },
-    range: { name: 'Driving range', w: 7, d: 22, cost: [28000, 24000, 38000, 60000], keep: [90, 150, 230, 340], names: ['Open bays', 'Covered bays', 'Floodlit range', 'Target golf range'], star: [2, 2, 3, 4], pull: [14, 24, 40, 60], need: ['warm'], take: [9, 11, 13, 17], look: -0.3, line: 'Big and expensive, but it brings in people who have never played a round, and some come back to try.' },
-    crazy: { name: 'Crazy golf', w: 5, d: 5, cost: [16000], keep: [70], star: [2], pull: 18, take: [8], look: 0.2, line: 'A windmill, a dinosaur and very serious children.' },
+    range: { name: 'Driving range', w: 7, d: 22, cost: [28000, 24000, 38000, 60000], keep: [90, 150, 230, 340], names: ['Open bays', 'Covered bays', 'Floodlit range', 'Target golf range'], star: [2, 2, 3, 4], pull: [28, 45, 66, 90], need: ['warm'], take: [16, 18, 20, 23], look: -0.3, line: 'Big and expensive, but it brings in people who have never played a round, and some come back to try.' },
+    crazy: { name: 'Crazy golf', w: 5, d: 5, cost: [16000], keep: [70], star: [2], pull: 20, take: [12], look: 0.2, line: 'A windmill, a dinosaur and very serious children.' },
     school: { name: 'Golf school', w: 3, d: 2, cost: [18000], keep: [110], star: [3], pull: 8, take: [30], look: 0, line: 'Lessons turn beginners into regulars who lose fewer balls.' },
+    trolley: { name: 'Trolley hire', w: 2, d: 1, cost: [2400], keep: [8], star: [1], take: [4], look: -0.1, line: 'Clubs on wheels. Golfers walk quicker, tire less and complain about their backs less.' },
     buggy: { name: 'Buggy shed', w: 3, d: 2, cost: [15000], keep: [80], star: [2], take: [10], look: -0.2, line: 'Buggies are quick on paths and slow on everything else.' },
-    cafe: { name: 'Halfway house', w: 3, d: 2, cost: [17000], keep: [85], star: [3], need: ['food', 'drink', 'toilet', 'rest'], take: [13], look: 0.5, line: 'A proper lunch in the middle of the round.' },
+    cafe: { name: 'Halfway house', w: 3, d: 2, cost: [17000], keep: [85], star: [3], need: ['food', 'drink', 'toilet', 'rest'], take: [13], pull: 5, look: 0.5, line: 'A proper lunch in the middle of the round.' },
     park: { name: 'Car park', w: 4, d: 3, cost: [6000], keep: [10], star: [1], look: -0.8, line: 'Room for 40 more visitors a day.' },
     fount: { name: 'Fountain', w: 2, d: 2, cost: [7500], keep: [12], star: [2], look: 2.5, line: 'Does nothing useful, beautifully.' },
     statue: { name: 'Statue', w: 1, d: 1, cost: [4000], keep: [0], star: [3], look: 2, line: 'A bronze golfer who never complains about the fee.' },
@@ -106,6 +111,7 @@
   GT.STAFF = {
     green: { name: 'Greenkeeper', wage: 85, line: 'Mows, waters, rakes bunkers and fills in gopher holes.' },
     marshal: { name: 'Marshal', wage: 70, line: 'Hurries slow groups along and shoos geese off the greens.' },
+    pro: { name: 'Golf pro', wage: 150, star: 2, line: 'Gives lessons, draws a crowd, and plays for the club in tournaments.' },
     cart: { name: 'Drinks cart', wage: 60, star: 2, line: 'Drives round selling cold drinks to hot golfers.' },
   };
 
@@ -114,6 +120,9 @@
     { name: 'Normal', line: 'Mistakes hurt, but you can recover.', money: 75000, loan: 80000, rate: 0.02, cost: 1, pay: 1, crowd: 1, broke: false },
     { name: 'Hard', line: 'Tight money and fussy golfers. You can go bankrupt.', money: 52000, loan: 60000, rate: 0.035, cost: 1.12, pay: 0.92, crowd: 0.88, broke: true },
   ];
+
+  // The club's own colours and badge, for flags, awnings, uniforms and signs.
+  GT.clubLook = () => (GT.S && GT.S.club) || { a: '#0f7c78', b: '#ffd23f', badge: 0 };
 
   /* ---------- the clock ---------- */
   GT.OPEN = 6; GT.SHUT = 21;                  // a day runs from 6:00 to 21:00
@@ -125,6 +134,11 @@
   GT.season = day => Math.floor((day === undefined ? GT.S.day : day) % GT.YEAR / GT.WEEK);
   GT.year = day => Math.floor((day === undefined ? GT.S.day : day) / GT.YEAR) + 1;
   GT.weekday = day => (day === undefined ? GT.S.day : day) % GT.WEEK;
+  // Green fees: W.fee on weekdays, W.feeEnd at weekends (the same if it is not set), and W.offCut taken off early and late in the day.
+  GT.PEAK = [9, 15]; GT.isWeekend = day => GT.weekday(day) > 4; GT.isPeak = tod => { tod = tod === undefined ? GT.S.tod : tod; return tod >= GT.PEAK[0] && tod < GT.PEAK[1]; };
+  GT.feeNow = (W, tod, day) => { const v = GT.isWeekend(day) ? W.feeEnd || W.fee : W.fee; return GT.isPeak(tod) ? v : Math.max(1, Math.round(v * (1 - (W.offCut || 0)))); };
+  // How much more or less than usual people will pay at this time. It evens out over a week.
+  GT.feeWhen = (tod, day) => (GT.isWeekend(day) ? 1.18 : 0.94) * (GT.isPeak(tod) ? 1.05 : 0.9);
   GT.dateText = day => `${GT.DAYS[GT.weekday(day)]}, ${GT.SEASONS[GT.season(day)].toLowerCase()} of year ${GT.year(day)}`;
   GT.clockText = tod => { const m = Math.floor((tod === undefined ? GT.S.tod : tod) * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
 
@@ -144,6 +158,7 @@
       day: 0, tod: 7,
       money: sandbox ? 1e9 : d.money, loan: 0,
       me: Object.assign({ name: 'Sam', skin: 1, hair: 1, style: 0, shirt: '#ff5a5f', legs: '#f4f1e8', hat: 1, hatCol: '#ffd23f', clubs: 0 }, o.me),
+      club: Object.assign({ a: '#0f7c78', b: '#ffd23f', badge: 0 }, o.club),
       sites: [], cur: 0,
       flags: {},            // things that have happened once, such as guide steps
       book: { holes: {}, aces: [], rounds: [], wins: [], champs: [] },
@@ -187,7 +202,7 @@
 
   /* ---------- money ---------- */
   // Every sum goes through here, so the accounts always add up. cat is one of GT.CATS.
-  GT.CATS = { fees: 'Green fees', member: 'Memberships', food: 'Food and drink', shop: 'Shop', practice: 'Practice and family', buggy: 'Buggies', event: 'Tournaments', prize: 'Your winnings', wages: 'Wages', keep: 'Upkeep', build: 'Building', land: 'Land', loan: 'Loan', ads: 'Advertising', other: 'Other' };
+  GT.CATS = { fees: 'Green fees', member: 'Memberships', food: 'Food and drink', shop: 'Shop', practice: 'Practice and family', buggy: 'Buggies and trolleys', event: 'Tournaments', prize: 'Your winnings', wages: 'Wages', keep: 'Upkeep', build: 'Building', land: 'Land', loan: 'Loan', ads: 'Advertising', other: 'Other' };
   GT.free = () => GT.S.mode === 'sandbox';
   GT.can = cost => GT.free() || GT.S.money >= cost;
   GT.earn = function (sum, cat) { GT.S.today[cat] = (GT.S.today[cat] || 0) + sum; if (!GT.free()) GT.S.money += sum; };

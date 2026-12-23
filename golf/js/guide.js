@@ -8,7 +8,7 @@
   // text; when: do not show before this is true; done: move on by itself when this is true; say: the button, if the player moves on by hand.
   const STEPS = [
     { text: 'I’m Morag. I looked after this place for the last owner, until he ran off with the lawnmower. You have a shed, a field and a loan offer. Shall we build a golf hole?', say: 'Let’s build one', go: () => GT.tools.open('hole') },
-    { text: 'Press <b>New hole</b>, then tap where the tee should go and where the green should go. About 150 yards is plenty for a first one. Check the price before you build it.', when: () => !GT.tools.placing(), done: () => holes() > 0 },
+    { text: 'Choose par 3, 4 or 5, pick a shape, then drop it on the grass and drag it about until it fits. <b>Short and sweet</b> does nicely for a first one. If you know better than me, press <b>Draw your own</b>.', when: () => !GT.tools.placing(), done: () => holes() > 0 },
     { text: 'That’s a golf hole, more or less. People will come through the gate, pay at the shed and play it. The buttons by the clock make time go faster.', say: 'I’ll watch', go: () => { GT.tools.close(); if (GT.speed < 1) GT.setSpeed(1); } },
     { text: 'Here they come. <b>Tap a golfer</b> to see what they’re thinking. They’re not shy.', when: () => GT.golfers && GT.golfers.some(g => (g.card || []).length || g.strokes > 0), done: () => GT.panels.name === 'golfer', say: 'Later' },
     { text: 'All those feet wear the grass out. Open <b>Club</b>, then <b>Staff</b>, and hire a greenkeeper. I supervise. I don’t mow.', when: () => GT.S.tod > 11 || GT.S.day > 0, done: () => staff('green') > 0, say: 'Not yet' },
@@ -19,19 +19,40 @@
   ];
   // Things worth saying once, when they first happen.
   const TIPS = [
-    { key: 'poor', on: 'dayEnd', if: () => !GT.free() && GT.S.money < 4000 && GT.S.day > 1, text: 'We’re nearly out of money. The bank will lend more, from <b>Club</b>, <b>Money</b>. A hole that costs less than it earns would be better.' },
     { key: 'gopher', on: 'mess', if: d => d && d.m && d.m.kind === 'hole', text: 'A gopher. It has dug up a fairway and it isn’t sorry. A greenkeeper will fill it in when they get there.' },
-    { key: 'goose', on: 'mess', if: d => d && d.m && d.m.kind === 'poo', text: 'Geese. I won’t describe it. Greenkeepers clean up after them and a marshal keeps them off.' },
+    { key: 'goose', on: 'mess', if: d => d && d.m && d.m.kind === 'poo', text: 'Geese. I won’t describe it. Greenkeepers clean up after them, and a marshal keeps them off.' },
     { key: 'storm', on: 'sky', if: k => k && k.kind === 'storm', text: 'Thunder. Most people have the sense to go home, and the rest hold metal sticks in the air. Tomorrow will be quiet too if the ground is sodden.' },
-    { key: 'dry', on: 'dayStart', if: () => holes() && GT.courseCondition && GT.courseCondition(GT.W) < 0.5, text: 'The grass is suffering. It wants another greenkeeper, or sprinklers if it’s dry. People don’t pay to putt on toast.' },
     { key: 'plots', on: 'dayStart', if: () => holes() >= 4, text: 'We’re running out of field. The farmer sells land by the plot: <b>Build</b>, then <b>Land</b>.' },
-    { key: 'fee', on: 'dayStart', if: () => GT.feeFair && holes() >= 3 && GT.W.fee < GT.feeFair(GT.W) * 0.7, text: 'We could charge more than that. Look at <b>Club</b>, <b>Prices</b>, and watch what people say about it.' },
   ];
+  // Advice: what Morag watches for all through the game. if(W) looks at the club; text may use what it returns; fix does it for you.
+  // Each kind comes back after `gap` days at the soonest, and she never says two things within a few hours.
+  const greens = W => W.staff.filter(s => s.kind === 'green'), tent = W => GT.EVENTS && W.event && W.event.state === 'booked' && GT.EVENTS.find(e => e.key === W.event.key), better = b => GT.buildCost('shed', (b.lvl || 0) + 1);
+  const ADVICE = [
+    { key: 'hands', gap: 4, if: W => { const n = GT.openHoles(W).length, g = greens(W).length; return n && GT.courseCondition(W) < 0.72 && GT.greenPower && GT.greenPower(W) < n && !(GT.hireWhyNot && GT.hireWhyNot('green')) && { n, g }; }, text: (W, q) => q.g ? `${GT.plural(q.g, 'greenkeeper')} for ${GT.plural(q.n, 'hole')}, and the grass is at ${Math.round(GT.courseCondition(W) * 100)}%. We need another pair of hands.` : 'Nobody is looking after the grass. It’s going the colour of my toast.', fix: () => `Hire one, ${GT.money(GT.STAFF.green.wage)} a day`, go: () => GT.hire('green') },
+    { key: 'tired', gap: 6, if: W => W.cut === 2 && !(tent(W)) && GT.courseCondition(W) < 0.68, text: () => 'Cutting the greens this short is wearing them out. I’d let them grow a little until the next tournament.', fix: () => 'Back to normal', go: W => GT.setCut(W, 1) },
+    { key: 'tent', gap: 8, if: W => { const t = tent(W); return t && t.star >= 3 && W.cut !== 2 && W.event.day - GT.S.day <= 3 && t; }, text: (W, t) => `The ${t.name.toLowerCase().replace(/^the /, '')} is nearly here, and that lot like their greens fast. Shall I have them cut short?`, fix: () => 'Cut them short', go: W => GT.setCut(W, 2) },
+    { key: 'mess', gap: 5, if: W => (W.mess || []).length > 6 && greens(W).length > 1 && !greens(W).some(s => s.first === 'sand'), text: W => `There are ${W.mess.length} messes out there, and I’m not saying who made them. Shall I put somebody on bunkers and mess first?`, fix: () => 'Put someone on it', go: W => { const s = greens(W)[greens(W).length - 1]; if (GT.setFirst) GT.setFirst(s, 'sand'); else s.first = 'sand'; } },
+    { key: 'mower', gap: 12, if: W => { const b = W.builds.filter(q => q.type === 'shed').sort((a, c) => (c.lvl || 0) - (a.lvl || 0))[0]; return b && greens(W).length > 1 + (b.lvl || 0) && GT.openHoles(W).length >= (b.lvl ? 12 : 6) && !GT.canUpgrade(W, b) && (GT.free() || GT.S.money > better(b) * 2.5) && b; }, text: (W, b) => `We’re cutting ${GT.plural(GT.openHoles(W).length, 'hole')} with ${b.lvl ? 'one ride-on' : 'push mowers'}. A ${GT.BUILDS.shed.names[(b.lvl || 0) + 1].toLowerCase()} would make everyone a good deal quicker.`, fix: (W, b) => `Upgrade, ${GT.money(better(b))}`, go: (W, b) => GT.upgrade(b) },
+    { key: 'tine', gap: 10, if: W => GT.airState && GT.airState(W).key === 'due' && !GT.aerateWhyNot(W) && GT.openHoles(W).length > 2, text: () => 'The greens are packed hard, and it’s time they were aerated. They’ll be bumpy for two days and better for months.', fix: () => 'Do it now', go: W => GT.aerate(W) },
+    { key: 'sick', gap: 6, if: W => (W.sick || []).length && !greens(W).length && W.sick, text: () => 'There’s fungus on one of the greens and nobody here to treat it. It spreads, you know.', fix: () => `Hire a greenkeeper, ${GT.money(GT.STAFF.green.wage)} a day`, go: () => GT.hire('green') },
+    { key: 'thirst', gap: 7, if: W => GT.dryness && GT.dryness(W) > 0.55 && GT.openHoles(W).length && GT.courseCondition(W) < 0.75 && W.builds.filter(b => b.type === 'sprink').length < W.holes.length * 2, text: () => 'It’s bone dry. Sprinklers beside the greens would save them, and save me carrying buckets.', fix: () => 'Show me', go: () => { GT.tools.open('house'); GT.tools.act('house', 'sprink'); } },
+    { key: 'frost', gap: 7, if: W => { const f = GT.forecast && GT.forecast(2).find(q => q.day === GT.S.day + 1); return f && f.kind === 'frost' && GT.S.tod > 14; }, text: () => 'There’s a frost coming tonight. Nobody will tee off until it thaws, so don’t fret if the morning is quiet.' },
+    { key: 'loo', gap: 5, if: () => (GT.golfers || []).filter(g => g.need && g.need.toilet > 78).length > 3, text: () => 'I’ve seen four people walking like penguins. They need toilets, and quickly.', fix: () => 'Choose a spot', go: () => { GT.tools.open('house'); GT.tools.act('house', 'toilet'); } },
+    { key: 'skint', gap: 4, if: W => !GT.free() && GT.S.money < 2500 && GT.S.day > 1 && GT.loanMost && GT.S.loan + 10000 <= GT.loanMost(), text: () => `We’re down to ${GT.money(GT.S.money)}. The bank would lend us some more, though I’d rather we earned it.`, fix: () => `Borrow ${GT.money(10000)}`, go: () => GT.borrow(10000) },
+    { key: 'cheap', gap: 9, if: W => GT.feeFair && GT.openHoles(W).length > 2 && GT.S.day > 2 && W.fee < GT.feeFair(W) * 0.75 && Math.round(GT.feeFair(W)), text: (W, v) => `We charge ${GT.money(W.fee)} a hole. People tell me they’d happily pay about ${GT.money(v)}.`, fix: (W, v) => `Charge ${GT.money(v)}`, go: (W, v) => { W.fee = v; } },
+    { key: 'dear', gap: 9, if: W => GT.feeFair && GT.openHoles(W).length && W.fee > GT.feeFair(W) * 1.5 && Math.max(1, Math.round(GT.feeFair(W))), text: (W, v) => `${GT.money(W.fee)} a hole? People are turning round at the gate. About ${GT.money(v)} would seem fair to them.`, fix: (W, v) => `Charge ${GT.money(v)}`, go: (W, v) => { W.fee = v; } },
+    { key: 'idle', gap: 9, if: W => GT.pros && GT.pros(W).length && !GT.teachPlaces(W).length && GT.pros(W)[0], text: (W, s) => `${GT.safe(s.name)} is standing about with nowhere to teach. A practice green would do.`, fix: () => 'Choose a spot', go: () => { GT.tools.open('house'); GT.tools.act('house', 'putt'); } },
+  ];
+  let quiet = 0;
+  function advise(dt) {
+    quiet -= dt; const S = GT.S, W = GT.W; if (quiet > 0 || tip || !S || GT.free() && !holes() || GT.settings.advice === false || (W.event && W.event.state === 'live') || GT.tools.wants() || GT.tools.on) return; quiet = 2.5; if (S.day * 15 + S.tod - (S.flags.advised || -99) < 5) return;
+    for (const a of ADVICE) { if (S.day - (S.flags['adv_' + a.key] === undefined ? -99 : S.flags['adv_' + a.key]) < a.gap) continue; let q; try { q = a.if(W); } catch (e) { console.error(e); continue; } if (!q) continue; S.flags['adv_' + a.key] = S.day; S.flags.advised = S.day * 15 + S.tod; tip = { text: a.text(W, q), fix: a.fix && a.fix(W, q), go: () => a.go(GT.W, q), W }; return; }
+  }
   let step = -1, shown = null, tip = null, wait = 0;
   const box = $('coach');
-  function show(text, say, skip) {
-    const key = text + say; if (shown === key) return; shown = key;
-    box.innerHTML = `<canvas width="288" height="396" aria-hidden="true"></canvas><div class="say" role="status"><h3>Morag, head greenkeeper</h3><p>${text}</p><div class="wrap">${skip ? '<button class="small plain" data-g="skip">Skip the tour</button>' : '<span></span>'}${say ? `<button class="small main" data-g="next">${say}</button>` : ''}</div></div>`; box.hidden = false;
+  function show(text, say, skip, fix) {
+    const key = text + say + fix; if (shown === key) return; shown = key;
+    box.innerHTML = `<canvas width="288" height="396" aria-hidden="true"></canvas><div class="say" role="status"><h3>Morag, head greenkeeper</h3><p>${text}</p><div class="wrap">${skip ? '<button class="small plain" data-g="skip">Skip the tour</button>' : '<span></span>'}${say ? `<button class="small ${fix ? '' : 'main'}" data-g="next">${say}</button>` : ''}${fix ? `<button class="small main" data-g="fix">${fix}</button>` : ''}</div></div>`; box.hidden = false;
     const g = box.querySelector('canvas').getContext('2d'); g.translate(144, 372); if (GT.drawPerson) try { GT.drawPerson(g, LOOK, 330, { pose: 'stand', face: 0.7, t: 0 }); } catch (e) { console.error(e); }
   }
   const hide = () => { if (shown) { shown = null; box.hidden = true; box.innerHTML = ''; } };
@@ -42,12 +63,12 @@
     tick(dt) {
       if (!GT.S || GT.S.demo || (GT.play && GT.play.on)) return hide(); wait -= dt; const s = STEPS[step];
       if (s) { if (s.done && s.done()) return next(); if (s.when && !s.when()) return tip ? showTip() : hide(); if (GT.phone && GT.phone() && GT.panels.name) return hide(); return show(s.text, s.say, !s.last); }
-      if (tip) showTip(); else hide();
+      if (tip && tip.W && tip.W !== GT.W) tip = null; if (!tip) advise(dt); if (tip) showTip(); else hide();
     },
   };
-  const showTip = () => { if (GT.phone && GT.phone() && GT.panels.name) return hide(); show(tip.text, 'Right', false); };
+  const showTip = () => { if (GT.phone && GT.phone() && GT.panels.name) return hide(); show(tip.text, tip.fix ? 'Not now' : 'Right', false, tip.fix); };
   function next() { const s = STEPS[step]; hide(); if (s && s.go) s.go(); step = s && s.last ? -1 : step + 1; GT.S.flags.guide = step; GT.emit('guide', step); }
-  box.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; if (GT.sound && GT.sound.ui) GT.sound.ui('tap'); if (b.dataset.g === 'skip') return GT.guide.stop(); if (tip && (step < 0 || !STEPS[step] || (STEPS[step].when && !STEPS[step].when()))) { tip = null; hide(); } else next(); });
+  box.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; if (GT.sound && GT.sound.ui) GT.sound.ui('tap'); if (b.dataset.g === 'skip') return GT.guide.stop(); if (b.dataset.g === 'fix') { const t = tip; tip = null; hide(); const r = t && t.go(); if (r && r.ok === false && r.why) GT.note(r.why, 'bad'); GT.panels.refresh(); return; } if (tip && (step < 0 || !STEPS[step] || (STEPS[step].when && !STEPS[step].when()))) { tip = null; hide(); } else next(); });
   for (const t of TIPS) GT.on(t.on, d => { if (!GT.S || GT.S.demo || GT.S.flags['tip_' + t.key] || GT.S.mode === 'sandbox' || tip || !t.if(d)) return; if (step >= 0 && STEPS[step] && !STEPS[step].when) return; GT.S.flags['tip_' + t.key] = true; tip = t; });
   GT.on('played', () => { if (GT.S && !GT.S.demo) GT.S.flags.played = true; });
   GT.on('enter', () => GT.guide.resume());

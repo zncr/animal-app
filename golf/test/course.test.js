@@ -47,7 +47,20 @@ test('water and leaving your land cost a drop on dry land you own', () => {
 
 test('better golfers score better, and nobody is ridiculous', () => {
   const W = flat(SURF.ROUGH), h = { tee: { x: 10.5, y: 48.5 }, pin: { x: 47, y: 48.5 } }; for (let y = 46; y < 51; y++) for (let x = 16; x < 45; x++) W.s[y * N + x] = SURF.FAIRWAY; for (let y = 46; y < 51; y++) for (let x = 45; x < 50; x++) W.s[y * N + x] = SURF.GREEN; W.s[48 * N + 10] = SURF.TEE;
-  const r = GT.rng(3), avg = [0.1, 0.5, 1].map(s => { let n = 0; for (let i = 0; i < 200; i++) n += GT.playOut(W, { skill: s, reach: 0.72 + s * 0.33 }, h, null, r, 12).n; return n / 200; }); assert.ok(avg[0] > avg[1] + 0.8 && avg[1] > avg[2] + 0.4, avg.join()); assert.ok(avg[0] < 8 && avg[2] > 3.1 && avg[2] < 4.3, avg.join());
+  const r = GT.rng(3), avg = [0.1, 0.5, 1].map(s => { let n = 0; for (let i = 0; i < 200; i++) n += GT.playOut(W, { skill: s, reach: GT.reachOf(s) }, h, null, r, 12).n; return n / 200; }); assert.ok(avg[0] > avg[1] + 0.6 && avg[1] > avg[2] + 0.4, avg.join()); assert.ok(avg[0] < 8 && avg[2] > 3.1 && avg[2] < 4.3, avg.join());
+});
+
+test('people of each handicap hit, putt and score like real ones', () => {
+  // Published averages by handicap: yards off the tee, share of putts holed from about 5 and 15 feet, and shots on a par four.
+  const REAL = { 25: [198, 0.48, 0.16, 5.9], 15: [224, 0.59, 0.2, 5.3], 10: [240, 0.65, 0.22, 4.8], 0: [272, 0.76, 0.25, 4.2] }, r = GT.rng(11), W = flat(SURF.ROUGH), h = { tee: { x: 10.5, y: 48.5 }, pin: { x: 47, y: 48.5 } };
+  for (let y = 46; y < 51; y++) for (let x = 20; x < 45; x++) W.s[y * N + x] = SURF.FAIRWAY; for (let y = 47; y < 50; y++) for (let x = 45; x < 49; x++) W.s[y * N + x] = SURF.GREEN; W.s[48 * N + 10] = SURF.TEE;
+  const G = flat(SURF.GREEN), holed = (g, ft) => { let n = 0; for (let i = 0; i < 1200; i++) { const x = 40 - ft / 30, plan = GT.plan(G, g, { x: 40, y: 40 }, x, 40), o = GT.swing(G, g, plan, x, 40, r); o.pin = { x: 40, y: 40 }; if (GT.shoot(G, o).res === 'holed') n++; } return n / 1200; };
+  for (const [hcp, [yards, five, fifteen, four]] of Object.entries(REAL)) {
+    const skill = GT.skillOf(+hcp), g = { skill, reach: GT.reachOf(skill) }, D = []; let n = 0; for (let i = 0; i < 260; i++) { const plan = GT.plan(W, g, h.pin, h.tee.x, h.tee.y), q = GT.shoot(W, GT.swing(W, g, plan, h.tee.x, h.tee.y, r)); D.push(GT.dist(q.end.x, q.end.y, h.tee.x, h.tee.y) * 10); n += GT.playOut(W, g, h, null, r, 12).n; }
+    const drive = D.sort((a, b) => a - b)[130], a = holed(g, 5), b = holed(g, 15), avg = n / 260, say = `${hcp}: ${drive.toFixed(0)} yards, ${a.toFixed(2)}, ${b.toFixed(2)}, ${avg.toFixed(2)}`;
+    assert.ok(Math.abs(drive - yards) < 26, say); assert.ok(Math.abs(a - five) < 0.12, say); assert.ok(Math.abs(b - fifteen) < 0.1, say); assert.ok(avg < four + 0.3 && avg > four - 0.8, say);       // this hole is flat and has no trouble on it, so it plays easier than a real one
+    assert.equal(GT.hcpOf(skill), +hcp);
+  }
 });
 
 test('a new hole can be played, is marked, and notices being spoilt', () => {

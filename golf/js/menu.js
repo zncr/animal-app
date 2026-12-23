@@ -43,7 +43,7 @@
   }
 
   /* ---------- a new club ---------- */
-  function fresh() { nu = { name: GT.R.pick(['Bogey Park', 'Mulligan Hill', 'Duffers’ End', 'Lower Shank', 'Great Slicing', 'Nether Wallop Links', 'Much Hacking', 'Little Divot']), biome: 'park', seed: GT.R.int(1, 99999), diff: 1, mode: 'career', code: null, me: Object.assign({ name: 'Sam', clubs: 0 }, GT.randomLook ? GT.randomLook(GT.R) : {}) }; const old = GT.settings && GT.settings.me; if (old) Object.assign(nu.me, old); form(); }
+  function fresh() { nu = { name: GT.R.pick(['Bogey Park', 'Mulligan Hill', 'Duffers’ End', 'Lower Shank', 'Great Slicing', 'Nether Wallop Links', 'Much Hacking', 'Little Divot']), biome: 'park', seed: GT.R.int(1, 99999), diff: 1, mode: 'career', code: null, club: GT.R.pick([{ a: '#0f7c78', b: '#ffd23f' }, { a: '#1f5fa8', b: '#f4f1e8' }, { a: '#c4334a', b: '#ffd23f' }, { a: '#24356b', b: '#ff9d2e' }, { a: '#1f5a34', b: '#ff8fab' }, { a: '#7a2f8f', b: '#ffd23f' }].map(q => ({ ...q, badge: GT.R.int(0, 7) }))), me: Object.assign({ name: 'Sam', clubs: 0 }, GT.randomLook ? GT.randomLook(GT.R) : {}) }; const old = GT.settings && GT.settings.me; if (old) Object.assign(nu.me, old); form(); }
   function form() {
     const B = GT.BIOMES[nu.biome]; el.className = 'form';
     el.innerHTML = `<div class="found"><header><button data-m="home" aria-label="Back">${icon('back')}</button><h2>Start a new club</h2></header><div class="cols">
@@ -51,8 +51,8 @@
         <div class="wrap">${nu.code ? '<button class="small" data-m="nocode">Use a fresh field instead</button>' : `<button class="small" data-m="reroll">${icon('turn')}Another field</button><label for="nSeed" style="display:flex;gap:8px;align-items:center">Field number<input id="nSeed" type="number" min="1" max="999999" value="${nu.seed}" style="width:120px"></label><button class="small" data-m="code">I have a course code</button>`}</div></section>
       <section><label for="nName">Club name</label><input id="nName" type="text" maxlength="24" value="${safe(nu.name)}" autocomplete="off" spellcheck="false">
         <h3>How to play it</h3><div class="diffs">${GT.DIFFS.map((d, i) => `<button data-m="diff" data-v="${i}" aria-pressed="${nu.mode === 'career' && nu.diff === i}">${d.name}</button>`).join('')}</div><button data-m="sandbox" class="small" aria-pressed="${nu.mode === 'sandbox'}" style="${nu.mode === 'sandbox' ? 'background:var(--sun)' : ''}">Sandbox</button><p>${nu.mode === 'sandbox' ? 'Unlimited money and everything unlocked. Nothing to win and nothing to lose.' : GT.DIFFS[nu.diff].line + ` You start with ${GT.money(GT.DIFFS[nu.diff].money)}.`}</p>
-        <h3>You</h3><div id="nDress"></div></section></div><div class="foot"><p class="dim">Saved as you go.</p><button class="main" data-m="start">${nu.mode === 'sandbox' ? 'Start building' : 'Sign for the keys'}</button></div></div>`;
-    preview(); GT.dressUp($('nDress'), nu.me);
+        <h3>Club colours</h3><div id="nClub"></div><h3>You</h3><div id="nDress"></div></section></div><div class="foot"><p class="dim">Saved as you go.</p><button class="main" data-m="start">${nu.mode === 'sandbox' ? 'Start building' : 'Sign for the keys'}</button></div></div>`;
+    preview(); GT.dressClub($('nClub'), nu.club); GT.dressUp($('nDress'), nu.me);
   }
   let site = null, siteKey = '';
   function preview() {
@@ -69,6 +69,13 @@
 
   /* ---------- making your golfer ---------- */
   const SHIRT = ['#ff5a4f', '#ffd23f', '#0f7c78', '#2f86d1', '#ff8fab', '#7a3fc4', '#4fb34a', '#f47a00', '#ffffff', '#1c2b33'], LEGS = ['#f4f1e8', '#1c3f5e', '#c9a06a', '#4a4f55', '#d43c2f', '#6fb7a5', '#e8b7d0', '#7a5230'];
+  // Choosing the club's colours and badge. L is changed in place; done() runs after every change.
+  const PAINTS = ['#0f7c78', '#1f5fa8', '#24356b', '#7a2f8f', '#c4334a', '#ff5a4f', '#ff9d2e', '#ffd23f', '#3f9b46', '#1f5a34', '#8a5f3a', '#ff8fab', '#7cc4e8', '#f4f1e8', '#5f6f79', '#1c2b33'], PAINTNAMES = ['Teal', 'Blue', 'Navy', 'Purple', 'Claret', 'Coral', 'Orange', 'Yellow', 'Green', 'Dark green', 'Brown', 'Pink', 'Sky', 'Cream', 'Grey', 'Black'];
+  GT.dressClub = function (box, L, done) {
+    const dots = (k, name) => `<div class="look"><span>${name}</span><span class="sw">${PAINTS.map((c, i) => `<button type="button" data-c="${k}" data-v="${c}" aria-pressed="${L[k] === c}" aria-label="${PAINTNAMES[i]}" title="${PAINTNAMES[i]}" style="background:${c}"></button>`).join('')}</span></div>`;
+    const draw = () => { box.innerHTML = `<div class="crest"><canvas width="220" height="240" aria-hidden="true"></canvas><div>${dots('a', 'Main colour')}${dots('b', 'Second colour')}<div class="look"><span>Badge</span><span class="bw">${GT.BADGES.map((n, i) => `<button type="button" data-c="badge" data-v="${i}" aria-pressed="${L.badge === i}" aria-label="${n}" title="${n}"><canvas width="72" height="80"></canvas></button>`).join('')}</span></div></div></div>`; const c = box.querySelector('.crest > canvas'), g = c.getContext('2d'); g.translate(110, 118); GT.drawBadge(g, L, 210); [...box.querySelectorAll('.bw canvas')].forEach((q, i) => { const h = q.getContext('2d'); h.translate(36, 40); GT.drawBadge(h, { a: L.a, b: L.b, badge: i }, 74); }); };
+    box.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; beep('tap'); const k = b.dataset.c; L[k] = k === 'badge' ? +b.dataset.v : b.dataset.v; draw(); const f = [...box.querySelectorAll('[data-c]')].find(q => q.dataset.c === k && q.dataset.v === b.dataset.v); if (f) f.focus({ preventScroll: true }); if (done) done(L); }; draw();
+  };
   GT.dressUp = function (box, me) {
     const wrap = (v, n) => (v + n) % n, PICK = [['skin', 'Skin', 6], ['hair', 'Hair colour', 7], ['style', 'Hair', 6], ['hat', 'Hat', 5], ['pattern', 'Jumper', 4]], id = 'd' + (box.id || 'x');
     box.innerHTML = `<div class="dress"><canvas width="396" height="528" role="img" aria-label="Your golfer"></canvas><div class="picks"><input type="text" maxlength="18" aria-label="Your name" id="${id}name" value="${safe(me.name)}" autocomplete="off" spellcheck="false">${PICK.map(p => `<div class="pick"><button data-d="${p[0]}" data-n="-1" aria-label="Previous ${p[1].toLowerCase()}">${icon('back')}</button><span>${p[1]}</span><button data-d="${p[0]}" data-n="1" aria-label="Next ${p[1].toLowerCase()}"><svg class="ic" viewBox="0 0 32 32" style="transform:scaleX(-1)">${icon('back').replace(/<\/?svg[^>]*>/g, '')}</svg></button></div>`).join('')}</div></div>
@@ -93,8 +100,12 @@
   M.settings = function () {
     const s = GT.settings || {}; GT.modal(`<header><h2>Settings</h2><button data-x aria-label="Close">${icon('close')}</button></header><div class="body">
       <div class="split"><b>Sound</b><span class="seg"><button data-s="sound" data-v="1" aria-pressed="${s.sound !== false}">On</button><button data-s="sound" data-v="" aria-pressed="${s.sound === false}">Off</button></span></div><div><label for="sVol">Volume</label><input id="sVol" type="range" min="0" max="1" step="0.05" value="${s.volume === undefined ? 0.7 : s.volume}"></div>
-      <div class="split"><b>Money sign</b><span class="seg">${['$', '£', '€'].map(c => `<button data-s="currency" data-v="${c}" aria-pressed="${GT.currency === c}">${c}</button>`).join('')}</span></div><div class="split"><span><b>Moving clouds and camera glides</b></span><span class="seg"><button data-s="motion" data-v="1" aria-pressed="${s.motion !== false}">On</button><button data-s="motion" data-v="" aria-pressed="${s.motion === false}">Off</button></span></div></div>`, box => {
-      box.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; const k = b.dataset.s, v = k === 'currency' ? b.dataset.v : !!b.dataset.v; GT.settings[k] = v; if (k === 'currency') GT.currency = v; for (const q of box.querySelectorAll(`[data-s="${k}"]`)) q.setAttribute('aria-pressed', q === b); done(); }); box.querySelector('#sVol').oninput = e => { GT.settings.volume = +e.target.value; done(); };
+      <div class="split"><b>Money sign</b><span class="seg">${['$', '£', '€'].map(c => `<button data-s="currency" data-v="${c}" aria-pressed="${GT.currency === c}">${c}</button>`).join('')}</span></div><div class="split"><span><b>Moving clouds and camera glides</b></span><span class="seg"><button data-s="motion" data-v="1" aria-pressed="${s.motion !== false}">On</button><button data-s="motion" data-v="" aria-pressed="${s.motion === false}">Off</button></span></div>
+      <div class="split"><span><b>Your swing</b><small class="dim" style="display:block">How fast the marker moves, and how much it forgives.</small></span><span class="seg">${[['easy', 'Easy'], ['normal', 'Normal'], ['tough', 'Tough']].map(q => `<button data-s="swing" data-v="${q[0]}" aria-pressed="${(s.swing || 'normal') === q[0]}">${q[1]}</button>`).join('')}</span></div>
+      <div class="split"><span><b>Distances</b></span><span class="seg">${[['yd', 'Yards'], ['m', 'Metres']].map(q => `<button data-s="units" data-v="${q[0]}" aria-pressed="${(s.units || 'yd') === q[0]}">${q[1]}</button>`).join('')}</span></div>
+      <div class="split"><span><b>Advice from Morag</b><small class="dim" style="display:block">She speaks up when something needs you.</small></span><span class="seg"><button data-s="advice" data-v="1" aria-pressed="${s.advice !== false}">On</button><button data-s="advice" data-v="" aria-pressed="${s.advice === false}">Off</button></span></div>
+      <div class="split"><span><b>Picture detail</b><small class="dim" style="display:block">Automatic drops effects only when the game slows down.</small></span><span class="seg">${[['auto', 'Auto'], ['high', 'High'], ['low', 'Low']].map(q => `<button data-s="detail" data-v="${q[0]}" aria-pressed="${(s.detail || 'auto') === q[0]}">${q[1]}</button>`).join('')}</span></div></div>`, box => {
+      box.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; const k = b.dataset.s, v = ['currency', 'detail', 'swing', 'units'].includes(k) ? b.dataset.v : !!b.dataset.v; GT.settings[k] = v; if (k === 'currency') GT.currency = v; for (const q of box.querySelectorAll(`[data-s="${k}"]`)) q.setAttribute('aria-pressed', q === b); done(); }); box.querySelector('#sVol').oninput = e => { GT.settings.volume = +e.target.value; done(); };
     }); const done = () => { if (GT.saveSettings) GT.saveSettings(); if (GT.sound && GT.sound.set) GT.sound.set(GT.settings.sound !== false, GT.settings.volume); GT.emit('settings'); };
   };
 
@@ -107,7 +118,7 @@
   });
   el.addEventListener('change', e => { if (e.target.id === 'nSeed') { nu.seed = GT.clamp(Math.round(+e.target.value) || 1, 1, 999999); const n = $('nName'); nu.name = GT.cleanName(n.value).trim() || nu.name; form(); } });
   function start() {
-    const o = nu, code = o.code; GT.lock = 0; GT.follow = null; const S = GT.newGame({ name: o.name, biome: code ? code.biome : o.biome, seed: o.seed, diff: o.diff, mode: o.mode, me: o.me });
+    const o = nu, code = o.code; GT.lock = 0; GT.follow = null; const S = GT.newGame({ name: o.name, biome: code ? code.biome : o.biome, seed: o.seed, diff: o.diff, mode: o.mode, me: o.me, club: o.club });
     if (code) { code.name = o.name; S.sites[0] = code; if (S.mode === 'career') S.flags.fromCode = true; GT.enter(0); } M.hide(); if (S.mode === 'career' && !code) GT.guide.start(); GT.begin(true); beep('star');
   }
   let t = 0; M.tick = dt => { if (!M.on || (GT.settings && GT.settings.motion === false)) return; t += dt; if (t > 13) { t = 0; aim(); } };

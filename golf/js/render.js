@@ -1827,7 +1827,10 @@
             best = q;
           }
         }
-        if (!best) break;
+        if (!best) {
+          hurry = Math.min(hurry, 1); // all done, so back to a little work a frame
+          break;
+        }
         job = { it: build(W, vw.r, best.id, want, false), r: vw.r, W, style, x: best.id % NC, y: (best.id / NC) | 0 };
       }
       if (job.r !== vw.r || job.W !== W || job.style !== style) {

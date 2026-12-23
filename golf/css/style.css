@@ -117,7 +117,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 
 /* ---------- title screen ---------- */
 #title { position: fixed; inset: 0; z-index: 20; overflow: auto; display: grid; padding: calc(16px + var(--pt)) calc(max(4vw, 16px) + var(--pr)) calc(16px + var(--pb)) calc(max(4vw, 16px) + var(--pl)); align-items: center; }
-#title .sale { position: relative; width: min(430px, 100%); margin-bottom: 84px; } #title .sale::before { content: ""; position: absolute; z-index: -1; top: -22px; bottom: -100vh; left: 30px; width: 22px; background: linear-gradient(90deg, #d79a5e 0 7px, #a9693a 7px 100%); border: 2px solid var(--ink); border-radius: 5px 5px 0 0; }
+#title .sale { position: relative; width: min(430px, 100%); margin-bottom: 84px; } #title .sale::before { content: ""; position: absolute; z-index: -1; top: -22px; bottom: calc(-1 * var(--post, 84px)); left: 30px; width: 22px; background: linear-gradient(90deg, #d79a5e 0 7px, #a9693a 7px 100%); border: 2px solid var(--ink); border-radius: 5px 5px 0 0; }
 #title .board { background: var(--paper); border: 3px solid var(--ink); border-radius: 10px; overflow: hidden; box-shadow: 8px 10px 0 rgba(16, 40, 48, .28); transform: rotate(-1.200deg); } #title .board > header { background: var(--coral); color: #fff; padding: 20px 24px 14px; } #title h1 { font: 800 clamp(52px, 11vw, 76px)/.86 var(--head); letter-spacing: -.02em; } #title .board > header p { font: 700 17px/1.25 var(--head); margin-top: 10px; }
 #title .board > div { padding: 16px 18px 18px; display: grid; gap: 9px; } #title .board button { width: 100%; justify-content: flex-start; text-align: left; } #title .board button small { font-family: var(--text); font-weight: 700; display: block; margin-top: 2px; } #title .board .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #title .board .row button { justify-content: center; }
 #title .agent { position: absolute; left: 60px; top: 100%; margin-top: 12px; background: var(--sun); border: 3px solid var(--ink); border-radius: 8px; padding: 6px 16px; font: 700 15px/1.2 var(--head); transform: rotate(1.500deg); }
@@ -144,7 +144,6 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
   #title { padding-inline: 14px; } #title .sale { justify-self: center; } .lands { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #coach { left: 4px; bottom: calc(76px + var(--pb)); width: calc(100vw - 12px); } #coach canvas { width: 74px; height: 102px; } .tray-open #coach { bottom: auto; top: calc(104px + var(--pt)); width: calc(100vw - 64px); left: 6px; } .tray-open #coach canvas, .tray-open #coach h3 { display: none; } .tray-open #coach .say { padding: 8px 12px; border-radius: 14px; } .tray-open #coach .say p { font-size: 14px; }
 }
-@media (max-height: 520px) { #tray .does p { flex-basis: 120px; } #panel { top: 8px; bottom: 8px; height: auto; } #side { grid-auto-flow: column; top: auto; bottom: 92px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* pieces for pros, the shop, prices and the club's colours */
@@ -171,3 +170,16 @@ button.main small, .list button.main small { color: #fff; opacity: .95; }
 #tray .seg { flex: none; }
 #tray .seg button { padding-inline: 10px; } @media (max-width: 480px) { #tray .seg button { padding-inline: 9px; font-size: 15px; } }
 .split .seg { flex: none; } .crest .bw button[aria-pressed=true] { background: var(--sun); }
+/* A short window: Morag takes less room above the tray. */
+@media (max-height: 700px) and (min-width: 761px) { .tray-open #coach { width: min(560px, calc(100vw - 20px)); } .tray-open #coach h3 { display: none; } .tray-open #coach .say p { font-size: 15px; } }
+/* A phone held sideways: the tray and the main buttons go down the left, so that the course keeps the middle. */
+@media (max-height: 520px) and (min-width: 560px) {
+  #top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } #tClock { grid-column: auto; order: 0; } #tClub { max-width: 100%; }
+  #bar { left: calc(8px + var(--pl)); right: auto; transform: none; bottom: calc(8px + var(--pb)); gap: 4px; } #bar button { flex: none; width: 66px; height: 56px; font-size: 13px; padding: 4px 2px 2px; border-radius: 13px; } #bar button[aria-pressed=true] { padding-top: 6px; } #bar .ic { width: 25px; height: 25px; }
+  #side { grid-auto-flow: column; top: auto; bottom: calc(8px + var(--pb)); right: calc(8px + var(--pr)); } #side .pop { right: 0; bottom: 52px; }
+  #tray { left: calc(8px + var(--pl)); transform: none; top: calc(72px + var(--pt)); bottom: calc(8px + var(--pb)); width: 336px; overflow-y: auto; } #tray .tabs { position: sticky; top: 0; z-index: 1; gap: 2px; padding: 5px 4px 0; } #tray .tabs button { padding: 4px 2px; font-size: 12px; letter-spacing: -.02em; flex: 1 1 auto; } #tray .tabs .x { flex: none; padding: 0 2px; } #tray .does p { flex-basis: 120px; font-size: 14px; }
+  .tray-open #bar { display: none; } .tray-open #toasts { left: calc(352px + var(--pl)); } .tray-open #tip { left: calc(50% + 172px); max-width: calc(100vw - 380px); border-radius: 14px; }
+  #panel, .phone #panel { left: auto; right: calc(8px + var(--pr)); top: calc(8px + var(--pt)); bottom: calc(8px + var(--pb)); width: min(392px, 52vw); height: auto; }
+  #coach { left: calc(8px + var(--pl)); bottom: calc(72px + var(--pb)); width: 400px; } #coach canvas { width: 74px; height: 102px; } #coach .say { padding: 8px 12px; gap: 5px; } #coach .say p { font-size: 14px; }
+  .tray-open #coach { left: calc(352px + var(--pl)); top: calc(72px + var(--pt)); bottom: auto; width: min(400px, calc(100vw - 366px)); } .tray-open #coach canvas, .tray-open #coach h3 { display: none; } .tray-open #coach .say { border-radius: 14px; }
+}

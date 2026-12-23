@@ -63,10 +63,14 @@
       for (let j = 0; j < 16; j++) { const a = ang + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * Math.PI / 8, q = GT.shapeHole(hole.shape, x, y, a, T.flip); if (![q.tee, q.pin].every(u => GT.inside(u.x, u.y) && GT.owned(W, u.x, u.y))) continue; const p = GT.planHole(W, q); if (!p.wrong.length) { best = { x, y, a }; break; } } if (best) break; }
     if (best) { T.ang = best.a; carry(best); }
   }
-  // Move the camera so the whole hole can be seen above the tray.
+  // The part of the screen that the tray leaves free. It lies along the bottom, or down the left on a phone held sideways.
+  function free() {
+    const V = GT.view, r = $('tray').getBoundingClientRect(), side = r.width && r.right < V.w * 0.6; return side ? { l: r.right, r: V.w, t: 60, b: V.h - 50 } : { l: 0, r: V.w - 50, t: Math.min(110, V.h * 0.15), b: r.height ? Math.max(r.top, V.h * 0.4) : V.h * 0.6 };
+  }
+  // Move the camera so the whole hole can be seen beside or above the tray.
   function inView() {
-    const V = GT.view, a = GT.toScreen(hole.tee.x, hole.tee.y), b = GT.toScreen(hole.pin.x, hole.pin.y), room = V.h * 0.3, z = GT.clamp(Math.min((V.w - 90) / (Math.abs(a.x - b.x) / V.z + 1), room / (Math.abs(a.y - b.y) / V.z + 1)), GT.MIN_ZOOM, 0.7);
-    const m = { x: (hole.tee.x + hole.pin.x) / 2, y: (hole.tee.y + hole.pin.y) / 2 }, u = GT.fromScreen(V.w / 2, V.h * 0.5), v = GT.fromScreen(V.w / 2, V.h * 0.68), k = V.z / z; GT.look(m.x + (u && v ? (v.x - u.x) * k : 0), m.y + (u && v ? (v.y - u.y) * k : 0), z, 450);
+    const V = GT.view, F = free(), a = GT.toScreen(hole.tee.x, hole.tee.y), b = GT.toScreen(hole.pin.x, hole.pin.y), z = GT.clamp(Math.min((F.r - F.l - 50) / (Math.abs(a.x - b.x) / V.z + 1), (F.b - F.t - 90) / (Math.abs(a.y - b.y) / V.z + 1)), GT.MIN_ZOOM, 0.7);
+    const m = { x: (hole.tee.x + hole.pin.x) / 2, y: (hole.tee.y + hole.pin.y) / 2 }, u = GT.fromScreen(V.w / 2, V.h / 2), v = GT.fromScreen(V.w - (F.l + F.r) / 2, V.h - (F.t + F.b) / 2), k = V.z / z; GT.look(m.x + (u && v ? (v.x - u.x) * k : 0), m.y + (u && v ? (v.y - u.y) * k : 0), z, 450);
   }
   function carry(p) { hole.mid = { x: p.x, y: p.y }; Object.assign(hole, GT.shapeHole(hole.shape, p.x, p.y, T.ang, T.flip)); replan(); }
   // Turn or mirror the hole being placed, about its own middle.
@@ -208,7 +212,7 @@
     beep('tap'); const n = +v; msg = null;
     if (a === 'par') { T.par = n; draw(); return; } if (a === 'spin' || a === 'flip') { spin(a === 'spin' ? Math.PI / 8 : 0, a === 'flip'); ghost(); draw(); return; }
     if (a === 'shape') {
-      hole = { shape: GT.SHAPES.find(q => q.key === v), float: true, bends: [] }; const c = GT.fromScreen(GT.view.w / 2, GT.view.h * 0.42) || { x: GT.view.x, y: GT.view.y }, z = 0.62; if (!matchMedia('(pointer: coarse)').matches && GT.view.z > z) GT.look(c.x, c.y, z, 400);
+      hole = { shape: GT.SHAPES.find(q => q.key === v), float: true, bends: [] }; const F = free(), c = GT.fromScreen((F.l + F.r) / 2, (F.t + F.b) / 2) || { x: GT.view.x, y: GT.view.y }, z = 0.62; if (!matchMedia('(pointer: coarse)').matches && GT.view.z > z) GT.look(c.x, c.y, z, 400);
       carry(c); if (matchMedia('(pointer: coarse)').matches) { hole.float = false; if (GT.view.h > GT.view.w) { const u = GT.fromScreen(GT.view.w / 2, GT.view.h * 0.3), d = GT.fromScreen(GT.view.w / 2, GT.view.h * 0.6); if (u && d) { T.ang = Math.atan2(u.y - d.y, u.x - d.x); carry(c); } } settle(c); inView(); } ghost(); draw(); return;
     }
     if (a === 'shut') T.close(); else if (a === 'tab') { T.tab = v; clear(); draw(); GT.emit('tab', v); }

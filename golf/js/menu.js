@@ -29,6 +29,9 @@
   M.show = async function () {
     M.on = true; if (GT.play && GT.play.on) GT.play.stop(); GT.follow = null; $('hud').hidden = true; GT.panels.close(); GT.tools.close(); GT.guide.hide(); if (!GT.S || !GT.S.demo) demo(); main(); el.hidden = false; await list(); if (M.on && !nu) main();
   };
+  // The signpost reaches the bottom of the window, and no further.
+  const post = () => { const q = el.querySelector('.sale'); if (q) el.style.setProperty('--post', Math.max(60, innerHeight - q.offsetTop - q.offsetHeight) + 'px'); };
+  addEventListener('resize', post);
   M.hide = () => { M.on = false; nu = null; el.hidden = true; el.innerHTML = ''; $('hud').hidden = false; };
   async function list() { try { saves = GT.saves ? await GT.saves.list() : []; } catch (e) { saves = []; } }
   GT.on('saves', async () => { if (!M.on) return; await list(); if (M.on && !nu) main(); });
@@ -39,7 +42,7 @@
       ${s ? `<button class="main" data-m="go" data-v="${safe(s.id)}">${icon('one')}<span>Carry on at ${safe(s.name)}<small>${about(s)}</small></span></button>` : ''}
       <button class="${s ? '' : 'main'}" data-m="new">${icon('land')}<span>Start a new club<small>A career, or a sandbox with no limits</small></span></button>
       ${saves.length > 1 ? `<button data-m="saves">${icon('book')}<span>Your other clubs<small>${GT.plural(saves.length, 'save')}</small></span></button>` : saves.length ? `<button data-m="saves">${icon('book')}<span>Your clubs</span></button>` : ''}
-      <div class="row"><button data-m="help">How to play</button><button data-m="set">Settings</button></div></div></div><p class="agent">Divot &amp; Daughters, estate agents</p></div>`;
+      <div class="row"><button data-m="help">How to play</button><button data-m="set">Settings</button></div></div></div><p class="agent">Divot &amp; Daughters, estate agents</p></div>`; post();
   }
 
   /* ---------- a new club ---------- */

@@ -88,7 +88,7 @@
   // need: which want it meets (food, drink, toilet, rest, shop). pull: how many extra people a day it brings in. star: rating needed to build it.
   // take: what one customer spends before the price setting. look: effect on the view for each hole nearby.
   GT.BUILDS = {
-    club: { name: 'Clubhouse', w: 5, d: 4, cost: [0, 14000, 42000, 120000], keep: [20, 60, 150, 340], names: ['Old shed', 'Clubhouse', 'Pavilion', 'Grand clubhouse'], star: [1, 1, 2, 4], need: ['food', 'drink', 'toilet'], take: [4, 7, 11, 18], look: 1, only: 1, line: 'Where everyone starts and ends. It grows with the club.' },
+    club: { name: 'Clubhouse', w: 5, d: 4, cost: [0, 14000, 36000, 105000], keep: [20, 60, 150, 340], names: ['Old shed', 'Clubhouse', 'Pavilion', 'Grand clubhouse'], star: [1, 1, 2, 4], need: ['food', 'drink', 'toilet'], take: [4, 7, 11, 18], look: 1, only: 1, line: 'Where everyone starts and ends. It grows with the club.' },
     snack: { name: 'Snack bar', w: 2, d: 1, cost: [2600], keep: [25], star: [1], need: ['food', 'drink'], take: [6], look: -0.2, line: 'Sausage rolls and lemonade. Put one halfway round.' },
     toilet: { name: 'Toilets', w: 1, d: 1, cost: [1200], keep: [10], star: [1], need: ['toilet'], take: [0], look: -0.4, line: 'Nobody praises them. Everybody notices when there are none.' },
     bench: { name: 'Bench', w: 1, d: 1, cost: [180], keep: [0], star: [1], need: ['rest'], take: [0], look: 0.3, line: 'A sit down by the next tee makes waiting easier.' },

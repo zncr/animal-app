@@ -38,7 +38,7 @@
   const grassOf = W => (GT.courseCondition ? GT.courseCondition(W) : 0.9);
 
   /* ---------- what it is worth ---------- */
-  const STAR_WORTH = [1, 1.08, 1.17, 1.3, 1.46];
+  const STAR_WORTH = [1, 1.12, 1.32, 1.55, 1.75];
   // What golfers think one hole is worth: good holes, green grass, stars and a good name all add to it.
   GT.feeFair = function (W) {
     const all = GT.courseMarks(W).all,
@@ -126,7 +126,7 @@
       [1.02, ''],
       [1.32, 'Everyone wants to be up a mountain in summer.'],
       [1.06, 'The autumn colours bring people up the mountain.'],
-      [0.2, 'Winter snow shuts most of the mountain.'],
+      [0.3, 'Winter snow shuts most of the mountain.'],
     ],
   };
   const yearly = W => YEAR[W.biome][GT.season()][0];

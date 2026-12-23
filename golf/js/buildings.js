@@ -1951,7 +1951,7 @@
       eaves(c, L, H);
       if (mid) {
         door(c, L / 2 - 14, 28, 42, roof, { two: 1, glass: 1 });
-        if (!two) sign(c, 'RANGE', L / 2 - 26, -H + 9, 52, 9, roof, ink);
+        if (!two) sign(c, 'RANGE', L / 2 - 26, -H + 13, 52, 9, roof, ink);
       } else for (const x of [0.14, 0.56]) win(c, L * x, -17, 26, 19, { bars: 0, frame: roof });
     };
     return {
@@ -1992,7 +1992,8 @@
       },
       live: (c, K, t, env) => {
         if (!env.icon)
-          for (let i = 0; i < 2; i++) if (!(((env.taken || 0) >> (k * 2 + i)) & 1)) hitter(c, K, a0 + (i + 0.5) * step, b0, 0, k * 2 + i, t, env);
+          for (let i = 0; i < 2; i++)
+            if (!(((env.taken || 0) >> (k * 2 + i)) & 1)) hitter(c, K, a0 + (i + 0.5) * step, b0, 0, k * 2 + i, t, env, lvl > 0 && K.e < 2);
       },
       over: lvl
         ? K => {
@@ -2022,16 +2023,17 @@
     };
   }
   // Somebody practising, and the ball sailing out over the grass.
-  function hitter(c, K, a, b0, z, i, t, env) {
+  // walled: the wall behind the mats stands between them and us, so only the ball shows, once it has cleared the roof.
+  function hitter(c, K, a, b0, z, i, t, env, walled) {
     if (!env.open || (i * 7 + env.day) % 5 === 0) return;
     const T0 = 4.2 + i * 0.37,
       q = env.still ? 2 : (t + i * 1.7) % T0,
       pose = q < 0.7 ? 'swing' : 'aim',
       [x, y] = K.at(a, b0 + 0.36, z),
       sp = art.personSprite(HITTERS[(i + env.day) % 6], 38, K.yaw(0, -1), pose, q, {}, env.step);
-    c.drawImage(sp.img, x + sp.x, y + sp.y, sp.w, sp.h);
+    if (!walled) c.drawImage(sp.img, x + sp.x, y + sp.y, sp.w, sp.h);
     const f = (q - 0.4) / 2.2;
-    if (f <= 0 || f >= 1) return;
+    if (f <= (walled ? 0.16 : 0) || f >= 1) return;
     const far = 7 + ((i * 5 + Math.floor((t + i * 1.7) / T0) * 3) % 9),
       p = K.at(a + (((i * 3 + Math.floor(t / T0)) % 5) - 2) * 0.4 * f, b0 - Math.min(far, b0 - 1) * f, z + 0.1 + Math.sin(f * Math.PI) * 2.6);
     oval(c, p[0], p[1], 2, 2, '#ffffff');

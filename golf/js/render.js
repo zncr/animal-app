@@ -296,7 +296,7 @@
     ['WATER', WATER],
   ])
     KIND[SURF[s]] = k;
-  const UNDER = { bench: -1, sprink: -1, shed: BARE, range: FAIR, putt: -1 }; // what the ground is like round a building; -1 is what grows there anyway
+  const UNDER = { bench: -1, sprink: -1, shed: BARE, range: FAIR, putt: -1, phone: -1, oak: -1, arch: -1, falls: -1, castle: -1, balloon: FAIR }; // what the ground is like round a building; -1 is what grows there anyway
   const LOOKS = {
     park: {
       bare: '#cda873',
@@ -399,6 +399,7 @@
     if (key === palKey) return;
     palKey = key;
     art.snowy = settled === 2;
+    art.season = season;
     const B = LOOKS[biome] || LOOKS.park,
       dry = biome === 'desert',
       deepSnow = settled === 2;
@@ -2323,7 +2324,7 @@
       X = (q.u0 - q.v0) * HX,
       Y = (q.u0 + q.v0) * HY - q.h * HZ,
       cut = hiddenBy(q.u1, q.v1, q.h, r),
-      solids = SOLID[b.type];
+      solids = plan.casts || SOLID[b.type];
     plan.parts.forEach((P, i) => {
       const a = K0.view(P.box[0], P.box[1]),
         c = K0.view(P.box[2], P.box[3]),
@@ -2352,7 +2353,18 @@
         casters.push({ u: (u0 + u1) / 2, v: (v0 + v1) / 2, box: [u0 + m, v0 + m, u1 - m, v1 - m], h: q.h, H: P.tall * 40 * 0.72, need: P.need, b });
       }
     });
-    if (solids) {
+    // Some give their own shadows: {box: [a0, b0, a1, b1], z (how far off the ground it starts), H} or, for something round, {at: [a, b], R, H}.
+    if (plan.casts) {
+      for (const s of plan.casts) {
+        const g = s.at ? [...s.at, ...s.at] : s.box,
+          a = K0.view(g[0], g[1]),
+          c = K0.view(g[2], g[3]),
+          B = [q.u0 + Math.min(a[0], c[0]), q.v0 + Math.min(a[1], c[1]), q.u0 + Math.max(a[0], c[0]), q.v0 + Math.max(a[1], c[1])],
+          u = (B[0] + B[2]) / 2,
+          v = (B[1] + B[3]) / 2;
+        casters.push(s.at ? { u, v, x: (u - v) * HX, y: (u + v) * HY - q.h * HZ, tree: OBJ.OAK, H: s.H, R: s.R } : { u, v, box: B, h: q.h, H: s.H, z: s.z || 0 });
+      }
+    } else if (solids) {
       const s = solids[Math.min(b.lvl || 0, solids.length - 1)],
         a = K0.view(s[0], s[1]),
         c = K0.view(s[2], s[3]),
@@ -2375,7 +2387,10 @@
           [u1, v1],
           [u0, v1],
         ].map(p => [(p[0] - p[1]) * HX, (p[0] + p[1]) * HY - q.h * HZ]),
-        all = P.concat(P.map(p => [p[0] + dx, p[1] + dy])).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+        z = (q.z || 0) / q.H,
+        all = P.map(p => [p[0] + dx * z, p[1] + dy * z])
+          .concat(P.map(p => [p[0] + dx, p[1] + dy]))
+          .sort((a, b) => a[0] - b[0] || a[1] - b[1]),
         half = L => {
           const H = [];
           for (const p of L) {
@@ -3682,10 +3697,16 @@
     for (const q of night) {
       if (q.P.draw) put(partPic(q, 'g'), q.x, q.y, 1, 0);
       if (q.P.over) put(partPic(q, 'q'), q.x, q.y, 1, 0);
+      if (!q.P.night) continue;
+      c.save();
+      c.translate(q.x, q.y);
+      c.globalAlpha = 1;
+      q.P.night(c, q.K, clock + q.b.id * 1.7, env);
+      c.restore();
     }
     // Pools of warm light by the doors.
     for (const b of W.builds) {
-      if (b.type === 'bench' || b.type === 'sprink' || b.type === 'park' || b.type === 'putt') continue;
+      if (b.type === 'bench' || b.type === 'sprink' || b.type === 'park' || b.type === 'putt' || UNDER[b.type] === -1) continue;
       const p = GT.door ? GT.door(b) : { x: b.x, y: b.y },
         q = onLand(clamp(p.x, 0, N), clamp(p.y, 0, N)),
         s = b.type === 'club' ? 300 + (b.lvl || 0) * 50 : b.type === 'range' ? 380 : 170;

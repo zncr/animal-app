@@ -210,6 +210,7 @@
       ['#d9503f', '#c9433b', '#e2663f'],
     ],
   };
+  art.leafy = { crown, leaves, boughs, LEAF }; // for trees that are drawn elsewhere
   function broad(c, r, v, o, kind) {
     const birch = kind === OBJ.BIRCH,
       cherry = kind === OBJ.CHERRY,
@@ -767,6 +768,13 @@
         [0.05, -0.21, 0.32],
         [0.07, -0.25, 0.02],
       ];
+    } else if (pose === 'photo') {
+      j.hands = [
+        [0.23, -0.1, 0.72],
+        [0.23, 0.1, 0.72],
+      ];
+      j.lean = -0.02;
+      j.item = 'camera';
     } else if (pose === 'work') {
       const p = Math.sin(t * 5);
       j.lean = 0.07;
@@ -1091,6 +1099,10 @@
     if (j.club && (!o.crew || o.crew === 'pro')) club(t, j.club[0], j.club[1], j.putter);
     if (j.bag && o.bag) bag(t, L, up, look);
     if (j.item === 'rake') rake(t, j, f, o.tool);
+    if (j.item === 'camera') {
+      t.box([0.24, -0.1, 0.7], [0.31, 0.1, 0.83], '#3a4250', { bias: 0.12 });
+      t.ball([0.33, 0, 0.765], 0.045, '#8fd3ee', { bias: 0.14 });
+    }
     if (j.item === 'roll') t.rod([0.2, -0.03, j.hands[1][2] + 0.03], [0.22, 0.11, j.hands[1][2] + 0.03], 0.075, '#d98a3d', { bias: 0.1 });
     t.paint(c, px * 0.021);
     if (o.pose === 'sulk') cloudlet(c, px, o.t || 0);
@@ -1264,6 +1276,7 @@
     sit: [1, 9],
     eat: [4, 1.257],
     look: [1, 9],
+    photo: [1, 9],
     work: [6, 1.257],
     drive: [1, 9],
     wave: [6, 0.698],

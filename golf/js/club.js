@@ -298,7 +298,7 @@
       key = [W.id, chargeIn(W), W.fee, W.feeEnd, W.offCut, W.cut, W.ads, W.dues, W.stars, W.rev, GT.openHoles(W).length, live(W)].join();
     if (now && was.key === key && S.played - was.at < 1 && S.played >= was.at) return now;
     was = { key, at: S.played };
-    const none = { golf: 0, member: 0, range: 0, family: 0, lost: 0, why: [] };
+    const none = { golf: 0, member: 0, range: 0, family: 0, lost: 0, marks: 0, why: [] };
     if (live(W)) return (now = { ...none, why: [{ text: `The course is closed to visitors for the ${W.event.name.toLowerCase()}.`, up: false }] });
     const n = GT.openHoles(W).length,
       why = n ? reasons(W) : [],
@@ -315,8 +315,9 @@
         0,
       );
     const mild = Math.min(1.2, of('sky') * of('wind') * of('season') * price.all),
-      pros = n && GT.proDraw ? GT.proDraw(W) * mild * diff : 0;
-    const golf = n ? (82 * by + extra * mild) * diff + pros : 0;
+      pros = n && GT.proDraw ? GT.proDraw(W) * mild * diff : 0,
+      marks = n && GT.markDraw ? GT.markDraw(W) * mild * diff : 0; // people who come to see a landmark
+    const golf = n ? (82 * by + extra * mild) * diff + pros + marks : 0;
     // The driving range and crazy golf live off the club's name, the weather and the weekend, but not off the holes.
     const sky = SKY[GT.sky.kind] || 1,
       fun = (0.7 + W.rep * 0.008) * WEEK[GT.weekday()] * (1 + (W.buzz || 0) + (W.hype || 0)) * diff;
@@ -335,7 +336,8 @@
       busy: price.peak / price.all,
       quiet: price.off / price.all,
       lost: all - all * fit,
-      why: tellWhy(W, why, all - all * fit, n, pros * fit, golf * fit),
+      marks: marks * fit,
+      why: tellWhy(W, why, all - all * fit, n, pros * fit, golf * fit).concat(n && GT.markWhy ? GT.markWhy(W, marks * fit) : []),
     });
   }
   function tellWhy(W, why, lost, n, pros, golf) {
@@ -378,7 +380,7 @@
       own = YEAR[W.biome][GT.season(day)][0] * WEEK[GT.weekday(day)] * price.all,
       diff = GT.DIFFS[GT.S.diff].crowd,
       extra = Object.keys(EXTRA).reduce((a, t) => a + (having(W, t).length ? GT.stat(having(W, t)[0], 'pull') : 0), 0),
-      pros = GT.proDraw ? GT.proDraw(W) : 0,
+      pros = (GT.proDraw ? GT.proDraw(W) : 0) + (GT.markDraw ? GT.markDraw(W) : 0),
       seen = GT.forecast && day > GT.S.day ? GT.forecast(day - GT.S.day).find(q => q.day === day) : null;
     const now = crowd(W),
       fit = now.golf + now.range + now.family > 0 ? 1 - now.lost / (now.golf + now.range + now.family + now.lost) : 1;
@@ -418,7 +420,7 @@
   // People a day, as things stand now.
   GT.crowdToday = W => {
     const c = crowd(W);
-    return { golf: c.golf, member: c.member, range: c.range, family: c.family, lost: c.lost };
+    return { golf: c.golf, member: c.member, range: c.range, family: c.family, lost: c.lost, marks: c.marks };
   };
   // People an hour at this moment.
   GT.demand = function (W) {
@@ -465,6 +467,7 @@
     'The practice green': 'warm',
     'The fountain': 'fount',
     'The statue': 'statue',
+    'The landmarks': 'seePhone seeOak seeArch seeMill seeBalloon seeLight seeCastle seeFalls markHole',
     'The paths': 'nicePath',
     'Playing well': 'ace eagle birdie goodHole par record close longPutt drive',
   };

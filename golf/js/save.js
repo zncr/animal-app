@@ -208,7 +208,7 @@
     const out = []; for (let i = 0; i < text.length; i += 11) { const part = text.slice(i, i + 11), n = [0, 2, 3, 5, 6, 7, 9, 10, 11].indexOf(part.length); if (n < 1) return new Uint8Array(0); let v = 0n; for (const c of part) v = v * 62n + BigInt(DIGITS.indexOf(c)); const b = []; for (let k = 0; k < n; k++) { b.unshift(Number(v & 255n)); v >>= 8n; } out.push(...b); } return Uint8Array.from(out);
   }
   // Codes name a building by its place in this list, so new kinds go at the end and old codes stay readable.
-  const FIRST = ['club', 'snack', 'toilet', 'bench', 'shed', 'sprink', 'shop', 'putt', 'range', 'crazy', 'school', 'buggy', 'cafe', 'park', 'fount', 'statue', 'trolley'];
+  const FIRST = ['club', 'snack', 'toilet', 'bench', 'shed', 'sprink', 'shop', 'putt', 'range', 'crazy', 'school', 'buggy', 'cafe', 'park', 'fount', 'statue', 'trolley'].concat(GT.MARKS || []);
   const TYPES = FIRST.concat(Object.keys(GT.BUILDS).filter(k => !FIRST.includes(k))), LANDS = Object.keys(GT.BIOMES);
   // One course in its smallest form. As with the land, the same code writes C or fills it in.
   function codeCourse(io, C) {

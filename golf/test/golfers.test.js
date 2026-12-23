@@ -52,7 +52,7 @@ test('there are plenty of thoughts, each with a picture the game can draw', () =
     assert.ok(BUBBLES.includes(t.kind), `${k}: ${t.kind}`); assert.ok(t.lines.length, k); lines.push(...t.lines);
   }
   assert.ok(lines.length >= 200, `${lines.length} lines`); assert.equal(new Set(lines).size, lines.length, 'a line is used twice');
-  for (const s of lines) { assert.ok(!/\p{Extended_Pictographic}|!!|[A-Z]{5,}/u.test(s), s); assert.ok(s.length < 130, s); assert.match(s, /[.?]$/); }
+  for (const s of lines.filter(q => !/^\{\w+\}$/.test(q))) { assert.ok(!/\p{Extended_Pictographic}|!!|[A-Z]{5,}/u.test(s), s); assert.ok(s.length < 130, s); assert.match(s, /[.?]$/); }
 });
 
 test('a feeling moves the mood, says why, and is not repeated straight away', () => {

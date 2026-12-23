@@ -107,12 +107,16 @@
     GT.gradeBanks(e, W, low, lvl);
   }
 
+  // Lay a planned hole on the land, inside an edit. It costs nothing by itself, so it can also be tried out on a copy (plans.js).
+  GT.layHole = function (e, W, plan) {
+    for (const i of plan.clear) e.obj(i, 0); gentle(e, W, plan.tiles, SURF.GREEN, 0.1); gentle(e, W, plan.tiles, SURF.TEE, 0); for (const t of plan.tiles) if (!t.bad) { e.surf(t.i, t.s); if (W.o[t.i] && t.s !== SURF.ROUGH) e.obj(t.i, 0); }
+    if (plan.wet.length) flood(e, W, plan);
+  };
   GT.addHole = function (plan, name) {
     if (plan.wrong.length) return { ok: false, why: plan.wrong[0], cost: plan.cost }; let h;
     const r = GT.edit('New hole', (e, W) => {
-      e.pay(plan.cost); if (!GT.can(plan.cost)) return; for (const i of plan.clear) e.obj(i, 0); gentle(e, W, plan.tiles, SURF.GREEN, 0.1); gentle(e, W, plan.tiles, SURF.TEE, 0); for (const t of plan.tiles) if (!t.bad) { e.surf(t.i, t.s); if (W.o[t.i] && t.s !== SURF.ROUGH) e.obj(t.i, 0); }
-      if (plan.wet.length) flood(e, W, plan);
-      h = { id: W.nextId++, name: name || GT.holeName(W), tee: plan.tee, pin: plan.pin, bends: plan.bends, open: true, made: GT.S ? GT.S.day : 0, play: { n: 0, strokes: 0, aces: 0, best: 0, bestBy: '', water: 0 }, rate: null }; W.holes.push(h); GT.freshen(W, h); e.also(() => { W.holes = W.holes.filter(q => q !== h); GT.emit('holes', W); });
+      e.pay(plan.cost); if (!GT.can(plan.cost)) return; GT.layHole(e, W, plan);
+      h = { id: plan.id || W.nextId++, name: name || GT.holeName(W), tee: plan.tee, pin: plan.pin, bends: plan.bends, open: true, made: GT.S ? GT.S.day : 0, play: { n: 0, strokes: 0, aces: 0, best: 0, bestBy: '', water: 0 }, rate: null }; W.holes.push(h); GT.freshen(W, h); e.also(() => { W.holes = W.holes.filter(q => q !== h); GT.emit('holes', W); });
     });
     if (r.ok) { r.hole = h; GT.emit('holes', GT.W); GT.emit('newHole', h); } return r;
   };

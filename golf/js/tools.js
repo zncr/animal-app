@@ -14,7 +14,7 @@
   const SIZES = [1, 2, 4, 7];
   const T = GT.tools = { on: false, tab: 'hole', ground: SURF.FAIRWAY, plant: OBJ.OAK, thick: 0.5, house: 'snack', rot: 0, size: 2, job: null, par: 3, ang: -0.785, flip: false, hill: 'raise', steep: 1, turn: 0 };
   const DIG = ['raise', 'lower', 'flat', 'smooth'], SCALE = { 1: 0.7, 2: 1, 4: 1.4, 7: 1.9 }, digs = () => T.tab === 'hills' && DIG.includes(T.hill), form = () => T.tab === 'hills' ? GT.FORMS.find(f => f.key === T.hill) : null;
-  let hole = null, stroke = null, at = null, msg = null, plot = -1, drawn = '', holdT = 0;
+  let hole = null, stroke = null, at = null, msg = null, plot = -1, drawn = '', holdT = 0, idle = 0;
 
   const undoCount = () => GT.undoCount();
   const say = (text, bad) => { msg = text ? { text, bad: !!bad } : null; draw(); };
@@ -30,12 +30,13 @@
   T.stop = function () { const j = T.job; T.job = null; GT.ghost = null; GT.emit('job', null); if (j && j.after) j.after(); };
   T.cancel = function () {                       // Escape: step back once
     if (T.job) return T.stop(), true; if (!T.on) return false;
-    if (stroke) { stroke = null; ghost(); return true; } if (hole) { if (hole.shape) hole = null; else if (hole.pin) { hole.pin = null; hole.plan = null; hole.bends = []; } else hole = hole.tee ? { tee: null } : null; ghost(); draw(); return true; } if (plot >= 0) { plot = -1; draw(); return true; } T.close(); return true;
+    if (stroke) { stroke = null; ghost(); return true; } if (hole) { if (hole.shape || hole.from) hole = null; else if (hole.pin) { hole.pin = null; hole.plan = null; hole.bends = []; } else hole = hole.tee ? { tee: null } : null; ghost(); draw(); return true; } if (plot >= 0) { plot = -1; draw(); return true; } T.close(); return true;
   };
   T.wants = () => T.on || T.job;                 // is a tool listening to the pointer?
   // Somebody has picked a spot for a ready-made hole: {shape, x, y, ang, flip}. Lay it there, to be looked at, moved or built.
   T.offer = function (s) { T.tab = 'hole'; T.par = s.shape.par; T.ang = s.ang; T.flip = s.flip; hole = { shape: s.shape, float: false, bends: [] }; carry(s); ghost(); draw(); inView(); };
   T.placing = () => !!(hole && T.on && T.tab === 'hole');
+  T.planned = () => hole && hole.from;           // the saved plan that is being changed (plans.js)
 
   /* ---------- the preview on the course ---------- */
   function ghost() {
@@ -71,8 +72,7 @@
   }
   // Move the camera so the whole hole can be seen beside or above the tray.
   function inView() {
-    const V = GT.view, F = free(), a = GT.toScreen(hole.tee.x, hole.tee.y), b = GT.toScreen(hole.pin.x, hole.pin.y), z = GT.clamp(Math.min((F.r - F.l - 50) / (Math.abs(a.x - b.x) / V.z + 1), (F.b - F.t - 90) / (Math.abs(a.y - b.y) / V.z + 1)), GT.MIN_ZOOM / 0.8, 0.7) * 0.8;                          // with some land round it, to see where else it could go
-    const m = { x: (hole.tee.x + hole.pin.x) / 2, y: (hole.tee.y + hole.pin.y) / 2 }, u = GT.fromScreen(V.w / 2, V.h / 2), v = GT.fromScreen(V.w - (F.l + F.r) / 2, V.h - (F.t + F.b) / 2), k = V.z / z; GT.look(m.x + (u && v ? (v.x - u.x) * k : 0), m.y + (u && v ? (v.y - u.y) * k : 0), z, 450);
+    GT.frame([hole.tee, hole.pin], free(), 0.7, 0.8);                          // with some land round it, to see where else it could go
   }
   function carry(p) { hole.mid = { x: p.x, y: p.y }; Object.assign(hole, GT.shapeHole(hole.shape, p.x, p.y, T.ang, T.flip)); replan(); }
   // Turn or mirror the hole being placed, about its own middle.
@@ -82,7 +82,7 @@
     const f = q => { const x = q.x - c.x, y = q.y - c.y; return flip ? { x: c.x + x * ca + y * sa, y: c.y + x * sa - y * ca } : { x: c.x + x * co - y * si, y: c.y + x * si + y * co }; };
     hole.tee = f(hole.tee); hole.pin = f(hole.pin); hole.bends = hole.bends.map(f); if (flip) { hole.water = (hole.water || []).map(w => ({ t: w.t, off: -w.off, r: w.r })); if (hole.bridge !== undefined) hole.bridge = -hole.bridge; } replan();
   }
-  const replan = live => { hole.live = live; hole.plan = GT.planHole(GT.W, { tee: hole.tee, pin: live || hole.pin, bends: live ? [] : hole.bends, bunkers: hole.bunkers, wide: hole.wide, water: hole.water, bridge: hole.bridge, over: hole.over }); };
+  const replan = live => { hole.live = live; hole.fresh = false; idle = 0; hole.plan = GT.planHole(GT.W, { tee: hole.tee, pin: live || hole.pin, bends: live ? [] : hole.bends, bunkers: hole.bunkers, wide: hole.wide, water: hole.water, bridge: hole.bridge, over: hole.over }); };
 
   /* ---------- the pointer ---------- */
   // p: {x, y} on the ground, touch: true for a finger. Each returns true when the tool used it, so the camera stays still.
@@ -114,7 +114,7 @@
     ghost(); return true;
   };
   T.up = function () {
-    if (!stroke) return false; const s = stroke; stroke = null;
+    if (!stroke) return false; const s = stroke; stroke = null; if (s.grab && hole) hole.moved = true;
     if (s.cells) { const L = [...s.cells]; cash(T.tab === 'ground' ? GT.paint(L, T.ground) : GT.plant(L, T.plant, L.length < 3 ? 1 : T.thick)); if (at && at.touch) at = null; }
     if (s.shape) GT.undoJoin(s.from); ghost(); draw(); return true;
   };
@@ -127,7 +127,7 @@
     if (!p) return false;
     if (T.job) { if (T.job.click(p) !== false) T.stop(); return true; } if (!T.on) return false; at = p;
     if (T.tab === 'hole') {
-      if (!hole) return false; if (hole.float) { carry(p); hole.float = false; beep('tap'); ghost(); draw(); return true; }
+      if (!hole) { const q = GT.planAt(p.sx, p.sy); if (q) T.act('openplan', q.id); return !!q; } if (hole.float) { carry(p); hole.float = false; beep('tap'); ghost(); draw(); return true; }
       if (!hole.tee) { const why = GT.whyNot(GT.W, p.x | 0, p.y | 0); if (why) return beep('no'), say(why, true), true; hole.tee = { x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 }; beep('tap'); }
       else if (!hole.pin) { hole.pin = { x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 }; replan(); beep('tap'); }
       ghost(); draw(); return true;
@@ -143,7 +143,13 @@
     if (!at || !stroke) return; const by = T.hill === 'raise' ? 0.125 : T.hill === 'lower' ? -0.125 : 0, r = GT.shape(at.x, at.y, T.size, by, by ? null : T.hill); if (r.ok) { stroke.cost += r.cost; msg = { text: `${GT.money(stroke.cost)} of digging.` }; } else if (r.why) msg = { text: r.why, bad: true }; draw();
   }
   // Called in real time, so holding the button keeps digging.
-  T.tick = function (dt) { if (stroke && stroke.shape) { holdT += dt; if (holdT > 0.13) { holdT = 0; dig(); } } };
+  T.tick = function (dt) { if (stroke && stroke.shape) { holdT += dt; if (holdT > 0.13) { holdT = 0; dig(); } } weigh(dt); };
+  // Once nobody is dragging anything, judge the hole being placed, or the saved plans one at a time. The bank may have changed its mind as well.
+  function weigh(dt) {
+    if (!T.on || T.tab !== 'hole' || stroke) return; idle += dt; const W = GT.W;
+    if (hole && hole.pin && !hole.live && !hole.float && !hole.fresh) { if (idle < 0.2) return; hole.look = GT.lookAt(W, hole, hole.plan); GT.judgeLook(hole.look, hole.from ? hole.from.id : W.nextId); hole.fresh = true; draw(); }
+    else if (idle > 1 || (!hole && T.par === -1 && idle > 0.1 && GT.judgePlans(W))) { idle = 0; draw(); }
+  }
   function price() { const L = [...stroke.cells], r = T.tab === 'ground' ? GT.paint(L, T.ground, { dry: true }) : GT.plant(L, T.plant, 1, { dry: true }), c = T.tab === 'plants' && L.length > 2 && T.plant ? Math.round(r.cost * T.thick) : r.cost; msg = r.why && !r.cost ? { text: r.why, bad: true } : { text: `${T.tab === 'plants' && L.length > 2 ? 'About ' : ''}${GT.money(c)}${GT.can(c) ? '' : ', which you cannot afford'}.`, bad: !GT.can(c) }; draw(); }
   T.rotate = () => { if (T.on && T.tab === 'hole' && hole && hole.pin) { spin(Math.PI / 8); ghost(); draw(); return true; } if (T.on && form()) { T.turn += Math.PI / 8; ghost(); draw(); return true; } if (T.on && T.tab === 'house') { T.rot = (T.rot + 1) % 4; ghost(); draw(); return true; } return false; };
 
@@ -155,17 +161,21 @@
     const W = GT.W, m = msg ? `<p class="${msg.bad ? 'warn' : ''}">${msg.text}</p>` : null;
     if (T.tab === 'hole') {
       if (!hole) {
-        const full = W.holes.length >= GT.MAX_HOLES, list = T.par === 0 && W.holes.length, off = full ? 'disabled' : '', par = list ? 0 : T.par || 3;
-        const pick = `<span class="seg" role="group" aria-label="Kind of hole">${[3, 4, 5].map(n => `<button data-act="par" data-v="${n}" aria-pressed="${par === n}">Par ${n}</button>`).join('')}${W.holes.length ? `<button data-act="par" data-v="0" aria-pressed="${!par}">Yours, ${W.holes.length}</button>` : ''}</span>`;
+        const full = W.holes.length >= GT.MAX_HOLES, plans = GT.plansOf(W), list = T.par === 0 && W.holes.length, saved = T.par === -1 && plans.length, off = full ? 'disabled' : '', par = list ? 0 : saved ? -1 : T.par > 0 ? T.par : 3;
+        const pick = `<span class="seg" role="group" aria-label="Kind of hole">${[3, 4, 5].map(n => `<button data-act="par" data-v="${n}" aria-pressed="${par === n}">Par ${n}</button>`).join('')}${W.holes.length ? `<button data-act="par" data-v="0" aria-pressed="${!par}">Yours, ${W.holes.length}</button>` : ''}${plans.length ? `<button data-act="par" data-v="-1" aria-pressed="${par === -1}">Plans, ${plans.length}</button>` : ''}</span>`;
         const own = () => W.holes.map((h, i) => `<button class="card" data-act="seehole" data-v="${h.id}"><b style="font:800 30px/48px var(--head)">${i + 1}</b>Par ${h.par}<small class="${h.wrong ? 'warn' : ''}">${h.wrong ? 'Needs work' : !h.open ? 'Closed' : h.rate ? `${h.rate.fun.toFixed(1)} out of 10` : 'New'}</small></button>`).join('');
         const shapes = () => `${GT.SHAPES.filter(q => q.par === par).map(q => `<button class="card" data-act="shape" data-v="${q.key}" title="${q.line}" ${off}><canvas data-shape="${q.key}" width="144" height="96"></canvas>${q.name}<small>${GT.far(GT.shapeLen(q), 10)}</small></button>`).join('')}<button class="card" data-act="newhole" ${off}><canvas data-shape="own" width="144" height="96"></canvas>Draw your own<small>any length</small></button>`;
-        return `<div class="does pick">${pick}${m || `<p>${full ? 'Eighteen holes is a full course.' : list ? 'Choose a hole to see how it plays.' : { 3: 'One good shot to the green, then two putts.', 4: 'A drive, an approach, then two putts.', 5: 'Three shots to the green, or two for the brave.' }[par]}</p>`}${views()}${undo()}</div><div class="cards">${list ? own() : shapes()}</div>`;
+        const kept = () => plans.map(p => { const q = GT.planLook(W, p), bad = q.why && !q.plots, dear = !GT.can(q.cost); return `<button class="card plan" data-act="openplan" data-v="${p.id}"><canvas data-shape="plan" data-plan="${p.id}" width="144" height="96"></canvas>Plan ${p.key}, par ${q.plan.par}<small>${GT.far(q.plan.len)}</small><small class="${dear ? 'warn' : ''}">${GT.money(q.cost)}</small><small class="${bad ? 'warn' : ''}">${bad ? 'Does not fit' : q.plots ? `Needs ${GT.plural(q.plots, 'plot')}` : q.rate ? `${q.rate.fun.toFixed(1)} out of 10` : '…'}</small></button>`; }).join(''), odd = saved && plans.find(p => { const q = GT.planLook(W, p); return q.why && !q.plots; });
+        return `<div class="does pick">${pick}${m || `<p>${saved ? odd ? `<span class="warn">Plan ${odd.key} no longer fits.</span> ${GT.planLook(W, odd).why}` : 'Choose a plan to change it or build it. Nothing is paid until you do.' : full ? 'Eighteen holes is a full course.' : list ? 'Choose a hole to see how it plays.' : { 3: 'One good shot to the green, then two putts.', 4: 'A drive, an approach, then two putts.', 5: 'Three shots to the green, or two for the brave.' }[par]}</p>`}${views()}${undo()}</div><div class="cards">${list ? own() : saved ? kept() : shapes()}</div>`;
       }
       if (hole.float) return `<div class="does" style="padding-top:12px"><p><b>${hole.shape.name}.</b> ${hole.plan && hole.plan.wrong.length ? `<span class="warn">${hole.plan.wrong[0]}</span>` : `${hole.shape.line} Click where you want it.`}</p><span class="acts"><button class="small" data-act="spin">${GT.icon('turn')}Turn</button><button class="small" data-act="flip">Flip</button><button data-act="nohole">Cancel</button></span></div>`;
       if (!hole.tee) return `<div class="does" style="padding-top:12px">${m || '<p><b>Choose where the tee goes.</b> Golfers will start here.</p>'}<span class="acts"><button data-act="nohole">Cancel</button></span></div>`;
       if (!hole.pin) return `<div class="does" style="padding-top:12px"><p><b>Now choose where the green goes.</b> ${hole.plan ? `${GT.far(hole.plan.len)}, par ${hole.plan.par}, ${GT.money(hole.plan.cost)}.${hole.plan.wrong.length ? ` <span class="warn">${hole.plan.wrong[0]}</span>` : ''}` : `About ${GT.far(15, 10)} makes a par 3, ${GT.farN(35, 10)} a par 4 and ${GT.farN(50, 10)} a par 5.`}</p><span class="acts"><button data-act="nohole">Cancel</button></span></div>`;
-      const p = hole.plan, poor = !GT.can(p.cost), small = GT.phone() && innerHeight > innerWidth;                  // on a phone the finer choices are folded away, so the course can be seen
-      return `<div class="does" style="padding-top:12px"><p><b>Par ${p.par}, ${GT.far(p.len)}.</b> ${p.wrong.length ? `<span class="warn">${p.wrong[0]}</span>` : poor ? `<span class="warn">You cannot afford ${GT.money(p.cost)} yet.</span>` : 'Drag its yellow label to move it, a marker to reshape it, or the ground to move the map.'}</p></div><div class="does" ${small && !hole.more ? 'hidden' : ''}><span class="wrap"><span>Bunkers</span><span class="seg">${[0, 1, 2, 3, 4, 5].map(n => `<button data-act="bunkers" data-v="${n}" aria-pressed="${hole.bunkers === n}">${n}</button>`).join('')}</span>${p.par > 3 ? `<span class="seg">${[['Narrow', 0.72], ['Normal', 1], ['Wide', 1.35]].map(q => `<button data-act="wide" data-v="${q[1]}" aria-pressed="${hole.wide === q[1]}">${q[0]}</button>`).join('')}</span>` : ''}</span>${small ? '</div><div class="does">' : ''}<span class="acts" style="margin-left:auto"><button class="small" data-act="spin">${GT.icon('turn')}Turn</button><button class="small" data-act="flip">Flip</button>${small ? `<button class="small" data-act="more" aria-expanded="${!!hole.more}">Bunkers</button>` : ''}<button class="${small ? 'small' : ''}" data-act="nohole">Cancel</button><button class="main" data-act="dohole" ${p.wrong.length || poor ? 'disabled' : ''}>Build it, ${GT.money(p.cost)}</button></span></div>`;
+      const p = hole.plan, K = hole.look, bad = p.wrong[0], plots = hole.fresh && K.plots, cost = plots ? K.cost : p.cost, poor = !GT.can(cost), small = GT.phone() && innerHeight > innerWidth;                  // on a phone the finer choices are folded away, so the course can be seen
+      const R = K && K.rate, note = R && hole.fresh && (R.wrong || (R.notes.find(n => n[0] === 'bad') || R.notes.find(n => n[0] === 'tip') || [])[1]), num = k => `<b class="num">${R ? R[k].toFixed(1) : '…'}</b>`;
+      const says = plots ? `<span class="warn">${bad}</span> ${hole.from ? 'Buy' : 'Save it as a plan, and buy'} ${plots === 1 ? 'the plot' : `the ${plots} plots`} first.${hole.from ? ' The plan will keep.' : ''}` : bad ? `<span class="warn">${bad}</span>` : poor ? `<span class="warn">You cannot afford ${GT.money(cost)} yet.</span> ${hole.from ? 'The plan will keep until you can.' : 'Save it as a plan, and build it when you can.'}` : !hole.moved ? 'Drag its yellow label to move it, a marker to reshape it, or the ground to move the map.' : note || '';
+      const more = `<span class="wrap"><span>Bunkers</span><span class="seg">${[0, 1, 2, 3, 4, 5].map(n => `<button data-act="bunkers" data-v="${n}" aria-pressed="${hole.bunkers === n}">${n}</button>`).join('')}</span>${p.par > 3 ? `<span class="seg">${[['Narrow', 0.72], ['Normal', 1], ['Wide', 1.35]].map(q => `<button data-act="wide" data-v="${q[1]}" aria-pressed="${hole.wide === q[1]}">${q[0]}</button>`).join('')}</span>` : ''}${hole.from ? '<button class="small bad" data-act="dropplan">Throw it away</button>' : ''}</span>`;
+      return `<div class="does" style="padding-top:12px"><p><b>${hole.from ? `Plan ${hole.from.key}, par` : 'Par'} ${p.par}, ${GT.far(p.len)}.</b> ${says}</p><p class="marks10 ${hole.fresh ? '' : 'dim'}">${bad && !plots ? 'No marks until it fits.' : `Marks out of 10: fun ${num('fun')}, views ${num('beauty')}, difficulty ${num('tough')}.`}</p></div><div class="does" ${small && !hole.more ? 'hidden' : ''}>${more}${small ? '</div><div class="does">' : ''}<span class="acts" style="margin-left:auto"><button class="small" data-act="spin">${GT.icon('turn')}Turn</button><button class="small" data-act="flip">Flip</button>${small ? `<button class="small" data-act="more" aria-expanded="${!!hole.more}">${hole.from ? 'More' : 'Bunkers'}</button>` : ''}<button class="${small ? 'small' : ''}" data-act="nohole">Cancel</button><button class="half ${poor || plots ? 'main' : ''}" data-act="saveplan" ${bad && !plots ? 'disabled' : ''}>${hole.from ? 'Save the plan' : 'Save as a plan'}</button><button class="half ${poor || plots ? '' : 'main'}" data-act="dohole" ${bad || poor ? 'disabled' : ''}>Build it, ${GT.money(cost)}</button></span></div>`;
     }
     if (T.tab === 'ground') {
       const k = T.ground, tc = v => GT.costOf(GT.SURFACES[v].cost * ([0, 1, 2, 3, 4].includes(v) ? GT.BIOMES[W.biome].turf : 1));
@@ -195,10 +205,12 @@
   }
   // A hole as it would look in a yardage book.
   const flag = (g, x, y) => { g.strokeStyle = '#1c2b33'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 24); g.stroke(); g.fillStyle = '#ff5a4f'; g.beginPath(); g.moveTo(x + 1, y - 25); g.lineTo(x + 17, y - 19); g.lineTo(x + 1, y - 12); g.fill(); };
+  // A saved plan, turned so that it is played from left to right like the others.
+  const level = p => { const a = -0.16 - Math.atan2(p.pin.y - p.tee.y, p.pin.x - p.tee.x), c = Math.cos(a), s = Math.sin(a), f = q => ({ x: q.x * c - q.y * s, y: q.x * s + q.y * c }); return { key: 'plan', par: GT.planLook(GT.W, p).plan.par, bunkers: p.bunkers, wide: p.wide, at: { tee: f(p.tee), pin: f(p.pin), bends: p.bends.map(f), water: p.water } }; };
   function sketch(c) {
-    const g = c.getContext('2d'), S = GT.SHAPES.find(q => q.key === c.dataset.shape), w = c.width, h = c.height; g.lineCap = g.lineJoin = 'round'; g.fillStyle = '#63b455'; g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 14); g.fill(); g.save(); g.clip();
+    const g = c.getContext('2d'), S = c.dataset.plan ? level(GT.plansOf(GT.W).find(p => p.id === +c.dataset.plan)) : GT.SHAPES.find(q => q.key === c.dataset.shape), w = c.width, h = c.height; g.lineCap = g.lineJoin = 'round'; g.fillStyle = '#63b455'; g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 14); g.fill(); g.save(); g.clip();
     if (!S) { g.strokeStyle = '#fff'; g.lineWidth = 5; g.setLineDash([2, 11]); g.beginPath(); g.moveTo(26, h - 24); g.quadraticCurveTo(w * 0.42, 14, w - 34, 34); g.stroke(); g.setLineDash([]); flag(g, w - 34, 34); g.fillStyle = '#fff'; g.fillRect(16, h - 32, 18, 12); g.restore(); return; }
-    const tilt = -0.16, q = GT.shapeHole(S, 0, 0, tilt), L = GT.holeLine(q), xs = L.map(p => p.x), ys = L.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = Math.min((w - 46) / Math.max(x1 - x0, 20), (h - 44) / Math.max(y1 - y0, 1), 6), X = p => w / 2 + (p.x - (x0 + x1) / 2) * k, Y = p => h / 2 + 6 + (p.y - (y0 + y1) / 2) * k;
+    const tilt = -0.16, q = S.at || GT.shapeHole(S, 0, 0, tilt), L = GT.holeLine(q), xs = L.map(p => p.x), ys = L.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = Math.min((w - 46) / Math.max(x1 - x0, 20), (h - 44) / Math.max(y1 - y0, 1), 6), X = p => w / 2 + (p.x - (x0 + x1) / 2) * k, Y = p => h / 2 + 6 + (p.y - (y0 + y1) / 2) * k;
     const dx = q.pin.x - q.tee.x, dy = q.pin.y - q.tee.y, D = Math.hypot(dx, dy), wet = () => { g.fillStyle = '#4db1df'; for (const p of q.water) { g.beginPath(); g.arc(X({ x: q.tee.x + dx * p.t - dy / D * p.off }), Y({ y: q.tee.y + dy * p.t + dx / D * p.off }), p.r * k, 0, 7); g.fill(); } }, pts = L.filter((p, i) => S.par === 3 ? i > L.length - 6 : i > 7);
     if (S.key !== 'island') { g.strokeStyle = '#95dc78'; g.lineWidth = Math.max(9, 4.2 * k * (S.wide || 1)); g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p), Y(p)) : g.moveTo(X(p), Y(p))); g.stroke(); } wet();
     const R = Math.max(8, 2.5 * k); g.fillStyle = '#f7e6ae'; for (let i = 0; i < S.bunkers; i++) { if (i > 2 && S.par > 3) { const p = L[Math.round(L.length * (i === 3 ? 0.45 : 0.72))]; g.beginPath(); g.ellipse(X(p), Y(p) + (i === 3 ? -7 : 7), 7, 4, 0, 0, 7); g.fill(); continue; } const a = [1.35, -1.55, 0, 2.6, -2.75][i], r = R + 4; g.beginPath(); g.ellipse(X(q.pin) + Math.cos(a) * r, Y(q.pin) + Math.sin(a) * r, 7, 5, 0, 0, 7); g.fill(); }
@@ -227,13 +239,16 @@
     else if (a === 'newhole') { hole = { tee: null, pin: null, bends: [], bunkers: 1, wide: 1 }; draw(); } else if (a === 'more') { hole.more = !hole.more; draw(); } else if (a === 'nohole') { hole = null; ghost(); draw(); }
     else if (a === 'seehole') { const h = GT.W.holes.find(q => q.id === n); T.close(); GT.panels.open('hole', { id: n }); GT.look && GT.look(h.line[h.line.length >> 1].x, h.line[h.line.length >> 1].y, undefined, 500); }
     else if (a === 'bunkers') { hole.bunkers = n; replan(); ghost(); draw(); } else if (a === 'wide') { hole.wide = n; replan(); ghost(); draw(); }
-    else if (a === 'dohole') { const r = cash(GT.addHole(hole.plan)); if (r.ok) { hole = null; msg = { text: `<b>${GT.safe(r.hole.name)}</b> is open. Rename it, or see how it plays, from its number.` }; } ghost(); draw(); }
+    else if (a === 'openplan') { const p = GT.plansOf(GT.W).find(q => q.id === n); if (!p) return; hole = Object.assign({}, p, { from: p }); replan(); ghost(); draw(); inView(); }
+    else if (a === 'saveplan') { const r = cash(GT.savePlan(GT.W, hole, hole.from)); if (r.ok) { hole = null; T.par = -1; msg = { text: `Plan ${r.plan.key} is saved. ${r.plan.poor ? 'You’ll hear when you can afford it.' : 'Nothing is paid until you build it.'}` }; } ghost(); draw(); }
+    else if (a === 'dropplan') { const p = hole.from; GT.ask(`Throw plan ${p.key} away?`, 'Nothing has been dug, so nothing is lost but the idea.', 'Throw it away', () => { GT.dropPlan(GT.W, p); hole = null; ghost(); draw(); }); }
+    else if (a === 'dohole') { const r = cash(hole.from ? GT.buildPlan(hole.from, hole) : GT.addHole(hole.plan)); if (r.ok) { hole = null; msg = { text: `<b>${GT.safe(r.hole.name)}</b> is open. Rename it, or see how it plays, from its number.` }; } ghost(); draw(); }
     else if (a === 'hill') { T.hill = v; at = null; ghost(); draw(); } else if (a === 'steep') { T.steep = n; ghost(); draw(); } else if (a === 'ground') { T.ground = n; at = null; ghost(); draw(); } else if (a === 'size') { T.size = n; ghost(); draw(); } else if (a === 'plant') { T.plant = n; ghost(); draw(); } else if (a === 'thick') { T.thick = n; draw(); }
     else if (a === 'house') { T.house = v; ghost(); draw(); } else if (a === 'rot') T.rotate(); else if (a === 'place') place();
     else if (a === 'undo') { const l = GT.undo(); if (l) msg = { text: `Undone: ${l.toLowerCase()}.` }; ghost(); draw(); }
     else if (a === 'buy') { const r = cash(GT.buyPlot(plot)); if (r.ok) { beep('cash'); plot = -1; msg = { text: 'Sold. The farmer has already left the country.' }; } ghost(); draw(); } else if (a === 'sites') { T.close(); GT.panels.open('sites'); }
   };
-  for (const e of ['undo', 'holes', 'rated', 'star']) GT.on(e, () => { if (T.on && !stroke) draw(); });
+  for (const e of ['undo', 'holes', 'rated', 'star', 'plans']) GT.on(e, () => { if (T.on && !stroke) draw(); });
   GT.on('enter', () => { if (T.on) T.close(); T.job = null; });
   T.draw = draw;
 })();

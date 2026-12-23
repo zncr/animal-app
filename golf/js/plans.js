@@ -22,7 +22,7 @@
   GT.lookAt = function (W, o, plan) {
     plan = plan || GT.planHole(W, o); if (!plan.wrong.length) return { plan, cost: plan.cost, why: null, plots: 0, W };
     const all = GT.planHole(Object.assign({}, W, { own: new Uint8Array(W.own.length).fill(1) }), o); if (all.wrong.length) return { plan, cost: all.cost, why: all.wrong[0], plots: 0, W };
-    const own = W.own.slice(); let plots = 0; for (const p of [...all.tiles.map(t => ({ x: t.i % N, y: Math.floor(t.i / N) })), ...all.clear.map(i => ({ x: i % N, y: Math.floor(i / N) })), ...all.line]) { const k = GT.plotAt(p.x, p.y); if (!own[k]) { own[k] = 1; plots++; } }
+    const own = W.own.slice(); let plots = 0; for (const p of [...all.tiles.map(t => ({ x: t.i % N, y: Math.floor(t.i / N) })), ...all.clear.map(i => ({ x: i % N, y: Math.floor(i / N) })), ...all.line]) { const k = GT.plotAt(p.x, p.y); if (!own[k]) { for (const f of GT.field(W, k)) own[f] = 1; plots++; } }
     return { plan: all, cost: all.cost, why: plan.wrong[0], plots, W: Object.assign({}, W, { own }) };
   };
   // Judge what GT.lookAt found. Takes a few hundredths of a second, so wait until nobody is dragging anything.

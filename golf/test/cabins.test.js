@@ -18,7 +18,7 @@ test('the same people play on both days, sleep in between and pay once', () => {
 });
 
 test('a dear cabin stands empty more often', () => {
-  const run = x => { const W = club(4); cabin(W); GT.setCabinPrice(W, GT.cabinFair(W) * x); for (let k = 0; k < 14; k++) day(); return W.lodge.no; }; const a = run(1), b = run(2); assert.ok(a > b * 1.5, `${a} and ${b}`);
+  const run = x => { const W = club(4); GT.rateCourse(W); cabin(W); GT.setCabinPrice(W, GT.cabinFair(W) * x); for (let k = 0; k < 14; k++) day(); return W.lodge.no; }; const a = run(1), b = run(2); assert.ok(a > b * 1.5, `${a} and ${b}`);
 });
 
 test('pulling it down or holding a tournament calls bookings off, and no guest is left on the sheet', () => {

@@ -3,7 +3,7 @@
  * (GT.settings), and turns one course into a text code that can be sent to a friend (GT.shareCode, GT.readCode). */
 (function () {
   'use strict';
-  const GT = globalThis.GT, N = GT.N, V = N + 1, { SURF, OBJ, PLOTS } = GT;
+  const GT = globalThis.GT, N = GT.N, V = N + 1, { SURF, OBJ, PLOTS, BLOCKS } = GT;
   const VERSION = 1, MAX = 8, MINUTE = 60000;
   const page = typeof document !== 'undefined' ? document : null;
   const later = (fn, ms) => { const t = setTimeout(fn, ms || 0); if (t && t.unref) t.unref(); return t; };       // unref: a test run may end while one is waiting
@@ -61,7 +61,8 @@
       if (io.read) L.g[i] = GT.clamp(last + (minus ? -d : d), 0, 255);
       last = L.g[i]; calm = d === 0 ? 1 : d < 6 ? 2 : 0;
     }
-    for (let i = 0; i < PLOTS * PLOTS; i++) { const v = io.bit(cP, L.own[i] ? 1 : 0); if (io.read) L.own[i] = v; }
+    // Land by the block, as it was sold at first. A save says more exactly which pieces are owned; a shared code rounds up.
+    for (let i = 0; i < BLOCKS * BLOCKS; i++) { const p = (i / BLOCKS | 0) * 2 * PLOTS + i % BLOCKS * 2, Q = [p, p + 1, p + PLOTS, p + PLOTS + 1], v = io.bit(cP, Q.some(q => L.own[q]) ? 1 : 0); if (io.read) for (const q of Q) L.own[q] = v; }
     return L;
   }
   const blank = () => ({ own: new Uint8Array(PLOTS * PLOTS), h: new Float32Array(V * V), s: new Uint8Array(N * N), o: new Uint8Array(N * N), g: new Uint8Array(N * N) });
@@ -102,6 +103,7 @@
   }
   function packSite(W) {
     const o = plain(W, LAND); o.land = packLand(W);
+    o.pieces = Array.from(W.own, v => v ? 1 : 0).join('');
     o.spans = 1;                                                       // its bridges all reach the bank
     o.holes = W.holes.map(h => { const q = plain(h, HOLE); if (h.rate && !h.stale) q.rate = plain(h.rate); return q; });     // marks are kept: judging 18 holes again takes a moment
     return o;
@@ -137,7 +139,7 @@
   }
   function goodHole(h, W) {
     const tee = spot(h.tee), pin = spot(h.pin); if (!tee || !pin) return null; const p = isObj(h.play) ? h.play : {};
-    return Object.assign({}, h, { id: whole(h.id, 0, 0) || W.nextId++, name: GT.cleanName(h.name, 32) || 'The Next One', tee, pin, bends: list(h.bends).map(spot).filter(Boolean).slice(0, 6), open: h.open !== false, made: whole(h.made, 0, 0), setup: maybe(h.setup, -1, 1e6),
+    return Object.assign({}, h, { id: whole(h.id, 0, 0) || W.nextId++, name: GT.cleanName(h.name, 32) || 'The Next One', tee, pin, bends: list(h.bends).map(spot).filter(Boolean).slice(0, 6), open: h.open !== false, made: whole(h.made, 0, 0), setup: maybe(h.setup, -1, 1e6), ob: h.ob === true,
       play: { n: num(p.n, 0, 0), strokes: num(p.strokes, 0, 0), aces: num(p.aces, 0, 0), best: num(p.best, 0, 0), bestBy: String(p.bestBy || ''), water: num(p.water, 0, 0) }, rate: null, waits: GT.goodWaits ? GT.goodWaits(h.waits) : null, balls: GT.goodBalls ? GT.goodBalls(h.balls) : null });
   }
   // Buildings that exist, stand on the map and do not overlap. Keeps the floor in step with them.
@@ -145,7 +147,7 @@
     const taken = new Uint8Array(N * N); W.builds = [];
     for (const q of builds) {
       if (!isObj(q) || !Object.prototype.hasOwnProperty.call(GT.BUILDS, q.type)) continue; const T = GT.BUILDS[q.type];
-      const b = Object.assign({}, q, { id: whole(q.id, 0, 0) || W.nextId++, x: whole(q.x, -1), y: whole(q.y, -1), rot: whole(q.rot, 0, 0, 3), lvl: whole(q.lvl, 0, 0, T.cost.length - 1), cash: num(q.cash, 0), day: num(q.day, 0) });
+      const b = Object.assign({}, q, { id: whole(q.id, 0, 0) || W.nextId++, x: whole(q.x, -1), y: whole(q.y, -1), rot: whole(q.rot, 0, 0, 3), lvl: whole(q.lvl, 0, 0, T.cost.length - 1), cash: num(q.cash, 0), day: num(q.day, 0), used: GT.goodUse ? GT.goodUse(q.used) : null });
       const [w, d] = GT.footprint(b); if (b.x < 0 || b.y < 0 || b.x + w > N || b.y + d > N || (T.only && W.builds.some(o => o.type === b.type))) continue;
       const on = []; for (let y = b.y; y < b.y + d; y++) for (let x = b.x; x < b.x + w; x++) on.push(y * N + x); if (on.some(i => taken[i])) continue;
       for (const i of on) { taken[i] = 1; W.s[i] = SURF.FLOOR; W.o[i] = 0; } W.builds.push(b);
@@ -165,6 +167,8 @@
     delete W.land; const g = spot(o.gate); W.gate = g ? { x: g.x, y: typeof o.gate.y === 'number' ? GT.clamp(Math.floor(g.y), 12, N - 1) : N - 1 } : { x: 40, y: N - 1 };
     W.nextId = Math.max(W.nextId, topId(o.builds) + 1, topId(o.holes) + 1);
     W.holes = []; placeBuilds(W, list(o.builds)); if (o.mend) { try { GT.mendBridges(W); } catch (e) { /* they can be put right by hand */ } } delete W.mend; delete W.spans;
+    if (typeof o.pieces === 'string' && /^[01]{144}$/.test(o.pieces) && o.pieces.includes('1')) W.own = Uint8Array.from(o.pieces, c => +c); delete W.pieces;
+    if (!Array.isArray(W.lot) || W.lot.length !== PLOTS * PLOTS || !W.lot.every(v => Number.isInteger(v) && v >= 0 && v <= PLOTS * PLOTS)) GT.drawLots(W);
     for (const h of list(o.holes).filter(isObj).slice(0, GT.MAX_HOLES)) {
       const q = goodHole(h, W); if (!q) continue; GT.freshen(W, q);
       const r = h.rate; if (isObj(r) && Array.isArray(r.avg) && Array.isArray(r.notes) && ['tough', 'beauty', 'interest', 'fun'].every(k => typeof r[k] === 'number')) { q.rate = r; q.stale = false; }

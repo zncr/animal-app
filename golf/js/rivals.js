@@ -478,6 +478,11 @@
   const byHcp = (W, ids) => ids.map(id => W.members.find(q => q.id === id)).filter(Boolean).sort((a, b) => b.skill - a.skill);
 
   const rowsOf = (W, M) => (W.sheet && W.sheet.days[M.day]) || [];
+  // Does this tee time belong to today's match at home? The match sends its own people out.
+  GT.matchRow = (W, r) => {
+    const M = W.rivals && W.rivals.match;
+    return !!M && M.home && M.day === GT.S.day && M.k.some(g => r.t === g.t && r.w === g.w);
+  };
   const rowOf = (W, M, g) => rowsOf(W, M).find(r => r.t === g.t && r.w === g.w);
   function freeRows(W, M, keep) {
     for (const g of M.k.splice(keep || 0)) {
@@ -801,8 +806,8 @@
       nameRows(W, M);
     } else {
       clearDay(W, M);
-      for (const q of W.members) if (M.team.includes(q.id)) q.last = GT.S.day; // they are not coming here today
     }
+    for (const q of W.members) if (M.team.includes(q.id)) q.last = GT.S.day; // no other round for them today, here or anywhere
     pairUp(W, M);
     M.state = 'live';
     if (here) GT.tell(M.home ? `${c.name} are coming for the match today. The first group goes out at ${GT.clockText(GT.teeTod(M.k[0].t))}.` : `Your team has left for ${c.name}, with sandwiches.`, 'info');

@@ -39,8 +39,10 @@
   GT.unit = () => metric() ? 'metres' : 'yards'; GT.unitShort = () => metric() ? 'm' : 'yds';
   GT.farN = (sq, step) => { const v = sq * GT.YD * (metric() ? 0.9144 : 1); return Math.round(v / (step || 1)) * (step || 1); };
   GT.far = (sq, step) => `${GT.farN(sq, step)} ${GT.unit()}`;
-  GT.PLOT = 16;         // land is sold in plots of 16 by 16 squares
-  GT.PLOTS = 6;         // so there are 6 by 6 plots
+  GT.PLOT = 8;          // land is measured in pieces of 8 by 8 squares, and sold in fields of one to twelve pieces
+  GT.PLOTS = 12;        // so there are 12 by 12 pieces
+  GT.BLOCK = 16;        // a club starts on three by two blocks of this many squares
+  GT.BLOCKS = 6;
 
   // What the ground is made of. Every square has one of these.
   const SURF = GT.SURF = { ROUGH: 0, DEEP: 1, FAIRWAY: 2, GREEN: 3, TEE: 4, SAND: 5, WATER: 6, PATH: 7, BARE: 8, FLOWERS: 9, FLOOR: 10 };
@@ -88,7 +90,7 @@
   // need: which want it meets (food, drink, toilet, rest, shop). pull: how many extra people a day it brings in. star: rating needed to build it.
   // take: what one customer spends before the price setting. look: effect on the view for each hole nearby.
   GT.BUILDS = {
-    club: { name: 'Clubhouse', w: 5, d: 4, cost: [0, 14000, 36000, 105000], keep: [20, 60, 150, 340], names: ['Old shed', 'Clubhouse', 'Pavilion', 'Grand clubhouse'], star: [1, 1, 2, 4], need: ['food', 'drink', 'toilet'], take: [4, 7, 11, 18], look: 1, only: 1, line: 'Where everyone starts and ends. It grows with the club.' },
+    club: { name: 'Clubhouse', w: 5, d: 4, cost: [0, 9000, 36000, 105000], keep: [20, 60, 150, 340], names: ['Old shed', 'Clubhouse', 'Pavilion', 'Grand clubhouse'], star: [1, 1, 2, 4], need: ['food', 'drink', 'toilet'], take: [4, 7, 11, 18], look: 1, only: 1, line: 'Where everyone starts and ends. It grows with the club.' },
     snack: { name: 'Snack bar', w: 2, d: 1, cost: [2600], keep: [25], star: [1], need: ['food', 'drink'], take: [6], look: -0.2, line: 'Sausage rolls and lemonade. Put one halfway round.' },
     toilet: { name: 'Toilets', w: 1, d: 1, cost: [1200], keep: [10], star: [1], need: ['toilet'], take: [0], look: -0.4, line: 'Nobody praises them. Everybody notices when there are none.' },
     bench: { name: 'Bench', w: 1, d: 1, cost: [180], keep: [0], star: [1], need: ['rest'], take: [0], look: 0.3, line: 'A sit down by the next tee makes waiting easier.' },

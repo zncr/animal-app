@@ -4,10 +4,10 @@
   'use strict';
   const GT = globalThis.GT, $ = id => document.getElementById(id);
   const LOOK = { skin: 1, hair: 4, style: 3, shirt: '#2f7d3a', legs: '#5b4a3a', hat: 4, hatCol: '#7d6a4f', pattern: 2 };
-  const holes = () => GT.W.holes.length, plots = () => GT.W.own.reduce((a, v) => a + v, 0), staff = k => GT.W.staff.filter(s => s.kind === k).length;
-  // Bring the prettiest plot for sale into view, with the edge of the club beside it.
+  const holes = () => GT.W.holes.length, grown = () => GT.landHave(GT.W) > GT.START_LAND, staff = k => GT.W.staff.filter(s => s.kind === k).length;
+  // Bring the field most worth buying into view, with the edge of the club beside it.
   function showLand() {
-    const W = GT.W, on = p => ({ x: (p % 6 + 0.5) * GT.PLOT, y: ((p / 6 | 0) + 0.5) * GT.PLOT }), best = [...W.own].map((v, p) => p).filter(p => GT.plotFree(W, p)).sort((a, b) => GT.viewOver(W, [b]) - GT.viewOver(W, [a]))[0]; if (best === undefined || !GT.look) return;
+    const W = GT.W, on = p => ({ x: (p % GT.PLOTS + 0.5) * GT.PLOT, y: ((p / GT.PLOTS | 0) + 0.5) * GT.PLOT }), L = GT.bestField(W), best = L ? L[L.length >> 1] : undefined; if (best === undefined || !GT.look) return;
     const a = on(best), hut = W.builds.find(b => b.type === 'club'), near = [...W.own].map((v, p) => v ? on(p) : null).filter(Boolean).sort((p, q) => GT.dist(p.x, p.y, a.x, a.y) - GT.dist(q.x, q.y, a.x, a.y))[0] || hut || a;
     GT.follow = null; GT.look(GT.lerp(a.x, near.x, 0.3), GT.lerp(a.y, near.y, 0.3), Math.min(GT.view.z, GT.phone && GT.phone() ? 0.5 : 0.6), 700);
   }
@@ -18,8 +18,8 @@
     { text: 'Choose par 3, 4 or 5, pick a shape, then drop it on the grass and drag it about by its label until it fits. <b>Short and sweet</b> does nicely for a first one. If you know better than me, press <b>Draw your own</b>.', when: () => !GT.tools.placing(), done: () => holes() > 0 },
     { text: 'That’s a golf hole, more or less. People will come through the gate, pay at the shed and play it. The buttons by the clock make time go faster.', say: 'I’ll watch', go: () => { GT.tools.close(); if (GT.speed < 1) GT.setSpeed(1); } },
     { text: 'Here they come. <b>Tap a golfer</b> to see what they’re thinking. They’re not shy.', when: () => GT.golfers && GT.golfers.some(g => (g.card || []).length || g.strokes > 0), done: () => GT.panels.name === 'golfer', say: 'Later' },
-    { text: 'You’ll want more room for the next holes. The farmer sells the land around ours, one plot at a time. Shall I show you how to buy some?', done: () => plots() > 6, fix: 'Show me', say: 'Not now', skip: 1, go: () => { GT.tools.open('land'); showLand(); } },
-    { text: 'Each <b>For sale</b> sign is a plot we can buy. Tap one to see its price, then press <b>Buy it</b>. Press <b>Views</b> to colour the land by how pretty it is. Trees and water make better holes.', done: () => plots() > 6, say: 'I’ll do it later' },
+    { text: 'You’ll want more room for the next holes. The farmer sells the land around ours, one field at a time. Shall I show you how to buy some?', done: () => grown(), fix: 'Show me', say: 'Not now', skip: 1, go: () => { GT.tools.open('land'); showLand(); } },
+    { text: 'Each price sign is a field we can buy. Some are big and some are only a strip. Tap one to see its price, then press <b>Buy it</b>. Press <b>Views</b> to colour the land by how pretty it is. Trees and water make better holes.', done: () => grown(), say: 'I’ll do it later' },
     { text: 'All those feet wear the grass out. Open <b>Club</b>, then <b>Staff</b>, and hire a greenkeeper. I supervise. I don’t mow.', when: () => GT.S.tod > 11 || GT.S.day > 0, done: () => staff('green') > 0, say: 'Not yet' },
     { text: 'One hole gets dull. Three makes a round, and people pay for each hole they play. Try a longer one with a bend in it, and leave room for more.', done: () => holes() >= 3, say: 'I’ll get to it' },
     { text: 'You can play any hole yourself, from <b>Play</b>. The club stops while you do, so nobody sees.', when: () => holes() >= 2, done: () => GT.S.flags.played, say: 'Good to know' },
@@ -31,7 +31,7 @@
     { key: 'gopher', on: 'mess', if: d => d && d.m && d.m.kind === 'hole', text: 'A gopher. It has dug up a fairway and it isn’t sorry. A greenkeeper will fill it in when they get there.' },
     { key: 'goose', on: 'mess', if: d => d && d.m && d.m.kind === 'poo', text: 'Geese. I won’t describe it. Greenkeepers clean up after them, and a marshal keeps them off.' },
     { key: 'storm', on: 'sky', if: k => k && k.kind === 'storm', text: 'Thunder. Most people have the sense to go home, and the rest hold metal sticks in the air. Tomorrow will be quiet too if the ground is sodden.' },
-    { key: 'plots', on: 'dayStart', if: () => holes() >= 4 && plots() <= 6, text: 'We’re running out of field. The farmer sells land by the plot: <b>Build</b>, then <b>Land</b>.' },
+    { key: 'plots', on: 'dayStart', if: () => holes() >= 4 && !grown(), text: 'We’re running out of field. The farmer sells land by the field: <b>Build</b>, then <b>Land</b>.' },
   ];
   // Advice: what Morag watches for all through the game. if(W) looks at the club; text may use what it returns; fix does it for you.
   // Each kind comes back after `gap` days at the soonest, and she never says two things within a few hours.

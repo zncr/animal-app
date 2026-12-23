@@ -39,7 +39,7 @@
         if (s === SURF.FAIRWAY || s === SURF.GREEN || s === SURF.SAND || s === SURF.WATER) { mix(k); mix(s); }
         if (W.o[k] && Math.hypot(i, j) < 3.2) { mix(k); mix(32); }
       }
-      for (const [i, j] of [[-9, -9], [9, -9], [-9, 9], [9, 9]]) if (GT.inside(cx + i, cy + j)) own.add(GT.plotAt(cx + i, cy + j));
+      for (const [i, j] of [[-9, -9], [0, -9], [9, -9], [-9, 0], [0, 0], [9, 0], [-9, 9], [0, 9], [9, 9]]) if (GT.inside(cx + i, cy + j)) own.add(GT.plotAt(cx + i, cy + j));
     }
     for (const p of own) mix(p * 2 + W.own[p]);
     grounds.set(h, { key, v }); return v;

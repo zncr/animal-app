@@ -175,7 +175,7 @@
   GT.nextBooked = function (W) {
     if (GT.closedOn(W, GT.S.day)) return null;
     for (const r of rowsOn(W, GT.S.day)) {
-      if (r.s) continue;
+      if (r.s || (GT.matchRow && GT.matchRow(W, r))) continue;
       const left = secs(GT.teeTod(r.t));
       if (left > 40 || left > GT.setOut(W, r)) continue;
       if (left < -8 || (!r.q && GT.R() > GT.skyNow() / (r.o || 1))) {

@@ -523,17 +523,31 @@
 
   /* ---------- stopping at a building ---------- */
   const WANT = ['toilet', 'drink', 'food', 'rest'];
+  // How many squares out of the way somebody goes for something they want this much, 0 to 100. A sausage roll on the way tempts anybody
+  // who is a little hungry; for a long detour they have to be starving.
+  GT.wouldGo = (k, v) => k === 'food' || k === 'drink' ? (v < 30 ? 0 : v < 52 ? GT.lerp(5, 18, (v - 30) / 22) : GT.lerp(18, 32, Math.min(1, (v - 52) / 28))) : v < 45 ? 0 : v > 78 ? 26 : GT.lerp(6, 18, (v - 45) / 33);
+  // How far out of the way a place is for golfers, at the best point of the round: {off: squares, after: number of the hole before it, 0 for the start}.
+  GT.handy = function (W, b) {
+    const L = GT.openHoles(W), p = GT.door(b); if (!L.length) return null; let best = null;
+    const spots = [{ after: 0, a: W.gate, b: L[0].tee }, ...L.map((h, i) => ({ after: W.holes.indexOf(h) + 1, a: h.pin, b: L[i + 1] ? L[i + 1].tee : W.gate }))];
+    for (const q of spots) { const off = GT.dist(q.a.x, q.a.y, p.x, p.y) + GT.dist(p.x, p.y, q.b.x, q.b.y) - GT.dist(q.a.x, q.a.y, q.b.x, q.b.y); if (!best || off < best.off) best = { off, after: q.after }; }
+    return best;
+  };
+  GT.handyText = function (W, b) {
+    const q = GT.handy(W, b); if (!q) return ''; const L = GT.openHoles(W), last = q.after && L[L.length - 1] === W.holes[q.after - 1], where = !q.after ? 'on the way to the first tee' : last ? `after hole ${q.after}, on the way home` : `after hole ${q.after}`;
+    return q.off < 6 ? `Handy: people pass it ${where}.` : q.off < 16 ? `It is ${GT.far(q.off, 10)} out of the way ${where}. ${GT.BUILDS[b.type].need.includes('food') ? 'Hungry people will come.' : 'People who need it will come.'}` : `It is ${GT.far(q.off, 10)} out of the way at best. Few people will walk that far.`;
+  };
   // The most pressing want in the group, and a place that meets it without much of a detour.
   function needStop(grp, W, to) {
-    let key = null, top = 52, who = null;
-    for (const g of grp.players) for (const k of WANT) {
-      const v = g.need[k] - (k === 'rest' ? 10 : 0); if (v > top && !((k === 'food' || k === 'drink') && g.refused > now)) { top = v; key = k; who = g; }
-    }
-    if (!key) return null; let best = null, bd = top > 78 ? 26 : 13;
-    for (const b of W.builds) {
-      const T = GT.BUILDS[b.type]; if (!T.need || !T.need.includes(key)) continue;
-      const p = GT.door(b), d = GT.dist(who.x, who.y, p.x, p.y) + GT.dist(p.x, p.y, to.x, to.y) - GT.dist(who.x, who.y, to.x, to.y);
-      if (d < bd) { bd = d; best = b; }
+    let best = null, most = 0;
+    for (const k of WANT) {
+      let who = null, v = 0; for (const g of grp.players) { const q = g.need[k] - (k === 'rest' ? 10 : 0); if (q > v && !((k === 'food' || k === 'drink') && g.refused > now)) { v = q; who = g; } }
+      const far = GT.wouldGo(k, v); if (!who || !far || (!grp.at && v < 38)) continue;       // nobody stops for a pie before they have hit a ball, unless they came hungry
+      for (const b of W.builds) {
+        const T = GT.BUILDS[b.type]; if (!T.need || !T.need.includes(k)) continue;
+        const p = GT.door(b), d = GT.dist(who.x, who.y, p.x, p.y) + GT.dist(p.x, p.y, to.x, to.y) - GT.dist(who.x, who.y, to.x, to.y), score = v + (far - d) * 0.8 + (b.type === 'club' ? 0 : 14);
+        if (d < far && score > most) { most = score; best = b; }
+      }
     }
     return best && { b: best, use: best.type, then: 'tee' };
   }
@@ -586,6 +600,7 @@
     CAT = { snack: 'food', club: 'food', cafe: 'food', shop: 'shop', putt: 'practice', range: 'practice', crazy: 'practice', school: 'practice',
     buggy: 'buggy', trolley: 'buggy' };
   function beginUse(g, stop, W) {
+    if (GT.usedBy) GT.usedBy(stop.b, g);
     const long = stop.long; if (long && !stop.secs) stop.secs = (stop.use === 'crazy' ? 20 : stop.b.lvl > 1 ? 9 : 14) + GT.R() * 6;
     const secs = long ? stop.secs + GT.R() * 2 : (stop.bar ? 4 : TIME[stop.use] || 2) * (0.85 + GT.R() * 0.3); set(g, 'use', secs);
     g.beat = now + 0.4 + GT.R() * 0.6; g.fake = null;
@@ -876,7 +891,7 @@
     go(g, dry(W, p.x, p.y) ? p.x : g.at.x, dry(W, p.x, p.y) ? p.y : g.at.y, 'wait');
   }
   function takeTurn(g, grp, h, W) {
-    if (!grp.turn) grp.turn = g; g.plan = GT.plan(W, g, h.pin, g.at.x, g.at.y, wind()); g.ball = { x: g.at.x, y: g.at.y, h: GT.heightAt(W, g.at.x, g.at.y) };
+    if (!grp.turn) grp.turn = g; g.plan = GT.plan(W, g, h.pin, g.at.x, g.at.y, wind(), h); g.ball = { x: g.at.x, y: g.at.y, h: GT.heightAt(W, g.at.x, g.at.y) };
     const putt = g.plan.club === GT.PUTTER, p = besideBall(g.at, g.plan.dir, putt ? 0.27 : 0.3); g.stand = p; set(g, 'step');
     // Anybody standing on the line gets out of the way.
     const c = Math.cos(g.plan.dir), s = Math.sin(g.plan.dir), far = Math.min(g.plan.dist + 1, 7);
@@ -921,7 +936,7 @@
     const first = !g.card.length && !g.strokes, nerve = grp.nerve * (first && !g.warm && !pro(grp) ? 1.25 : 1), was = GT.surfAt(W, g.at.x, g.at.y),
       o = GT.swing(W, g, g.plan, g.at.x, g.at.y, GT.R, nerve);
     o.pin = h.pin; o.wind = wind();
-    const q = GT.shoot(W, o), P = q.pts, n = P.length / 3; g.strokes++; let land = n, tree = -1; const putt = o.club === GT.PUTTER;
+    if (GT.outOf) o.out = GT.outOf(W, h); const q = GT.shoot(W, o), P = q.pts, n = P.length / 3; g.strokes++; let land = n, tree = -1; const putt = o.club === GT.PUTTER;
     if (!putt) {
       land = n - 1; for (let k = 1; k < n; k++) if (GT.dist(P[k * 3], P[k * 3 + 1], P[0], P[1]) >= q.carry - 0.06) { land = k; break; }
       if (q.hit.includes('tree')) for (let k = 2; k < n; k++) if (GT.dist(P[k * 3], P[k * 3 + 1], P[k * 3 - 3], P[k * 3 - 2]) < 0.6 * GT.dist(P[k * 3 - 3],

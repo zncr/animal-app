@@ -21,12 +21,19 @@ test('land that is not owned is left alone', () => {
 });
 
 test('waits are counted for real play, and a crowded course waits longer than a quiet one', () => {
-  const run = rep => { const W = club(3); W.rep = rep; if (rep < 10) W.stars = 1; for (let k = 0; k < 4; k++) day(); const L = W.holes.map(GT.waitAt); return L; };
-  const busy = run(80), quiet = run(3); assert.ok(busy.every(v => v !== null && v >= 0 && v < 400), busy.join()); const sum = L => L.reduce((a, v) => a + (v || 0), 0); assert.ok(sum(busy) > sum(quiet), `${busy} and ${quiet}`); assert.strictEqual(GT.waitText(null), 'Not known yet');
+  const run = fee => { const W = club(3); W.fee = W.feeEnd = fee; for (let k = 0; k < 4; k++) day(); const L = W.holes.map(GT.waitAt); return L; };
+  const busy = run(8), quiet = run(90); assert.ok(busy.every(v => v !== null && v >= 0 && v < 400), busy.join()); const sum = L => L.reduce((a, v) => a + (v || 0), 0); assert.ok(sum(busy) > sum(quiet), `${busy} and ${quiet}`); assert.strictEqual(GT.waitText(null), 'Not known yet');
 });
 
 test('the average follows recent days, and is kept in a save', () => {
   const W = club(2), h = W.holes[0], grp = { kind: 'visitor', h }; assert.strictEqual(GT.waitAt(h), null); for (let k = 0; k < 10; k++) { GT.heldUp(grp, 8); GT.waitOver(grp, h); } assert.strictEqual(Math.round(GT.waitAt(h)), 40); GT.heldUp({ kind: 'pro', h }, 500); assert.strictEqual(Math.round(GT.waitAt(h)), 40);
   for (let d = 0; d < 6; d++) GT.emit('dayStart', GT.S.day); for (let k = 0; k < 10; k++) GT.waitOver(grp, h); assert.ok(GT.waitAt(h) < 5);
   const S = GT.unpack(JSON.parse(JSON.stringify(GT.pack()))); const w = S.sites[0].holes[0].waits; assert.ok(Math.abs(w.n - h.waits.n) < 0.01 && Math.abs(w.s - h.waits.s) < 0.01); for (const bad of [null, 3, {}, { n: -1, s: 2 }, { n: 'x', s: 1 }]) assert.strictEqual(GT.goodWaits(bad), null);
+});
+
+test('hungry people go out of their way for food, more so the hungrier they are, and a snack bar on the way round is used', () => {
+  assert.strictEqual(GT.wouldGo('food', 20), 0); for (let v = 31; v < 99; v++) assert.ok(GT.wouldGo('drink', v) >= GT.wouldGo('drink', v - 1)); assert.ok(GT.wouldGo('food', 90) > 25);
+  const W = club(6), p = W.holes[1].pin; let spot = null, bd = 99; for (let y = 0; y < N - 2; y++) for (let x = 0; x < N - 2; x++) { const d = GT.dist(x, y, p.x, p.y); if (d > 3 && d < bd && !GT.canBuild(W, 'snack', x, y, 0)) { bd = d; spot = [x, y]; } }
+  assert.ok(GT.build('snack', spot[0], spot[1], 0).ok); const b = W.builds.find(q => q.type === 'snack'); assert.ok(GT.handy(W, b).off < 20 && GT.handyText(W, b)); let came = 0; GT.on('leave', () => came++); for (let k = 0; k < 3; k++) day();
+  assert.ok(b.cash / GT.stat(b, 'take') > came * 0.45, `${Math.round(b.cash / GT.stat(b, 'take'))} of ${came} ate there, ${GT.handyText(W, b)}`);
 });

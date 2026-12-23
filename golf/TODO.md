@@ -9,6 +9,10 @@ Tick things off here. Everything ticked is saved in the repository.
 - [x] Landmarks, rival clubs, matches against members, hole of the day
 
 - [x] Cabins to stay in
+- [x] Average wait at each hole, and paths from each green to the next tee
+- [x] Snack bars that people use, and how many use each building
+- [x] Golfers keep to their own hole, and out of bounds stakes for each hole
+- [x] Fields of all sizes, cheaper land, and 9 holes by week 3 and 18 by weeks 6 to 8
 
 ## Before calling it finished
 - [x] Run every test and walk through the game on phone and computer

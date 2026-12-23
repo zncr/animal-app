@@ -24,7 +24,8 @@
   GT.setCut = (W, v) => { W.cut = v; for (const h of W.holes) h.stale = true; GT.emit('holes', W); };
 
   /* Hit a ball. o: x, y, club (number), dir (radians, 0 towards larger x), power (0 to 1.1, share of a full hit), side (-1 to 1, bends right when positive),
-   * reach (how far this golfer hits, 1 is normal), wind {x, y} in miles an hour, cup (size of the hole), pin {x, y} or null, rnd (random numbers for trees).
+   * reach (how far this golfer hits, 1 is normal), wind {x, y} in miles an hour, cup (size of the hole), pin {x, y} or null, rnd (random numbers for trees),
+   * out (from GT.outOf: squares that are out of bounds as well as land that is not owned).
    * Gives back pts (x, y, height above sea, thirty of them a second), time in seconds, end {x, y}, res ('ok', 'holed', 'water', 'out'),
    * carry (squares flown before the first bounce), drop (where to play from next) and hit (what it struck on the way: 'tree', 'wall'). */
   GT.shoot = function (W, o) {
@@ -56,18 +57,18 @@
         const pull = 4.5, fx = -gx * pull, fy = -gy * pull; if (v < 0.03 && Math.hypot(fx, fy) <= drag * 1.02) break; const f = v > 0 ? Math.min(drag * DT, v) / v : 0; vx += fx * DT - vx * f; vy += fy * DT - vy * f; const n = Math.hypot(vx, vy); if (n * DT < 1e-4 && Math.hypot(fx, fy) <= drag) break;
         const px = x, py = y; x += vx * DT; y += vy * DT; if (!GT.inside(x, y)) { res = 'out'; break; } if (W.b[GT.at(x, y)]) { x = px; y = py; vx *= -0.35; vy *= -0.35; if (!hits.includes('wall')) hits.push('wall'); } z = GT.heightAt(W, x, y);
       }
-      const j = GT.at(x, y); if (W.s[j] !== SURF.WATER && !W.b[j] && W.own[GT.plotAt(x, y)]) safe = { x, y };
+      const j = GT.at(x, y); if (W.s[j] !== SURF.WATER && !W.b[j] && !(o.out && o.out[j]) && W.own[GT.plotAt(x, y)]) safe = { x, y };
       if (++frame % 2 === 0) pts.push(x, y, z);
     }
-    pts.push(x, y, z); if (res === 'ok' && !GT.owned(W, x, y)) res = 'out';
+    pts.push(x, y, z); if (res === 'ok' && (!GT.owned(W, x, y) || (o.out && !putt && o.out[GT.at(x, y)]))) res = 'out';
     if (putt) carry = 0; else if (!bounces) carry = GT.dist(o.x, o.y, x, y);
     return { pts, time: pts.length / 90, end: { x, y }, res, carry, drop: res === 'water' || res === 'out' ? dryDrop(W, safe, o) : { x, y }, hit: hits };
   };
   // After water or out of bounds the ball is dropped on the last dry ground it crossed, one square back towards where it was hit.
-  function dryDrop(W, p, o) { const d = GT.dist(p.x, p.y, o.x, o.y); for (let b = Math.min(0.7, d); b <= d; b += 0.5) { const x = p.x + (o.x - p.x) * b / (d || 1), y = p.y + (o.y - p.y) * b / (d || 1), i = GT.at(x, y); if (GT.inside(x, y) && W.s[i] !== SURF.WATER && !W.b[i] && !W.o[i] && GT.owned(W, x, y)) return { x, y }; } return { x: o.x, y: o.y }; }
+  function dryDrop(W, p, o) { const d = GT.dist(p.x, p.y, o.x, o.y); for (let b = Math.min(0.7, d); b <= d; b += 0.5) { const x = p.x + (o.x - p.x) * b / (d || 1), y = p.y + (o.y - p.y) * b / (d || 1), i = GT.at(x, y); if (GT.inside(x, y) && W.s[i] !== SURF.WATER && !W.b[i] && !W.o[i] && !(o.out && o.out[i]) && GT.owned(W, x, y)) return { x, y }; } return { x: o.x, y: o.y }; }
 
   // How far each club runs on after landing, on a fairway and on a green, measured once on flat ground.
-  let RUN = null; function run() { if (RUN) return RUN; const N = GT.N; const flat = s => ({ h: new Float32Array((N + 1) ** 2), s: new Uint8Array(N * N).fill(s), o: new Uint8Array(N * N), b: new Int16Array(N * N), own: new Uint8Array(36).fill(1) }); const F = flat(SURF.FAIRWAY), D = flat(SURF.GREEN); const m = (W, club, power) => { const q = GT.shoot(W, { x: 10, y: 48, club, dir: 0, power }); return q.end.x - 10 - q.carry; };
+  let RUN = null; function run() { if (RUN) return RUN; const N = GT.N; const flat = s => ({ h: new Float32Array((N + 1) ** 2), s: new Uint8Array(N * N).fill(s), o: new Uint8Array(N * N), b: new Int16Array(N * N), own: new Uint8Array(GT.PLOTS * GT.PLOTS).fill(1) }); const F = flat(SURF.FAIRWAY), D = flat(SURF.GREEN); const m = (W, club, power) => { const q = GT.shoot(W, { x: 10, y: 48, club, dir: 0, power }); return q.end.x - 10 - q.carry; };
     return RUN = GT.CLUBS.map((c, i) => c.loft ? { fair: m(F, i, 1), green: m(D, i, 1), greenHalf: m(D, i, 0.5) } : { fair: 0, green: 0, greenHalf: 0 }); }
   GT.runOut = (club, green, power) => { const r = run()[club]; return green ? GT.lerp(r.greenHalf, r.green, GT.clamp((power - 0.5) * 2, -0.8, 1)) : r.fair; };
 
@@ -84,16 +85,22 @@
   // Tuned until scores on par threes, fours and fives, drives and putts holed from each distance matched real averages for each handicap.
   GT.spread = (g, lie) => { const m = (T[lie] || T[0]).miss, q = 1 - g.skill; return { side: (0.08 + q * 0.09 + q * q * 0.03) * m, len: (0.08 + q * 0.06 + q * q * 0.03) * m }; };
   const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1.7, 0.4], [-1.7, -0.4], [0.5, -1.5]];
-  GT.plan = function (W, g, pin, x, y, wind) {
+  GT.plan = function (W, g, pin, x, y, wind, hole) {
+    const theirs = hole && GT.theirs ? GT.theirs(W, hole) : null, fine = theirs && GT.hasBounds(hole) ? 0.6 : 0.3;      // ground of other holes, and how much a ball there is to be feared
     const lie = GT.surfAt(W, x, y), d = GT.dist(x, y, pin.x, pin.y), base = Math.atan2(pin.y - y, pin.x - x), reach = g.reach || 1; wind = wind || { x: 0, y: 0 };
     if (lie === SURF.GREEN || (d < 0.5 && (lie === SURF.FAIRWAY || lie === SURF.TEE))) return putt(W, g, pin, x, y, d, base);
     const lieP = lie === SURF.SAND ? 0.92 : T[lie].pow, far = GT.CLUBS[lie === SURF.TEE ? 0 : lie === SURF.FAIRWAY ? 1 : lie === SURF.SAND ? WEDGE : lie === SURF.DEEP ? 6 : 3].carry * reach * lieP, sp = GT.spread(g, lie); let best = null;
     const total = far + (lie === SURF.SAND || lie === SURF.DEEP ? 0.4 : lie === SURF.TEE ? GT.runOut(0) * reach * 0.9 : 1.6), aims = []; if (d <= total) { aims.push([0, d], [0.06, d], [-0.06, d]); if (d > 3) aims.push([0, d - 1.2], [0.12, d - 0.5], [-0.12, d - 0.5]); }
     if (d > total * 0.8) for (const L of [1, 0.88, 0.75, 0.6]) for (const a of [0, 0.09, -0.09, 0.19, -0.19, 0.32, -0.32, 0.48, -0.48, 0.66, -0.66]) if (total * L < d + 1) aims.push([a, total * L]);
+    // Where the straight way goes over another hole, look along this one instead.
+    const bent = theirs && d > 3 && GT.crosses(theirs, x, y, pin.x, pin.y) > 2 && !GT.wetAhead(W, hole, x, y, total);
+    if (bent) for (const p of hole.line) { const v = GT.dist(p.x, p.y, x, y); if (v > 4 && v <= total) { const a = Math.atan2(p.y - y, p.x - x) - base; aims.push([Math.atan2(Math.sin(a), Math.cos(a)), v]); } }
     const blockedBy = dir => { let b = 0; for (let k = 0.7; k < 4.5; k += 0.5) { const u = x + Math.cos(dir) * k, v = y + Math.sin(dir) * k; if (!GT.inside(u, v)) break; const i = GT.at(u, v); if (W.o[i] && GT.OBJECTS[W.o[i]].tall > 0.35 + k * 0.45) b += 0.45; if (W.b[i]) b += 1; } return b; };
     for (const [a, L] of aims) {
-      const dir = base + a, tx = x + Math.cos(dir) * L, ty = y + Math.sin(dir) * L; let s = 0; for (const [u, v] of RING) { const px = tx + Math.cos(dir) * u * sp.len * L - Math.sin(dir) * v * sp.side * L, py = ty + Math.sin(dir) * u * sp.len * L + Math.cos(dir) * v * sp.side * L, left = GT.dist(px, py, pin.x, pin.y); s += rough(W, px, py) + 2.2 + left / (20 * reach) + (left > 1.5 && left < 5 ? 0.06 : 0); }
-      s = s / RING.length + blockedBy(dir); if (!best || s < best.s) best = { s, dir, L };
+      const dir = base + a, tx = x + Math.cos(dir) * L, ty = y + Math.sin(dir) * L; let s = 0; for (const [u, v] of RING) { const px = tx + Math.cos(dir) * u * sp.len * L - Math.sin(dir) * v * sp.side * L, py = ty + Math.sin(dir) * u * sp.len * L + Math.cos(dir) * v * sp.side * L, left = GT.dist(px, py, pin.x, pin.y); s += rough(W, px, py) + (theirs && GT.inside(px, py) && theirs[GT.at(px, py)] ? fine : bent && GT.surfAt(W, px, py) === SURF.WATER ? 1.4 : 0) + 2.2 + left / (20 * reach) + (left > 1.5 && left < 5 ? 0.06 : 0); }
+      s = s / RING.length + blockedBy(dir);
+      if (bent) { const over = GT.crosses(theirs, x, y, tx, ty); if (over > 2) s += Math.min(0.95, 0.3 + over * 0.12); if (GT.crosses(theirs, tx, ty, pin.x, pin.y) > 2) s += Math.min(0.5, 0.2 + Math.max(0, GT.lineLeft(hole, tx, ty) - GT.dist(tx, ty, pin.x, pin.y)) / (20 * reach)); }
+      if (!best || s < best.s) best = { s, dir, L };
     }
     if (!best) best = { dir: base, L: Math.min(d, total) };
     // Choose the shortest club that gets there, then allow for the run and, for better golfers, the wind.
@@ -119,8 +126,8 @@
 
   // Play one hole on paper. Gives strokes and how it went. Used for rating holes, for professionals off screen and for forecasts.
   GT.playOut = function (W, g, hole, wind, rnd, most) {
-    rnd = rnd || GT.R; let x = hole.tee.x, y = hole.tee.y, n = 0, water = 0, out = 0, sand = 0, putts = 0, drive = 0; const max = most || 10;
-    while (n < max) { const plan = GT.plan(W, g, hole.pin, x, y, wind), o = GT.swing(W, g, plan, x, y, rnd); o.pin = hole.pin; o.wind = wind; const q = GT.shoot(W, o); n++; if (plan.club === GT.PUTTER) putts++; if (n === 1) drive = GT.dist(x, y, q.end.x, q.end.y); if (q.res === 'holed') break; if (q.res === 'water') { water++; n++; } if (q.res === 'out') { out++; n++; } x = q.drop.x; y = q.drop.y; if (GT.surfAt(W, x, y) === SURF.SAND) sand++; }
+    rnd = rnd || GT.R; let x = hole.tee.x, y = hole.tee.y, n = 0, water = 0, out = 0, sand = 0, putts = 0, drive = 0; const max = most || 10, bounds = GT.outOf ? GT.outOf(W, hole) : null;
+    while (n < max) { const plan = GT.plan(W, g, hole.pin, x, y, wind, hole), o = GT.swing(W, g, plan, x, y, rnd); o.pin = hole.pin; o.out = bounds; o.wind = wind; const q = GT.shoot(W, o); n++; if (plan.club === GT.PUTTER) putts++; if (n === 1) drive = GT.dist(x, y, q.end.x, q.end.y); if (q.res === 'holed') break; if (q.res === 'water') { water++; n++; } if (q.res === 'out') { out++; n++; } x = q.drop.x; y = q.drop.y; if (GT.surfAt(W, x, y) === SURF.SAND) sand++; }
     return { n: Math.min(n, max), water, out, sand, putts, drive };
   };
 })();

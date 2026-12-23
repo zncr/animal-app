@@ -148,8 +148,12 @@ test('teams can be changed within reason, and a club that is short of members is
   assert.equal(GT.matchTeam(W, ['m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6']).ok, false);
   assert.ok(GT.matchTeam(W, ['m0', 'm1', 'm2', 'm3']).ok);
   assert.deepEqual(W.rivals.match.team, ['m0', 'm1', 'm2', 'm3']);
-  W.members.length = 2; // two of the team have left, and nobody can take their place
-  runTo(3, 12);
+  // The team have left, and whoever joins goes again, so nobody can take their place.
+  for (let h = 7; h <= 36; h++) {
+    W.members.length = Math.min(2, W.members.length);
+    runTo(h < 21 ? 2 : 3, h < 21 ? h : h - 15 + 0.02);
+  }
+  runTo(3, 21 - 0.1);
   assert.equal(W.rivals.match, null, 'the match is put off, and nothing breaks');
   assert.match(GT.matchWhyNot(W, 1, false), /four members/);
 });

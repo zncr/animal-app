@@ -2,13 +2,15 @@
  * placing buildings, and finding a way across it on foot. */
 (function () {
   'use strict';
-  const GT = globalThis.GT, N = GT.N, V = N + 1, { SURF, OBJ, PLOT, PLOTS } = GT;
+  const GT = globalThis.GT, N = GT.N, V = N + 1, { SURF, OBJ, PLOT, PLOTS, BLOCK, BLOCKS } = GT;
   const Q = 16, q16 = v => Math.round(v * Q) / Q;                // heights are kept in sixteenths of a square, which is what a save holds
 
   GT.at = (x, y) => (y | 0) * N + (x | 0);                        // index of the square holding a point
   GT.inside = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
   GT.vert = (x, y) => y * V + x;                                  // index of a corner
   GT.plotAt = (x, y) => Math.floor(y / PLOT) * PLOTS + Math.floor(x / PLOT);
+  // The three by two blocks a club starts with, from the block at px, py.
+  const claim = (W, px, py) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 6; x++) W.own[(py * 2 + y) * PLOTS + px * 2 + x] = 1; };
   GT.owned = (W, x, y) => GT.inside(x, y) && W.own[GT.plotAt(x, y)] === 1;
   GT.surfAt = (W, x, y) => GT.inside(x, y) ? W.s[GT.at(x, y)] : SURF.DEEP;
 
@@ -43,12 +45,12 @@
       own: new Uint8Array(PLOTS * PLOTS), h: new Float32Array(V * V), s: new Uint8Array(N * N).fill(B.native), o: new Uint8Array(N * N),
       g: new Uint8Array(N * N).fill(230),       // health of the grass, 0 dead to 255 perfect; only means something where the surface is turf
       holes: [], builds: [], staff: [], members: [], rep: 20, stars: 1,
-      fee: 7, food: 1, dues: 600, ads: 0,       // green fee per hole, food price against normal, yearly membership, advertising level
+      fee: 8, food: 1, dues: 600, ads: 0,       // green fee per hole, food price against normal, yearly membership, advertising level
       gate: null, stats: { visitors: 0, rounds: 0, days: 0 }, log: [], nextId: 1,
     };
     // Start plots: three across and two deep, in the middle of the front edge.
-    const px = r.int(1, 2); for (let y = PLOTS - 2; y < PLOTS; y++) for (let x = px; x < px + 3; x++) W.own[y * PLOTS + x] = 1;
-    W.gate = { x: px * PLOT + 24, y: N - 1 };
+    const px = r.int(1, 2); claim(W, px, BLOCKS - 2);
+    W.gate = { x: px * BLOCK + 24, y: N - 1 };
     const gx = W.gate.x, home = (x, y) => GT.clamp(1 - Math.hypot((x - gx) / 13, (y - N) / 12), 0, 1);         // 1 by the gate, 0 away from it
     const side = r.chance(0.5) ? 1 : -1;                                                                    // which side the sea or the big slope is on
 
@@ -89,6 +91,7 @@
       if (r.chance(grow)) W.o[i] = biome === 'desert' && near ? (r.chance(0.6) ? OBJ.PALM : OBJ.REEDS) : near && biome !== 'links' && r.chance(0.5) ? OBJ.REEDS : r.pick(B.trees);
     }
     if (start) moveIn(W, start);
+    GT.drawLots(W);
     // The way in: a short path from the gate to an old shed that calls itself a clubhouse.
     const cx = W.gate.x - 2, cy = W.gate.y - 8; for (let y = cy - 1; y < cy + 5; y++) for (let x = cx - 1; x < cx + 6; x++) { const i = y * N + x; W.o[i] = 0; if (W.s[i] === SURF.WATER) W.s[i] = B.native; }
     level(W, cx, cy, 5, 4);
@@ -99,9 +102,9 @@
   };
   // Take up a different six plots: three across and two deep, with the gate in the middle of the near side.
   function moveIn(W, at) {
-    const px = GT.clamp(at.x | 0, 0, PLOTS - 3), py = GT.clamp(at.y | 0, 0, PLOTS - 2), r = GT.rng(W.seed * 31 + px * 7 + py);
-    W.own.fill(0); for (let y = py; y < py + 2; y++) for (let x = px; x < px + 3; x++) W.own[y * PLOTS + x] = 1;
-    const gx = px * PLOT + 24, gy = (py + 2) * PLOT, home = (x, y) => GT.clamp(1 - Math.hypot((x - gx) / 13, (y - gy) / 12), 0, 1); W.gate = { x: gx, y: gy - 1 };
+    const px = GT.clamp(at.x | 0, 0, BLOCKS - 3), py = GT.clamp(at.y | 0, 0, BLOCKS - 2), r = GT.rng(W.seed * 31 + px * 7 + py);
+    W.own.fill(0); claim(W, px, py);
+    const gx = px * BLOCK + 24, gy = (py + 2) * BLOCK, home = (x, y) => GT.clamp(1 - Math.hypot((x - gx) / 13, (y - gy) / 12), 0, 1); W.gate = { x: gx, y: gy - 1 };
     // Dry out any pond where the shed will stand, then ease the ground there towards its own level.
     for (let i = 0; i < N * N; i++) { const x = i % N, y = i / N | 0; if (W.s[i] === SURF.WATER && home(x + 0.5, y + 0.5) > 0.02) W.s[i] = GT.BIOMES[W.biome].native; }
     const wet = new Uint8Array(V * V); for (let i = 0; i < N * N; i++) if (W.s[i] === SURF.WATER) { const k = (i / N | 0) * V + i % N; wet[k] = wet[k + 1] = wet[k + V] = wet[k + V + 1] = 1; }
@@ -122,13 +125,13 @@
   }
   // Every place on this land where a club could start: mostly dry, and dry where the shed goes.
   GT.starts = function (W) {
-    const out = []; for (let py = 0; py <= PLOTS - 2; py++) for (let px = 0; px <= PLOTS - 3; px++) {
-      let wet = 0, near = 0; for (let y = py * PLOT; y < (py + 2) * PLOT; y++) for (let x = px * PLOT; x < (px + 3) * PLOT; x++) if (W.s[y * N + x] === SURF.WATER) { wet++; if (Math.abs(x - px * PLOT - 24) < 9 && y > (py + 2) * PLOT - 13) near++; }
-      if (wet < 6 * PLOT * PLOT * 0.3 && near < 40) out.push({ x: px, y: py });
+    const out = []; for (let py = 0; py <= BLOCKS - 2; py++) for (let px = 0; px <= BLOCKS - 3; px++) {
+      let wet = 0, near = 0; for (let y = py * BLOCK; y < (py + 2) * BLOCK; y++) for (let x = px * BLOCK; x < (px + 3) * BLOCK; x++) if (W.s[y * N + x] === SURF.WATER) { wet++; if (Math.abs(x - px * BLOCK - 24) < 9 && y > (py + 2) * BLOCK - 13) near++; }
+      if (wet < 6 * BLOCK * BLOCK * 0.3 && near < 40) out.push({ x: px, y: py });
     } return out;
   };
   // The start whose middle is nearest to a point on the land.
-  GT.startNear = (W, x, y) => GT.starts(W).reduce((b, s) => { const d = GT.dist((s.x + 1.5) * PLOT, (s.y + 1) * PLOT, x, y); return !b || d < b.d ? { x: s.x, y: s.y, d } : b; }, null);
+  GT.startNear = (W, x, y) => GT.starts(W).reduce((b, s) => { const d = GT.dist((s.x + 1.5) * BLOCK, (s.y + 1) * BLOCK, x, y); return !b || d < b.d ? { x: s.x, y: s.y, d } : b; }, null);
 
   // Ease any step between neighbouring corners that is steeper than most.
   function smooth(W, most) {
@@ -206,7 +209,8 @@
   GT.waterLevel = waterLevel;
   // Lay a surface on squares, inside an edit. Skips squares that cannot be changed and returns why the last one was skipped.
   GT.lay = function (e, W, list, surf) {
-    let why = null; const ok = list.filter(i => { const t = GT.whyNot(W, i % N, i / N | 0); if (t) why = t; return !t; });
+    let why = null; const held = new Map(); (W.holes || []).forEach((h, k) => { if (surf !== SURF.TEE) held.set(GT.at(h.tee.x, h.tee.y), `That is the tee of hole ${k + 1}. Move it first.`); if (surf !== SURF.GREEN) held.set(GT.at(h.pin.x, h.pin.y), `That is where the flag of hole ${k + 1} stands. Move it first.`); });
+    const ok = list.filter(i => { const t = GT.whyNot(W, i % N, i / N | 0) || (W.s[i] !== surf && held.get(i)); if (t) why = t; return !t; });
     const lvl = surf === SURF.WATER ? waterLevel(W, ok) : 0;
     for (const i of ok) { if (W.s[i] === surf) continue; e.pay(GT.paintCost(W, i, surf)); e.surf(i, surf); if (W.o[i] && !keeps(surf)) e.obj(i, 0); }
     if (surf === SURF.WATER) for (const i of ok) { const x = i % N, y = i / N | 0; for (const k of [y * V + x, y * V + x + 1, (y + 1) * V + x, (y + 1) * V + x + 1]) e.high(k, lvl); }
@@ -272,14 +276,52 @@
   };
 
   /* ---------- plots ---------- */
-  GT.plotPrice = function (W, p) {
-    if (W.own[p]) return 0; const x = p % PLOTS, y = p / PLOTS | 0; let sea = 0; for (let j = 0; j < PLOT; j++) for (let i = 0; i < PLOT; i++) if (W.s[(y * PLOT + j) * N + x * PLOT + i] === SURF.WATER) sea++;
-    const have = W.own.reduce((a, v) => a + v, 0); return GT.costOf(Math.round((5200 + (have - 6) * 950) * GT.BIOMES[W.biome].land * (1 - sea / 256 * 0.6) / 100) * 100);
+  // The land that is not yours is cut into fields of all sizes. W.lot says which field each piece belongs to, and 0 means none:
+  // land the club had when the fields were drawn up. The same land is always cut up the same way.
+  const SIZES = [[2, 2], [2, 2], [3, 2], [2, 3], [3, 2], [2, 3], [3, 3], [2, 1], [1, 2], [3, 1], [1, 3], [4, 2], [2, 4], [4, 3], [3, 4]];
+  GT.drawLots = function (W) {
+    const r = GT.rng((W.seed || 1) * 977 + 5), M = PLOTS * PLOTS, lot = new Array(M).fill(0), order = [...Array(M).keys()], free = (x, y) => x >= 0 && y >= 0 && x < PLOTS && y < PLOTS && !W.own[y * PLOTS + x] && !lot[y * PLOTS + x]; let n = 0;
+    for (let i = M - 1; i > 0; i--) { const j = r.int(0, i); [order[i], order[j]] = [order[j], order[i]]; }
+    for (const p of order) {
+      const x = p % PLOTS, y = p / PLOTS | 0; if (!free(x, y)) continue;
+      const fits = SIZES.filter(([w, d]) => { for (let b = 0; b < d; b++) for (let a = 0; a < w; a++) if (!free(x + a, y + b)) return false; return true; }), [w, d] = fits.length ? fits[r.int(0, fits.length - 1)] : [1, 1];
+      n++; for (let b = 0; b < d; b++) for (let a = 0; a < w; a++) lot[(y + b) * PLOTS + x + a] = n;
+    }
+    // A single piece left over joins the smallest field beside it, which is how some fields get a corner.
+    const size = k => lot.reduce((a, v) => a + (v === k ? 1 : 0), 0);
+    for (let p = 0; p < M; p++) if (lot[p] && size(lot[p]) === 1) { const L = beside(p).map(q => lot[q]).filter(Boolean).sort((a, b) => size(a) - size(b)); if (L.length) lot[p] = L[0]; }
+    W.lot = lot; return lot;
   };
-  GT.plotFree = (W, p) => { if (W.own[p]) return false; const x = p % PLOTS, y = p / PLOTS | 0; return (x > 0 && W.own[p - 1]) || (x < PLOTS - 1 && W.own[p + 1]) || (y > 0 && W.own[p - PLOTS]) || (y < PLOTS - 1 && W.own[p + PLOTS]) ? true : false; };
+  const beside = p => { const x = p % PLOTS, y = p / PLOTS | 0, L = []; if (x > 0) L.push(p - 1); if (x < PLOTS - 1) L.push(p + 1); if (y > 0) L.push(p - PLOTS); if (y < PLOTS - 1) L.push(p + PLOTS); return L; };
+  // All the pieces that are sold together with piece p.
+  GT.field = function (W, p) { if (W.own[p]) return []; const lot = W.lot || GT.drawLots(W), k = lot[p]; if (!k) return [p]; const L = []; for (let q = 0; q < lot.length; q++) if (lot[q] === k && !W.own[q]) L.push(q); return L; };
+  // Every field that is still the farmer's, as lists of pieces.
+  GT.fields = W => { const seen = new Set(), out = []; for (let p = 0; p < W.own.length; p++) if (!W.own[p] && !seen.has(p)) { const L = GT.field(W, p); L.forEach(q => seen.add(q)); out.push(L); } return out; };
+  GT.landHave = W => W.own.reduce((a, v) => a + v, 0);
+  GT.START_LAND = 24;
+  GT.acres = n => Math.max(1, Math.round(n * PLOT * PLOT * 100 / 4840));                                      // a square is ten yards by ten
+  // The first fields are cheap. The more land you have, the more the farmer asks, and big fields cost a little less an acre.
+  GT.plotPrice = function (W, p) {
+    if (W.own[p]) return 0; const L = GT.field(W, p); let sea = 0; for (const q of L) for (let j = 0; j < PLOT; j++) for (let i = 0; i < PLOT; i++) if (W.s[((q / PLOTS | 0) * PLOT + j) * N + q % PLOTS * PLOT + i] === SURF.WATER) sea++;
+    const more = Math.max(0, GT.landHave(W) - GT.START_LAND) / 4, each = 600 + more * 35 + more * more * 0.6, bulk = 1.06 - L.length * 0.015;
+    return GT.costOf(Math.max(100, Math.round(L.length * each * bulk * GT.BIOMES[W.biome].land * (1 - sea / (L.length * PLOT * PLOT) * 0.6) / 100) * 100));
+  };
+  GT.plotFree = (W, p) => !W.own[p] && GT.field(W, p).some(q => beside(q).some(b => W.own[b]));
+  // The field to buy next, as a list of pieces: one that opens up clear ground for a hole, pretty if there is a choice, and one there is money for.
+  GT.bestField = function (W) {
+    const busy = new Set(); for (const h of W.holes) for (const q of h.line || []) if (GT.inside(q.x, q.y)) busy.add(GT.plotAt(q.x, q.y));
+    const clear = p => { if (busy.has(p)) return false; let wet = 0; for (let j = 1; j < PLOT; j += 2) for (let i = 1; i < PLOT; i += 2) if (W.s[((p / PLOTS | 0) * PLOT + j) * N + p % PLOTS * PLOT + i] === SURF.WATER) wet++; return wet < 8; };
+    let best = null, v = -Infinity;
+    for (const L of GT.fields(W)) {
+      if (!GT.plotFree(W, L[0])) continue; const mine = new Set(L.filter(clear)), room = mine.size; let edge = [...mine];
+      for (let k = 0; k < 2; k++) { edge = edge.flatMap(beside).filter(q => W.own[q] && !mine.has(q) && clear(q)); edge.forEach(q => mine.add(q)); }     // and the clear land of ours that it joins on to
+      const u = Math.min(room, 8) * 0.5 + Math.min(mine.size, 16) * 0.35 + GT.viewOver(W, L) * 0.4 - GT.plotPrice(W, L[0]) / 2500 - (GT.can(GT.plotPrice(W, L[0])) ? 0 : 20); if (u > v) { v = u; best = L; }
+    }
+    return best;
+  };
   GT.buyPlot = function (p) {
     const W = GT.W, cost = GT.plotPrice(W, p); if (W.own[p]) return { ok: false, why: 'You already own that.' }; if (!GT.plotFree(W, p)) return { ok: false, why: 'Only land next to yours is for sale.' }; if (!GT.can(cost)) return { ok: false, cost, why: 'You cannot afford that yet.' };
-    GT.spend(cost, 'land'); W.own[p] = 1; W.rev++; GT.emit('land', { x0: Math.max(0, p % PLOTS * PLOT - 1), y0: Math.max(0, (p / PLOTS | 0) * PLOT - 1), x1: Math.min(N - 1, p % PLOTS * PLOT + PLOT), y1: Math.min(N - 1, (p / PLOTS | 0) * PLOT + PLOT) }); GT.emit('plot', p); return { ok: true, cost };
+    const L = GT.field(W, p), X = L.map(q => q % PLOTS), Y = L.map(q => q / PLOTS | 0); GT.spend(cost, 'land'); for (const q of L) W.own[q] = 1; W.rev++; GT.emit('land', { x0: Math.max(0, Math.min(...X) * PLOT - 1), y0: Math.max(0, Math.min(...Y) * PLOT - 1), x1: Math.min(N - 1, Math.max(...X) * PLOT + PLOT), y1: Math.min(N - 1, Math.max(...Y) * PLOT + PLOT) }); GT.emit('plot', p); return { ok: true, cost };
   };
 
   /* ---------- buildings ---------- */

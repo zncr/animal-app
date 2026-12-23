@@ -43,7 +43,7 @@
   GT.feeFair = function (W) {
     const all = GT.courseMarks(W).all,
       name = (0.9 + W.rep / 400) * (1 - 0.06 * (GT.healing ? GT.healing(W) : 0));
-    return Math.max(1, (2.6 + 1.2 * all) * (0.62 + 0.42 * grassOf(W)) * STAR_WORTH[W.stars - 1] * name * GT.DIFFS[GT.S.diff].pay);
+    return Math.max(1, (4 + 1.9 * all) * (0.62 + 0.42 * grassOf(W)) * STAR_WORTH[W.stars - 1] * name * GT.DIFFS[GT.S.diff].pay);
   };
   const chargeIn = (W, tod, day) => (GT.feeNow ? GT.feeNow(W, tod, day) : W.fee);
   const worthIn = (W, tod, day) => GT.feeFair(W) * (GT.feeWhen ? GT.feeWhen(tod, day) : 1);
@@ -695,6 +695,7 @@
     G('v25', 'Have 25 visitors in one day', 25, 200, 'The bus company', W => dayOf(W).n),
     G('fun6', 'Build a hole with 6.5 out of 10', 6.5, 250, 'A golf magazine', W => topFun(W)),
     G('t1', 'Take $1,000 in one day', 1000, 300, 'Your bank manager', takings),
+    G('h6', 'Open 6 holes', 6, 4000, 'The county golf fund', W => GT.openHoles(W).length),
     G('rep30', 'A reputation of 30', 30, 300, 'The parish council', W => Math.floor(W.rep)),
     side(
       1,
@@ -708,6 +709,9 @@
     ),
     G('m10', 'Have 10 members', 10, 500, 'A blazer maker', W => W.members.length),
     G('t2', 'Take $2,500 in one day', 2500, 600, 'Your bank manager', takings),
+    G('h9', 'Open 9 holes', 9, 7000, 'The county golf fund', W => GT.openHoles(W).length),
+    G('h12', 'Open 12 holes', 12, 9000, 'The county golf fund', W => GT.openHoles(W).length),
+    G('h15', 'Open 15 holes', 15, 12000, 'The county golf fund', W => GT.openHoles(W).length),
     G('rep45', 'A reputation of 45', 45, 600, 'The tourist board', W => Math.floor(W.rep)),
     side(
       2,

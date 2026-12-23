@@ -52,7 +52,7 @@
     beasts.push(b); return b;
   }
   function populate(W) {
-    const B = GT.BIOMES[W.biome], want = 14 + Math.round(W.own.reduce((a, v) => a + v, 0) * 0.35); let guard = 0;
+    const B = GT.BIOMES[W.biome], want = 14 + Math.round(GT.landHave(W) * 0.0875); let guard = 0;
     while (beasts.length < want && guard++ < 40) {
       const kind = B.beasts[guard % B.beasts.length], home = findHome(W, kind); if (!home) continue; const herd = GT.R.int(...KINDS[kind].herd);
       for (let k = 0; k < herd; k++) { const p = near(W, kind, home, 1.6) || home; add(kind, p.x, p.y, home); }

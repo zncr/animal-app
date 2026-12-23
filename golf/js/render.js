@@ -2313,6 +2313,18 @@
       mark(h.tee, 3, s * 1.05 - c * 0.35, -c * 1.05 - s * 0.35, 20);
       for (const k of [-1, 1]) mark(h.tee, 4, s * 0.42 * k + c * 0.3, -c * 0.42 * k + s * 0.3, 3);
     });
+    // White stakes where the ground of the next hole begins.
+    const put = [];
+    if (GT.stakes)
+      for (const h of W.holes)
+        for (const p of GT.stakes(W, h)) {
+          if (put.some(q => GT.dist(p.x, p.y, q.x, q.y) < 2)) continue;
+          put.push(p);
+          const u = turnU(p.x, p.y, r),
+            v = turnV(p.x, p.y, r),
+            H = GT.heightAt(W, p.x, p.y);
+          things.push({ d: u + v, x: (u - v) * HX, y: (u + v) * HY - H * HZ, type: 5, hole: h, cut: hiddenBy(u, v, H, r) });
+        }
     things.sort((a, b) => a.d - b.d);
     shades.clear();
   }
@@ -2562,6 +2574,18 @@
     if (q.type === 1) return drawPart(q);
     if (q.type === 2) return drawFlag(q);
     if (q.type === 3) return drawTeeSign(q);
+    if (q.type === 5) {
+      if (q.cut > 8) return;
+      ctx.fillStyle = 'rgba(24,30,56,.25)';
+      ctx.fillRect(q.x - 1, q.y - 1.5, 11, 3);
+      ctx.fillStyle = '#6b7685';
+      ctx.fillRect(q.x - 3.4, q.y - 24.8, 6.8, 25);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(q.x - 2.6, q.y - 24, 5.2, 24);
+      ctx.fillStyle = '#ff5a4f';
+      ctx.fillRect(q.x - 2.6, q.y - 21, 5.2, 4);
+      return;
+    }
     if (q.cut < 3) {
       oval(ctx, q.x, q.y - 1.4, 2.6, 2.2, '#8f2f2a');
       oval(ctx, q.x - 0.4, q.y - 2, 2, 1.6, q.hole.open ? '#ff5a4f' : '#c9d1d6');
@@ -3233,6 +3257,33 @@
     for (let k = PLOT; k > 0; k -= 2) out.push(onLand(X, Y + k));
     return out;
   };
+  // The outside edge of a field, drawn piece by piece where the next piece is not in it.
+  const fieldEdge = (c, L) => {
+    c.beginPath();
+    for (const p of L) {
+      const x = p % PLOTS,
+        y = (p / PLOTS) | 0,
+        X = x * PLOT,
+        Y = y * PLOT,
+        side = (ax, ay, bx, by) => {
+          for (let k = 0; k <= 4; k++) {
+            const q = onLand(ax + ((bx - ax) * k) / 4, ay + ((by - ay) * k) / 4);
+            k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]);
+          }
+        };
+      if (y === 0 || !L.includes(p - PLOTS)) side(X, Y, X + PLOT, Y);
+      if (y === PLOTS - 1 || !L.includes(p + PLOTS)) side(X, Y + PLOT, X + PLOT, Y + PLOT);
+      if (x === 0 || !L.includes(p - 1)) side(X, Y, X, Y + PLOT);
+      if (x === PLOTS - 1 || !L.includes(p + 1)) side(X + PLOT, Y, X + PLOT, Y + PLOT);
+    }
+  };
+  // Where the price sign of a field stands: on the piece nearest its middle.
+  const fieldMid = L => {
+    const at = p => ({ x: ((p % PLOTS) + 0.5) * PLOT, y: (((p / PLOTS) | 0) + 0.5) * PLOT }),
+      A = L.map(at),
+      m = { x: A.reduce((a, q) => a + q.x, 0) / A.length, y: A.reduce((a, q) => a + q.y, 0) / A.length };
+    return GT.field(GT.W, GT.plotAt(m.x, m.y)).includes(L[0]) ? m : A.sort((a, b) => GT.dist(a.x, a.y, m.x, m.y) - GT.dist(b.x, b.y, m.x, m.y))[0];
+  };
   const trace = (c, P) => {
     c.beginPath();
     P.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
@@ -3245,16 +3296,18 @@
     if (!G) return;
     const w1 = 1 / vw.z;
     if (G.plots)
-      for (let p = 0; p < PLOTS * PLOTS; p++) {
-        if (W.own[p]) continue;
-        const free = GT.plotFree && GT.plotFree(W, p),
-          R = plotRing(p);
-        trace(c, R);
-        c.fillStyle = p === G.plot ? 'rgba(255,221,96,.42)' : free ? 'rgba(255,255,255,.16)' : 'rgba(24,34,70,.34)';
-        c.fill();
+      for (const L of GT.fields(W).sort((a, b) => a.includes(G.plot) - b.includes(G.plot))) {
+        const free = GT.plotFree(W, L[0]),
+          on = L.includes(G.plot);
+        c.fillStyle = on ? 'rgba(255,221,96,.42)' : free ? 'rgba(255,255,255,.16)' : 'rgba(24,34,70,.34)';
+        for (const p of L) {
+          trace(c, plotRing(p));
+          c.fill();
+        }
         if (free) {
-          c.strokeStyle = p === G.plot ? '#ffd23f' : 'rgba(255,255,255,.85)';
-          c.lineWidth = (p === G.plot ? 3.5 : 2) * w1;
+          fieldEdge(c, L);
+          c.strokeStyle = on ? '#ffd23f' : 'rgba(255,255,255,.85)';
+          c.lineWidth = (on ? 3.5 : 2) * w1;
           c.setLineDash([9 * w1, 6 * w1]);
           c.stroke();
           c.setLineDash([]);
@@ -3429,12 +3482,11 @@
     const G = GT.ghost;
     if (!G) return;
     if (G.plots)
-      for (let p = 0; p < PLOTS * PLOTS; p++)
-        if (!W.own[p] && GT.plotFree && GT.plotFree(W, p)) {
-          const x = ((p % PLOTS) + 0.5) * PLOT,
-            y = (((p / PLOTS) | 0) + 0.5) * PLOT,
-            q = GT.toScreen(x, y);
-          if (q.x > -60 && q.x < vw.w + 60 && q.y > -40 && q.y < vw.h + 40) plotSign(q.x, q.y, GT.money(GT.plotPrice(W, p), true), p === G.plot);
+      for (const L of GT.fields(W))
+        if (GT.plotFree(W, L[0])) {
+          const m = fieldMid(L),
+            q = GT.toScreen(m.x, m.y);
+          if (q.x > -60 && q.x < vw.w + 60 && q.y > -40 && q.y < vw.h + 40) plotSign(q.x, q.y, GT.money(GT.plotPrice(W, L[0]), true), L.includes(G.plot));
         }
     if (G.text) {
       const q = GT.toScreen(G.text.x, G.text.y);

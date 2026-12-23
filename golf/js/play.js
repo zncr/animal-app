@@ -60,8 +60,8 @@
     return best;
   };
   // Where the caddie points you: a sensible spot, no allowance for wind, and on the green only part of the slope on longer putts.
-  R.caddie = function (W, from, pin, reach) {
-    const d = GT.dist(from.x, from.y, pin.x, pin.y), plan = GT.plan(W, { skill: 0.75, reach }, pin, from.x, from.y, { x: 0, y: 0 });
+  R.caddie = function (W, from, pin, reach, hole) {
+    const d = GT.dist(from.x, from.y, pin.x, pin.y), plan = GT.plan(W, { skill: 0.75, reach }, pin, from.x, from.y, { x: 0, y: 0 }, hole);
     if (plan.club !== PUTTER) { const dir = Math.atan2(plan.aim.y - from.y, plan.aim.x - from.x), dist = Math.max(0.5, GT.dist(plan.aim.x, plan.aim.y, from.x, from.y)); return { putt: false, x: from.x + Math.cos(dir) * dist, y: from.y + Math.sin(dir) * dist }; }
     const read = GT.clamp(1.1 - d * 0.4, 0.45, 1), straight = Math.atan2(pin.y - from.y, pin.x - from.x), off = R.borrow(W, from, pin) * read;
     return { putt: true, x: from.x + Math.cos(straight + off) * d, y: from.y + Math.sin(straight + off) * d };
@@ -271,7 +271,7 @@
   /* ---------- lining up ---------- */
   function lineUp(fresh) {
     const P = G.P, W = G.W, from = { x: P.x, y: P.y }; G.phase = 'aim'; G.club = null; G.ball.x = P.x; G.ball.y = P.y; G.ball.h = GT.heightAt(W, P.x, P.y); G.ball.trail = []; G.then = null; G.wait = 0;
-    G.set = kit(); const c = R.caddie(W, from, P.hole.pin, G.set.reach); G.putting = c.putt; G.to = { x: c.x, y: c.y }; aim(); tally(); dress(); clearTimeout(sayTimer); if (fresh) quiet(); else sayTimer = setTimeout(quiet, 1300); view(fresh ? 0 : 700);
+    G.set = kit(); const c = R.caddie(W, from, P.hole.pin, G.set.reach, P.hole); G.putting = c.putt; G.to = { x: c.x, y: c.y }; aim(); tally(); dress(); clearTimeout(sayTimer); if (fresh) quiet(); else sayTimer = setTimeout(quiet, 1300); view(fresh ? 0 : 700);
     if (GT.surfAt(W, P.x, P.y) === SURF.SAND && fresh) sayLater('In the sand', 'The sand wedge is made for this.'); hint();
   }
   // Work out the shot for the present target.
@@ -308,7 +308,7 @@
 
   function strike(cross) {
     cross = Math.max(LATE, cross); const P = G.P, L = G.line, W = G.W, from = { x: P.x, y: P.y }, o = R.hit(L, G.power, cross, G.set, GT.R);
-    const wind = GT.wind || { x: 0, y: 0 }, q = GT.shoot(W, Object.assign(o, { x: from.x, y: from.y, reach: G.set.reach, wind, pin: P.hole.pin, cup: CUP })); G.cross = cross; G.q = q; G.o = o; G.from = from; G.d0 = GT.dist(from.x, from.y, P.hole.pin.x, P.hole.pin.y);
+    const wind = GT.wind || { x: 0, y: 0 }, q = GT.shoot(W, Object.assign(o, { x: from.x, y: from.y, reach: G.set.reach, wind, pin: P.hole.pin, cup: CUP, out: GT.outOf ? GT.outOf(W, P.hole) : null })); G.cross = cross; G.q = q; G.o = o; G.from = from; G.d0 = GT.dist(from.x, from.y, P.hole.pin.x, P.hole.pin.y);
     G.touch = L.putt ? -1 : R.landing(W, q, from); G.knock = q.hit.includes('tree') ? knock(W, q) : -1; G.said = null; G.phase = 'fly'; G.f = 0; G.hurry = false; G.landed = false; G.ball.trail = []; G.lastQ = q; hint(); dress(); G.me.strokes = P.n + 1;
     const v = R.verdict(L, G.power, cross, G.set); say(v, ''); G.good = v === 'Perfect'; G.verdict = v;
     GT.emit('shot', { g: G.me, x: from.x, y: from.y, club: L.club, q });
@@ -335,7 +335,7 @@
     if (G.rules && G.rules.shot && G.rules.shot(res, q)) return;
     if (res === 'holed') return holed();
     const s = GT.SURFACES[GT.surfAt(W, end.x, end.y)].key, green = s === 'GREEN';
-    if (q.res === 'water') say('Splash', 'One shot added. The fish are keeping it.'); else if (q.res === 'out') say('Out of bounds', 'One shot added. That land is not yours.');
+    if (q.res === 'water') say('Splash', 'One shot added. The fish are keeping it.'); else if (q.res === 'out') say('Out of bounds', GT.inside(end.x, end.y) && GT.owned(W, end.x, end.y) ? 'One shot added. That ground belongs to another hole.' : 'One shot added. That land is not yours.');
     else if (L.putt) say(left < 0.35 ? GT.R.pick(['So close', 'Nearly', 'It looked in']) : 'Still putting', `${short(left)} left.`);
     else if (q.hit.includes('tree') || q.hit.includes('wall')) say(q.hit.includes('wall') ? 'Off the wall' : 'Tree', `${length(went)}, ${PLACE[s]}.`);
     else say(green && left < 0.35 ? 'What a shot' : G.verdict, `${length(went)}, ${PLACE[s]}${green ? `, ${short(left)} from the flag` : ''}.`);

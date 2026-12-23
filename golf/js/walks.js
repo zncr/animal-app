@@ -1,4 +1,4 @@
-/* Getting round: how long people wait at each hole, and paths from each green to the next tee. */
+/* Getting round: how long people wait at each hole, how many use each building, and paths from each green to the next tee. */
 (function () {
   'use strict';
   const GT = globalThis.GT,
@@ -36,6 +36,43 @@
   GT.goodWaits = o => {
     const ok = v => typeof v === 'number' && isFinite(v) && v >= 0;
     return o && typeof o === 'object' && ok(o.n) && ok(o.s) ? { n: Math.min(o.n, 1e5), s: Math.min(o.s, 1e7) } : null;
+  };
+
+  /* ---------- how much each building is used ---------- */
+  // building.used = {n: people today, a: people on a usual day or null before the first evening, all: people in all}.
+  const tally = b => b.used || (b.used = { n: 0, a: null, all: 0 });
+  // Somebody who comes back for a second pie is still one person.
+  GT.usedBy = (b, g) => {
+    const u = tally(b),
+      been = g.been || (g.been = []);
+    if (been.includes(b.id)) return;
+    been.push(b.id);
+    u.n++;
+    u.all++;
+  };
+  GT.on('dayEnd', () => {
+    if (GT.W)
+      for (const b of GT.W.builds) {
+        if (!GT.countsUse(b)) continue;
+        const u = tally(b);
+        u.a = u.a === null ? u.n : GT.lerp(u.a, u.n, 0.35);
+        u.n = 0;
+      }
+  });
+  const IDLE = new Set(['shed', 'sprink', 'cabin', 'park', 'fount', 'statue']); // nobody stops at these
+  GT.countsUse = b => !IDLE.has(b.type) && !GT.BUILDS[b.type].mark;
+  // {today, usual, all, share: of the people who come on a usual day, words}
+  GT.usage = function (W, b) {
+    const u = b.used || { n: 0, a: null, all: 0 },
+      L = W.log.slice(-4),
+      came = L.length ? L.reduce((a, d) => a + d.visitors, 0) / L.length : 0,
+      share = u.a !== null && came >= 1 ? u.a / came : null;
+    const words = share === null ? 'Come back tomorrow to see how busy it is.' : share < 0.05 ? 'Hardly anybody stops here.' : share < 0.18 ? 'A few people stop here.' : share < 0.45 ? 'Well used.' : 'Very busy.';
+    return { today: u.n, usual: u.a, all: u.all, share, words };
+  };
+  GT.goodUse = o => {
+    const ok = v => typeof v === 'number' && isFinite(v) && v >= 0;
+    return o && typeof o === 'object' && ok(o.n) && ok(o.all) ? { n: Math.min(o.n, 1e4), a: ok(o.a) ? Math.min(o.a, 1e4) : null, all: Math.min(o.all, 1e8) } : null;
   };
 
   /* ---------- paths ---------- */

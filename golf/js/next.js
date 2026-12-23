@@ -80,7 +80,7 @@
       hut = W.builds.find(b => b.type === 'club'),
       from = last ? last.pin : hut ? { x: hut.x, y: hut.y } : { x: GT.N / 2, y: GT.N / 2 },
       others = W.holes.map(h => h.line.filter((_, i) => i % 3 === 0));
-    for (const par of parWanted(W)) {
+    for (const [gap, par] of [5, 3.6].flatMap(g => parWanted(W).map(q => [g, q]))) {
       const tries = [];
       WANTED[par].forEach((name, k) => {
         const S = GT.SHAPES.find(q => q.key === name);
@@ -94,7 +94,7 @@
               // The ends and bends, and half way between them.
               const pts = way.concat(way.slice(1).map((p, i) => ({ x: (p.x + way[i].x) / 2, y: (p.y + way[i].y) / 2 })));
               if (!pts.every(p => GT.inside(p.x, p.y) && GT.owned(W, p.x, p.y))) continue;
-              if (others.some(L => L.some(o => pts.some(p => Math.abs(p.x - o.x) < 5 && Math.abs(p.y - o.y) < 5)))) continue;
+              if (others.some(L => L.some(o => pts.some(p => Math.abs(p.x - o.x) < gap && Math.abs(p.y - o.y) < gap)))) continue;
               const pretty = pts.reduce((s, p) => s + GT.viewAt(W, p.x, p.y), 0) / pts.length;
               tries.push({ shape: S, x, y, ang, flip: false, v: pretty - GT.dist(q.tee.x, q.tee.y, from.x, from.y) * 0.05 - k * 0.1 });
             }
@@ -148,7 +148,7 @@
       threes = W.holes.filter(h => h.par === 3).length;
     if (W.holes.length >= GT.MAX_HOLES) return null;
     if (!spot) return buyLand(W, `${why} I can’t see room for one on the land you have.`);
-    if (spot.plan.par === 3 && threes >= 2 && threes >= W.holes.length / 2) return buyLand(W, `${why} There is only room for another short one, and you have ${GT.plural(threes, 'of those')} already.`.replace(/of thoses?/, 'of those'));
+    if (spot.plan.par === 3 && threes >= 2 && threes >= W.holes.length / 2 && GT.landHave(W) < 18 + W.holes.length * 5) return buyLand(W, `${why} There is only room for another short one, and you have ${GT.plural(threes, 'of those')} already.`.replace(/of thoses?/, 'of those'));
     return afford({
       key: 'hole',
       text,

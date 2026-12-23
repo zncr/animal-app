@@ -1,13 +1,13 @@
 // The land, the ball and the holes.
 const test = require('node:test'), assert = require('node:assert'), GT = require('./load.js'), { SURF } = GT, N = GT.N;
 const fresh = (biome, seed) => { GT.R = GT.rng(5); GT.newGame({ biome: biome || 'park', seed: seed || 42 }); return GT.W; };
-const flat = s => ({ biome: 'park', h: new Float32Array((N + 1) ** 2), s: new Uint8Array(N * N).fill(s), o: new Uint8Array(N * N), b: new Int16Array(N * N), own: new Uint8Array(36).fill(1), builds: [], holes: [] });
+const flat = s => ({ biome: 'park', h: new Float32Array((N + 1) ** 2), s: new Uint8Array(N * N).fill(s), o: new Uint8Array(N * N), b: new Int16Array(N * N), own: new Uint8Array(144).fill(1), builds: [], holes: [] });
 const firstHole = W => GT.planHole(W, { tee: { x: W.gate.x - 6, y: 84 }, pin: { x: W.gate.x - 20, y: 78 } });
 
 test('the same number always makes the same field, and every landscape has room to start', () => {
   for (const b of Object.keys(GT.BIOMES)) for (const seed of [1, 42, 777]) {
     const a = GT.makeSite(b, seed), c = GT.makeSite(b, seed); assert.deepEqual([...a.s], [...c.s]); assert.deepEqual([...a.h], [...c.h]);
-    assert.equal(a.own.reduce((n, v) => n + v, 0), 6); assert.equal(a.builds.length, 1); let land = 0; for (let i = 0; i < N * N; i++) if (a.own[GT.plotAt(i % N, i / N | 0)] && a.s[i] !== SURF.WATER) land++; assert.ok(land > 1200, `${b} ${seed}: only ${land} dry squares`);
+    assert.equal(GT.landHave(a), 24); assert.equal(a.builds.length, 1); let land = 0; for (let i = 0; i < N * N; i++) if (a.own[GT.plotAt(i % N, i / N | 0)] && a.s[i] !== SURF.WATER) land++; assert.ok(land > 1200, `${b} ${seed}: only ${land} dry squares`);
     assert.ok(GT.route(a, a.gate.x, a.gate.y, a.gate.x - 12, 80), 'no way in from the gate');
   }
 });
@@ -28,7 +28,7 @@ test('nothing changes on land you do not own, under buildings, or without the mo
 });
 
 test('only land next door is for sale, and it gets dearer', () => {
-  const W = fresh(); GT.S.money = 1e6; const free = [...Array(36).keys()].filter(p => GT.plotFree(W, p)); assert.ok(free.length >= 3); const far = [...Array(36).keys()].find(p => !W.own[p] && !free.includes(p)); assert.equal(GT.buyPlot(far).ok, false); const was = GT.plotPrice(W, free[1]); assert.ok(GT.buyPlot(free[0]).ok); assert.ok(GT.plotPrice(W, free[1]) > was);
+  const W = fresh(); GT.S.money = 1e6; const all = GT.fields(W).map(L => L[0]), free = all.filter(p => GT.plotFree(W, p)); assert.ok(free.length >= 3); const far = all.find(p => !free.includes(p)); assert.equal(GT.buyPlot(far).ok, false); const was = GT.plotPrice(W, free[1]); assert.ok(GT.buyPlot(free[0]).ok); assert.ok(GT.plotPrice(W, free[1]) > was);
 });
 
 test('clubs go about as far as they say and in the right order', () => {
@@ -42,7 +42,7 @@ test('wind, bend and slopes move the ball the way they should', () => {
 
 test('water and leaving your land cost a drop on dry land you own', () => {
   const W = flat(SURF.FAIRWAY); for (let y = 0; y < N; y++) for (let x = 26; x < 40; x++) W.s[y * N + x] = SURF.WATER; const q = GT.shoot(W, { x: 10, y: 48, club: 0, dir: 0, power: 1 }); assert.equal(q.res, 'water'); assert.notEqual(GT.surfAt(W, q.drop.x, q.drop.y), SURF.WATER);
-  const O = flat(SURF.FAIRWAY); O.own.fill(0); for (let p = 0; p < 36; p++) if (p % 6 < 2) O.own[p] = 1; const r = GT.shoot(O, { x: 10, y: 48, club: 0, dir: 0, power: 1.05 }); assert.equal(r.res, 'out'); assert.ok(GT.owned(O, r.drop.x, r.drop.y));
+  const O = flat(SURF.FAIRWAY); O.own.fill(0); for (let p = 0; p < 144; p++) if (p % 12 < 4) O.own[p] = 1; const r = GT.shoot(O, { x: 10, y: 48, club: 0, dir: 0, power: 1.05 }); assert.equal(r.res, 'out'); assert.ok(GT.owned(O, r.drop.x, r.drop.y));
 });
 
 test('better golfers score better, and nobody is ridiculous', () => {
@@ -65,7 +65,7 @@ test('people of each handicap hit, putt and score like real ones', () => {
 
 test('a new hole can be played, is marked, and notices being spoilt', () => {
   const W = fresh(), r = GT.addHole(firstHole(W)); assert.ok(r.ok, r.why); const h = r.hole; assert.equal(h.par, 3); assert.equal(h.wrong, null); assert.equal(GT.surfAt(W, h.tee.x, h.tee.y), SURF.TEE); assert.equal(GT.surfAt(W, h.pin.x, h.pin.y), SURF.GREEN); const q = GT.rateHole(W, h); for (const k of ['fun', 'beauty', 'interest', 'tough']) assert.ok(q[k] >= 0 && q[k] <= 10, k);
-  GT.paint(GT.brush(h.tee.x, h.tee.y, 4), SURF.ROUGH); assert.match(h.wrong, /tee/i); assert.equal(GT.openHoles(W).length, 0); GT.undo(); assert.equal(h.wrong, null);
+  GT.edit('Dig', e => e.surf(GT.at(h.tee.x, h.tee.y), SURF.ROUGH)); assert.match(h.wrong, /tee/i); assert.equal(GT.openHoles(W).length, 0); GT.undo(); assert.equal(h.wrong, null);
 });
 
 test('trees and water make a hole prettier and more interesting', () => {
@@ -74,4 +74,28 @@ test('trees and water make a hole prettier and more interesting', () => {
 
 test('the way on foot keeps dry and prefers paths', () => {
   const W = flat(SURF.ROUGH); for (let y = 0; y < N; y++) if (y !== 60) W.s[y * N + 30] = SURF.WATER; const p = GT.route(W, 20, 48, 40, 48); assert.ok(p && p.some(q => Math.floor(q.y) === 60)); W.s[60 * N + 30] = SURF.WATER; assert.equal(GT.route(W, 20, 48, 40, 48), null);
+});
+
+test('land is cut into fields of all sizes, each sold whole, and the farmer keeps to them', () => {
+  for (const biome of ['park', 'links', 'desert', 'mountain']) for (const seed of [1, 7, 40]) {
+    const W = fresh(biome, seed), L = GT.fields(W), size = L.map(f => f.length); assert.equal(size.reduce((a, v) => a + v, 0), 120); assert.ok(new Set(size).size >= 5, size.join()); assert.ok(Math.max(...size) <= 14 && size.filter(v => v === 1).length <= 1, size.join());
+    for (const f of L) { const seen = new Set([f[0]]), q = [f[0]]; while (q.length) { const p = q.pop(); for (const b of [p % 12 ? p - 1 : -1, p % 12 < 11 ? p + 1 : -1, p - 12, p + 12]) if (f.includes(b) && !seen.has(b)) { seen.add(b); q.push(b); } } assert.equal(seen.size, f.length, 'a field in two halves'); }
+    GT.drawLots(W); assert.deepEqual(GT.fields(W), L, 'the same land is always cut up the same way');
+  }
+  const W = fresh(); GT.S.money = 1e6; const f = GT.fields(W).find(L => L.length > 3 && GT.plotFree(W, L[0])), left = GT.fields(W).length, had = GT.landHave(W); assert.ok(GT.buyPlot(f[2]).ok); assert.ok(f.every(p => W.own[p])); assert.equal(GT.landHave(W), had + f.length); assert.equal(GT.fields(W).length, left - 1);
+  const o = JSON.parse(JSON.stringify(GT.pack())), S = GT.unpack(o); assert.deepEqual([...S.sites[0].own], [...W.own]); assert.deepEqual(GT.fields(S.sites[0]), GT.fields(W));
+  // A game from before there were fields: whole blocks are owned, and what is left is cut up.
+  delete o.sites[0].pieces; delete o.sites[0].lot; const Z = GT.unpack(o).sites[0]; assert.ok(GT.landHave(Z) >= GT.landHave(W)); assert.equal(GT.fields(Z).reduce((a, q) => a + q.length, 0) + GT.landHave(Z), 144); o.sites[0].lot = [1, 'x']; assert.equal(GT.unpack(o).sites[0].lot.length, 144);
+});
+
+test('a new hole never digs up the tee or the green of another', () => {
+  for (const biome of ['park', 'links']) {
+    const W = fresh(biome, 27); W.own.fill(1); GT.S.money = 1e7; const r = GT.rng(4); let n = 0;
+    for (let k = 0; k < 900 && W.holes.length < 18; k++) { const S = GT.SHAPES[r.int(0, GT.SHAPES.length - 1)], q = GT.planHole(W, GT.shapeHole(S, r.int(8, 88), r.int(8, 88), r.range(0, 6.2), false)); if (!q || q.wrong.length || !GT.addHole(q).ok) continue; n++; for (const h of W.holes) { GT.freshen(W, h); assert.ok(!h.wrong, `${h.wrong} Hole ${h.id} after ${n}, ${S.key}`); assert.equal(GT.surfAt(W, h.tee.x, h.tee.y), SURF.TEE, `the tee of ${h.id} after ${n}, ${S.key}`); assert.equal(GT.surfAt(W, h.pin.x, h.pin.y), SURF.GREEN, `the green of ${h.id} after ${n}, ${S.key}`); } } assert.ok(n > 8, `only ${n}`);
+  }
+});
+
+test('a brush goes round the square a tee or a flag stands on', () => {
+  const W = fresh(); W.own.fill(1); GT.S.money = 1e6; const h = GT.addHole(GT.goodSpot(W).plan).hole, t = GT.at(h.tee.x, h.tee.y), p = GT.at(h.pin.x, h.pin.y); const r = GT.paint([t], SURF.FLOWERS); assert.ok(!r.ok && /tee of hole 1/.test(r.why), r.why);
+  assert.ok(GT.paint([t - 1, t, t + 1, p, p + 1], SURF.SAND).ok); assert.equal(W.s[t], SURF.TEE); assert.equal(W.s[p], SURF.GREEN); assert.equal(W.s[p + 1], SURF.SAND);
 });

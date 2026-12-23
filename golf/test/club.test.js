@@ -79,7 +79,7 @@ test('when the tee times run out the player is told, and more holes are the cure
   W.stars = 4;
   const line = () => GT.demandWhy(W).find(q => /no tee time left/.test(q.text));
   assert.equal(line(), undefined);
-  for (let k = 0; k < 7200; k++) GT.step();
+  for (let k = 0; k < 7200 || (k < 21600 && !line()); k++) GT.step(); // within six days
   const q = line();
   assert.ok(
     q && !q.up,

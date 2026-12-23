@@ -111,9 +111,10 @@
     const Q = T.Q,
       foe = T.foe,
       from = { x: Q.x, y: Q.y },
-      plan = GT.plan(T.W, foe, Q.hole.pin, Q.x, Q.y, wind),
+      plan = GT.plan(T.W, foe, Q.hole.pin, Q.x, Q.y, wind, Q.hole),
       o = GT.swing(T.W, foe, plan, Q.x, Q.y, rnd || GT.R);
     o.pin = Q.hole.pin;
+    if (GT.outOf) o.out = GT.outOf(T.W, Q.hole);
     o.wind = wind;
     return { from, plan, o, q: GT.shoot(T.W, o), club: o.club };
   };

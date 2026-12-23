@@ -1,6 +1,6 @@
 // Choosing where on the land a club starts: anywhere sensible works, people can get in, and nothing else about the land changes.
-const test = require('node:test'), assert = require('node:assert'), GT = require('./load.js'), { SURF } = GT, N = GT.N, P = GT.PLOT;
-const plots = W => [...W.own].map((v, i) => v ? i : -1).filter(i => i >= 0), same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const test = require('node:test'), assert = require('node:assert'), GT = require('./load.js'), { SURF } = GT, N = GT.N, P = GT.BLOCK;
+const plots = W => [...Array(36).keys()].filter(i => { const p = (i / 6 | 0) * 24 + i % 6 * 2, L = [p, p + 1, p + 12, p + 13].map(q => W.own[q]); assert.ok(L.every(v => v === L[0]), 'a club starts on whole blocks'); return L[0]; }), same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const make = (biome, seed, at) => { GT.S = null; return GT.makeSite(biome, seed, 'Test', at); };
 
 test('left alone, a club starts by the front edge just as it always did', () => {
@@ -51,7 +51,7 @@ test('the gate survives a save and a shared code, and old ones still open', () =
 });
 
 test('water and trees make land prettier, and the colours run from plain to lovely', () => {
-  const W = make('park', 5), all = [...Array(36).keys()], v = all.map(p => GT.viewOver(W, [p])); assert.ok(v.every(x => x >= 0 && x <= 10)); assert.ok(Math.max(...v) - Math.min(...v) > 0.8, 'plots differ enough to be worth choosing between');
-  const p = v.indexOf(Math.min(...v)), before = v[p]; for (let j = 5; j < 10; j++) for (let i = 5; i < 10; i++) W.s[((p / 6 | 0) * P + j) * N + p % 6 * P + i] = SURF.WATER; W.rev++; GT.reindex(W); assert.ok(GT.viewOver(W, [p]) > before, 'a pond helps');
+  const W = make('park', 5), all = [...Array(144).keys()], v = all.map(p => GT.viewOver(W, [p])); assert.ok(v.every(x => x >= 0 && x <= 10)); assert.ok(Math.max(...v) - Math.min(...v) > 0.8, 'plots differ enough to be worth choosing between');
+  const p = v.indexOf(Math.min(...v)), before = v[p]; for (let j = 2; j < 6; j++) for (let i = 2; i < 6; i++) W.s[((p / 12 | 0) * 8 + j) * N + p % 12 * 8 + i] = SURF.WATER; W.rev++; GT.reindex(W); assert.ok(GT.viewOver(W, [p]) > before, 'a pond helps');
   assert.ok(GT.viewPart(0) === 0 && GT.viewPart(10) < 1 && GT.viewPart(5) > GT.viewPart(3)); assert.equal(GT.viewOver(W, []), 0);
 });

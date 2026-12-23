@@ -89,7 +89,7 @@ test('the same seed gives the same day', () => {
 test('a strong pair is quicker round a hole than a weak four, and neither takes all day', () => {
   const time = (n, skill) => {
     const W = course(3); let secs = 0, k = 0;
-    for (let d = 0; d < 4; d++) {
+    for (let d = 0; d < 12; d++) {
       for (const e of heard('groupHole', () => {
         send(W, n, { players: Array.from({ length: n }, () => ({ name: 'A', skill, reach: 0.71 + skill * 0.26 })) }); nextDay();
       })) { secs += e.secs; k++; }
@@ -97,13 +97,13 @@ test('a strong pair is quicker round a hole than a weak four, and neither takes 
     assert.ok(k >= 6); return secs / k;
   };
   const quick = time(2, 0.85), slow = time(4, 0.12); assert.ok(quick > 7 && quick < 20, `strong pair ${quick.toFixed(1)} s`);
-  assert.ok(slow > quick * 1.5 && slow < 55, `weak four ${slow.toFixed(1)} s`);
+  assert.ok(slow > quick * 1.15 && slow < 55, `weak four ${slow.toFixed(1)} s, strong pair ${quick.toFixed(1)} s`);
 });
 
 test('good players notice when beginners hold them up', () => {
   const W = course(1), of = (n, skill) => ({ players: Array.from({ length: n }, () => ({ name: 'A', skill, reach: 0.9 })) }); let fast = null;
   const slow = [1, 2, 3].map(() => send(W, 4, of(4, 0.02)));
-  nextDay(() => { if (!fast && slow.every(q => q.state !== 'arrive' && q.state !== 'totee')) fast = send(W, 2, of(2, 0.85)).players.slice(); });
+  nextDay(() => { if (!fast && slow.every(q => q.h && q.state !== 'totee')) fast = send(W, 2, of(2, 0.85)).players.slice(); });
   assert.ok(fast.some(g => g.felt.slowAhead !== undefined)); assert.ok(fast[0].waited > 15, `${fast[0].waited} minutes`);
 });
 

@@ -47,6 +47,7 @@
       <section><h3>Planned green fees</h3><div class="week" role="group" aria-label="Choose a day">${L.map((q, k) => `<button data-act="teeday" data-v="${k}" aria-pressed="${k === at}" aria-label="${k === 0 ? 'Today' : GT.DAYS[GT.weekday(q.day)]}: ${q.closed ? 'closed for a tournament' : `${m(q.booked)} booked, ${m(q.likely)} likely`}"><span class="col">${q.closed ? GT.icon('events') : `<i class="may" style="height:${(Math.max(0, q.likely - q.booked) / top * 100).toFixed(0)}%"></i><i class="is" style="height:${(q.booked / top * 100).toFixed(0)}%"></i>`}</span><b>${name(q, k)}</b><small>${q.closed ? 'Closed' : m(q.booked, 1)}</small></button>`).join('')}</div><p class="legend"><span><i class="is"></i>Booked</span><span><i class="may"></i>Likely with people who turn up</span></p></section>
       <section><h3>${full}</h3><p>${said.join(' ')}</p>${d.closed ? '' : `<div class="sheet" role="img" aria-label="${GT.plural(good.length, 'tee time')} taken">${hours.join('')}</div><p class="legend"><span><i class="on"></i>Visitors</span><span><i class="mem"></i>Members</span>${rows.some(r => r.q) ? '<span><i class="soc"></i>A society</span>' : ''}<span><i></i>Free</span></p><p class="dim"><small>A time goes out every ${GT.TEE_EVERY} minutes. The number is how many are playing. People who have not booked are fitted in between.</small></p>
       ${list.length ? `<h3 style="margin-top:10px">${at === 0 ? 'Next to come' : 'Who has booked'}</h3><div class="list tees">${list.slice(0, 5).map(line).join('')}</div>${list.length > 5 ? `<details><summary>${GT.plural(list.length - 5, 'more group')}</summary><div class="list tees">${list.slice(5).map(line).join('')}</div></details>` : ''}` : ''}`}</section>
+      ${waits()}
       ${soon.length || past.length ? `<section><h3>Society days</h3><div class="list">${soon.map(q => `<div><span class="grow"><b>${safe(q.name)}</b><small>${q.q.n} people ${q.when === 'today' || q.when === 'tomorrow' ? q.when : `on ${q.when}`}${q.q.lunch ? ', with lunch' : ''}</small></span><b class="num">${m(q.q.sum)}</b></div>`).join('')}${past.map(q => `<div><span class="grow"><b>${safe(q.name)}</b><small>Came on ${GT.dateText(q.day)}</small></span>${GT.face(q.mood)}<b class="num up">${m(q.paid)}</b></div>`).join('')}</div></section>` : ''}
       <section><h3>The next seven days</h3><table><tbody>${plan.rows.map(r => `<tr><td>${r.name}</td><td class="n">${sign(Math.round(r.v))}</td></tr>`).join('')}${plan.total === null ? '' : `<tr class="sum"><td>What should be left</td><td class="n">${sign(Math.round(plan.total))}</td></tr>`}</tbody></table><p class="dim"><small>Those who have booked pay the price they were told, even if you change it.${plan.total === null ? '' : ' The last lines go by how the past week went, without anything you build.'}</small></p></section>`;
     },
@@ -156,10 +157,29 @@
       ${r ? `<div class="bars"><div><span>View</span>${meter(r.beauty)}<span class="num">${r.beauty.toFixed(1)}</span></div><div><span>Interest</span>${meter(r.interest)}<span class="num">${r.interest.toFixed(1)}</span></div><div><span>Difficulty</span><span class="meter"><i style="background:var(--teal);width:${r.tough * 10}%"></i></span><span class="num">${r.tough.toFixed(1)}</span></div><div><span>Grass</span>${meter(cond * 10)}<span class="num">${Math.round(cond * 100)}%</span></div></div>
       ${r.notes.length ? `<section>${r.notes.map(n => `<div class="need"><b class="${n[0] === 'good' ? 'up' : n[0] === 'bad' ? 'down' : ''}" style="width:22px;text-align:center">${n[0] === 'good' ? '+' : n[0] === 'bad' ? '−' : '•'}</b><span>${n[1]}</span></div>`).join('')}</section>` : ''}${GT.knownFor && GT.knownFor(GT.W, h) ? `<div class="need">${GT.icon('star')}<span>${GT.knownFor(GT.W, h)}</span></div>` : ''}<p class="dim">Expect a beginner to take ${r.avg[0].toFixed(1)}, a club player ${r.avg[1].toFixed(1)} and a professional ${r.avg[2].toFixed(1)}.${q.best ? ` The record is ${q.best}, by ${safe(q.bestBy)}.` : ''}${q.aces ? ` ${GT.plural(q.aces, 'hole in one', 'holes in one')} so far.` : ''}${busy > 1 ? ` ${GT.plural(busy, 'group')} on it now.` : ''}</p>` : '<p class="dim">Sending some golfers round it to see how it plays.</p>'}
       <div class="wrap">${btn('playhole', h.id, GT.icon('play') + 'Play it', 'main', h.wrong)}${btn('openhole', h.id, h.open ? 'Close it' : 'Open it', '')}${btn('see', h.id, 'Show me', '')}<button data-act="balls" data-v="${h.id}" aria-pressed="${GT.ballsShown(h)}">${GT.icon('target')}Where balls land</button></div>
+      ${round(h)}
       <section><h3>Change it</h3><div class="wrap" style="margin-top:8px">${btn('movepin', h.id, 'Move the flag', 'small')}${btn('movetee', h.id, 'Move the tee', 'small')}${btn('namehole', h.id, 'Rename', 'small')}${btn('uphole', h.id, 'Play earlier', 'small', i === 0)}${btn('downhole', h.id, 'Play later', 'small', i === GT.W.holes.length - 1)}${btn('drophole', h.id, 'Remove', 'small bad')}</div><p class="dim" style="margin-top:8px"><small>To change its shape, paint fairway, sand, water and trees from Build. The marks above follow within a moment.</small></p></section>`;
     },
   };
   const hole = () => GT.W.holes.find(h => h.id === +P.data.id);
+  // How long people wait here, and the walk to the next tee.
+  function round(h) {
+    const v = GT.waitAt(h), k = GT.waitLevel(v), q = h.open && !h.wrong ? GT.walkFrom(GT.W, h) : null, to = q && (q.to ? `hole ${q.to}` : 'the clubhouse');
+    const says = v === null ? 'You’ll see this once a few groups have played it.' : ['Hardly any queue.', 'A short queue.', 'Long enough for people to grumble. A marshal or another hole would help, and so would an easier hole here.'][k];
+    return `<section><h3>Getting round</h3><div class="list">${row('Average wait here', `<span class="${k === 2 ? 'down' : ''}">${GT.waitText(v)}</span>`)}</div><p class="dim">${says}</p>
+      ${q ? `<div class="split" style="margin-top:8px"><span>${q.joined ? `There is a path to ${to}.` : q.none ? `No path to ${to} would fit on your land.` : `No path to ${to} yet.`}</span>${q.cells.length ? btn('path', h.id, `Lay one, ${m(q.cost)}`, 'small', !GT.can(q.cost)) : ''}</div>` : ''}</section>`;
+  }
+  // Every hole side by side, so the slow one stands out.
+  function waits() {
+    const W = GT.W, L = GT.openHoles(W), known = L.filter(h => GT.waitAt(h) !== null); if (!known.length) return ''; const top = Math.max(30, ...known.map(GT.waitAt)), worst = GT.worstWait(W), bad = GT.waitLevel(GT.waitAt(worst)) === 2;
+    return `<section><h3>Average wait at each hole</h3><div class="waits">${L.map(h => { const v = GT.waitAt(h); return `<button data-act="holepage" data-v="${h.id}"><b>${W.holes.indexOf(h) + 1}</b><span class="meter"><i style="background:var(${GT.waitLevel(v) === 2 ? '--coral' : '--teal'});width:${((v || 0) / top * 100).toFixed(0)}%"></i></span><span class="num">${v === null ? 'Not known' : v < 1 ? 'None' : Math.round(v) + ' min'}</span></button>`; }).join('')}</div><p class="dim">${bad ? `Hole ${W.holes.indexOf(worst) + 1} holds people up most. They start to grumble after half an hour.` : 'No hole holds people up for long. They start to grumble after about half an hour.'}</p></section>`;
+  }
+  GT.askPaths = function (done) {
+    const q = GT.pathsLeft(GT.W), none = q.none.length ? ` Nothing would fit from ${q.none.map(GT.walkName).join(', or from ')}.` : '';
+    if (!q.n) return GT.note(none ? none.trim() : GT.openHoles(GT.W).length ? 'Every hole is joined up already.' : 'Build a hole first.', 'info');
+    if (!GT.can(q.cost)) return oops(`Joining everything up costs ${m(q.cost)}, and you cannot afford that yet. Each hole’s page has its own path.`);
+    GT.ask('Join the holes up with paths?', `${GT.plural(q.n, 'path')} from each green to the next tee, and to the clubhouse, for ${m(q.cost)}. They keep out of the way of play where they can, and stop at fairways. You can undo it.${none}`, `Lay ${q.n === 1 ? 'it' : 'them'}, ${m(q.cost)}`, () => { const r = GT.layPaths(); if (!r.ok) return oops(r.why); beep('build'); P.refresh(); if (done) done(); });
+  };
 
   /* ---------- a building ---------- */
   V.building = {
@@ -265,6 +285,7 @@
     favour: v => { const s = GT.nextSteps(GT.W).find(q => q.key === 'pal.' + v); if (s && s.go) { if (GT.phone() && !/^(club|events|building)$/.test(P.name)) P.close(); s.go(); } },
     nofavour: v => { const r = GT.declineRegular(GT.W, v); if (!r.ok) oops(r.why); else GT.note('You explained. They took it well.', 'info'); },
     cabinfee: v => { GT.setCabinPrice(GT.W, GT.cabinPrice(GT.W) + +v); },
+    path: v => { const r = GT.layPaths(+v); if (!r.ok) return oops(r.why); beep('build'); }, holepage: v => P.open('hole', { id: +v }),
     society: v => {
       const W = GT.W, q = W.soc && W.soc.ask; if (v === 'more') { const r = GT.haggleSociety(W); if (!r.ok) return oops(r.why); beep(r.good ? 'cash' : 'no'); return GT.note(r.said, r.good ? 'good' : r.gone ? 'bad' : 'info'); }
       const r = GT.answerSociety(W, v === 'yes'); if (!r.ok) return oops(r.why); if (v === 'yes') { beep('cash'); P.teeDay = q.day - GT.S.day; P.teeFrom = GT.S.day; }

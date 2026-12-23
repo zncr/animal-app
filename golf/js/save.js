@@ -138,7 +138,7 @@
   function goodHole(h, W) {
     const tee = spot(h.tee), pin = spot(h.pin); if (!tee || !pin) return null; const p = isObj(h.play) ? h.play : {};
     return Object.assign({}, h, { id: whole(h.id, 0, 0) || W.nextId++, name: GT.cleanName(h.name, 32) || 'The Next One', tee, pin, bends: list(h.bends).map(spot).filter(Boolean).slice(0, 6), open: h.open !== false, made: whole(h.made, 0, 0), setup: maybe(h.setup, -1, 1e6),
-      play: { n: num(p.n, 0, 0), strokes: num(p.strokes, 0, 0), aces: num(p.aces, 0, 0), best: num(p.best, 0, 0), bestBy: String(p.bestBy || ''), water: num(p.water, 0, 0) }, rate: null, balls: GT.goodBalls ? GT.goodBalls(h.balls) : null });
+      play: { n: num(p.n, 0, 0), strokes: num(p.strokes, 0, 0), aces: num(p.aces, 0, 0), best: num(p.best, 0, 0), bestBy: String(p.bestBy || ''), water: num(p.water, 0, 0) }, rate: null, waits: GT.goodWaits ? GT.goodWaits(h.waits) : null, balls: GT.goodBalls ? GT.goodBalls(h.balls) : null });
   }
   // Buildings that exist, stand on the map and do not overlap. Keeps the floor in step with them.
   function placeBuilds(W, builds) {

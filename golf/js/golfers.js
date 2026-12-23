@@ -759,10 +759,10 @@
       grp.moaned = now;
       for (const g of L) { if (g.state === 'sit') feel(g, 'benchWait'); else feel(g, w > 17 ? 'waitLong' : slowAhead(grp, h) ? 'slowAhead' : 'wait'); }
     }
-    if (w > (pro(grp) ? 240 : 55)) { for (const g of L) feel(g, 'waitedOut', undefined, { hole: h.name }); skip(grp, W); }
+    if (w > (pro(grp) ? 240 : 55)) { for (const g of L) feel(g, 'waitedOut', undefined, { hole: h.name }); if (GT.waitOver) GT.waitOver(grp, h); skip(grp, W); }
   }
   // Time spent waiting: seconds for the group, minutes on the clubhouse clock for each golfer.
-  const linger = (grp, dt) => { grp.waited += dt; for (const g of grp.players) g.waited += dt * (GT.SHUT - GT.OPEN) * 60 / GT.DAY * (GT.pace || 1); };
+  const linger = (grp, dt) => { grp.waited += dt; if (GT.heldUp) GT.heldUp(grp, dt); for (const g of grp.players) g.waited += dt * (GT.SHUT - GT.OPEN) * 60 / GT.DAY * (GT.pace || 1); };
   // Is it beginners who are holding better players up?
   const slowAhead = (grp, h) => groups.some(q => q !== grp && q.h === h && q.state === 'play' && level(q) < 0.4 && level(q) < level(grp) - 0.12);
   // Somebody with tired feet takes a seat while the group waits.
@@ -819,6 +819,7 @@
     return !inFront(grp, h, h.tee.x, h.tee.y, teeAngle(h), GT.CLUBS[0].carry * reach);
   }
   function startHole(grp, h, W) {
+    if (GT.waitOver) GT.waitOver(grp, h);
     for (const g of grp.players) { g.saw.tees++; g.saw.look += h.rate ? h.rate.beauty : 5; }
     if (grp.row && !grp.at && now - grp.due < 2 && GT.R() < 0.5) feel(GT.R.pick(grp.players), 'onTime', undefined, { time: GT.clockText(GT.teeTod(grp.row.t)) });
     grp.state = 'play'; grp.wait = 0; grp.since = grp.teed = now; grp.phase = 'tee'; grp.turn = null; grp.free = now; grp.limit = now + 50 + h.par * 13;

@@ -124,8 +124,7 @@
   GT.courseCondition = W => ready(W).all;
 
   /* ---------- wear ---------- */
-  const patch = { x0: N, y0: N, x1: -1, y1: -1, n: 0 },
-    chunks = new Map();
+  const chunks = new Map();
   let nextNews = 0;
   // Tell the picture about changed grass, but only where the colour is different enough to see, and one block at a time.
   function changed(i, was, now) {

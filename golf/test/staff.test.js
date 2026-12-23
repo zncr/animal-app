@@ -133,8 +133,6 @@ test('every morning each hole is set up: a new hole in the green, bunkers raked,
       said.add(GT.jobText(c));
     }
   }
-  off();
-  assert.ok(cut >= 2, 'flags moved: ' + cut);
   assert.ok(W.holes.every(h => h.setup === GT.S.day));
   W.holes.forEach((h, i) => {
     assert.equal(h.par, was[i].par);
@@ -151,6 +149,9 @@ test('every morning each hole is set up: a new hole in the green, bunkers raked,
     [...said].join(),
   );
   days(3);
+  off();
+  // A flag stays where it is on a day when people are already playing the hole, so not every hole gets a new one each day.
+  assert.ok(cut > 4 && cut <= 16, `flags moved in four days on four holes: ${cut}`);
   assert.ok(GT.careToday(W).find(q => q.key === 'fairway').done >= 2);
 });
 
@@ -440,14 +441,18 @@ test('a pro giving a lesson at the driving range gets to the pupil', () => {
   W.rep = 90;
   GT.S.money = 1e6;
   assert.ok(GT.hirePro(GT.proOffers()[0]).ok);
-  const far = [], off = GT.on('lesson', d => {
-    const c = GT.crew.find(q => q.staff === d.s);
-    far.push(c ? GT.dist(c.x, c.y, d.g.x, d.g.y) : 99);
-  });
+  const far = [],
+    off = GT.on('lesson', d => {
+      const c = GT.crew.find(q => q.staff === d.s);
+      far.push(c ? GT.dist(c.x, c.y, d.g.x, d.g.y) : 99);
+    });
   for (let d = 0; d < 6 && far.length < 8; d++) days(1);
   off();
   assert.ok(far.length >= 4, 'lessons: ' + far.length);
-  assert.ok(far.every(v => v < 2), far.map(v => v.toFixed(1)).join());
+  assert.ok(
+    far.every(v => v < 2),
+    far.map(v => v.toFixed(1)).join(),
+  );
 });
 
 test('the staff cost little to run', () => {

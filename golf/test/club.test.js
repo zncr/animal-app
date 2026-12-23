@@ -72,6 +72,27 @@ const guest = o =>
     o,
   );
 
+test('when the tee times run out the player is told, and more holes are the cure', () => {
+  const W = course(3);
+  W.rep = 90;
+  W.stars = 4;
+  const line = () => GT.demandWhy(W).find(q => /no tee time left/.test(q.text));
+  assert.equal(line(), undefined);
+  for (let k = 0; k < 7200; k++) GT.step();
+  const q = line();
+  assert.ok(
+    q && !q.up,
+    'told: ' +
+      GT.demandWhy(W)
+        .map(x => x.text)
+        .join(' / '),
+  );
+  assert.match(q.text, /^About \d+ people a day ring up/);
+  assert.ok(!/advertising/.test(q.text));
+  W.ads = 3;
+  assert.match(line().text, /advertising cannot help/);
+});
+
 test('better holes, greener grass, more stars and a better name are worth a higher fee', () => {
   const W = course(4),
     base = GT.feeFair(W);

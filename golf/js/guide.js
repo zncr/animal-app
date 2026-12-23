@@ -22,7 +22,7 @@
     { key: 'gopher', on: 'mess', if: d => d && d.m && d.m.kind === 'hole', text: 'A gopher. It has dug up a fairway and it isn’t sorry. A greenkeeper will fill it in when they get there.' },
     { key: 'goose', on: 'mess', if: d => d && d.m && d.m.kind === 'poo', text: 'Geese. I won’t describe it. Greenkeepers clean up after them, and a marshal keeps them off.' },
     { key: 'storm', on: 'sky', if: k => k && k.kind === 'storm', text: 'Thunder. Most people have the sense to go home, and the rest hold metal sticks in the air. Tomorrow will be quiet too if the ground is sodden.' },
-    { key: 'plots', on: 'dayStart', if: () => holes() >= 4, text: 'We’re running out of field. The farmer sells land by the plot: <b>Build</b>, then <b>Land</b>.' },
+    { key: 'plots', on: 'dayStart', if: () => holes() >= 4 && GT.W.own.includes(0), text: 'We’re running out of field. The farmer sells land by the plot: <b>Build</b>, then <b>Land</b>.' },
   ];
   // Advice: what Morag watches for all through the game. if(W) looks at the club; text may use what it returns; fix does it for you.
   // Each kind comes back after `gap` days at the soonest, and she never says two things within a few hours.

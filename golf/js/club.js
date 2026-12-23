@@ -97,10 +97,15 @@
   /* ---------- who comes, and why ---------- */
   GT.ADS = [
     { name: 'None', cost: 0, add: 0, line: 'People hear of you from other people.' },
-    { name: 'Leaflets', cost: 60, add: 0.12, line: 'Through every letterbox in the valley. About one person in eight more.' },
-    { name: 'Local paper', cost: 190, add: 0.22, line: 'Half a page, next to the marrow competition. About a fifth more people.' },
-    { name: 'Radio', cost: 480, add: 0.33, line: 'A jingle nobody can stop humming. About a third more people.' },
-    { name: 'Television', cost: 1100, add: 0.45, line: 'You, in a nice jumper, pointing at a flag. Nearly half as many again.' },
+    { name: 'Leaflets', cost: 60, add: 0.12, line: 'Through every letterbox in the valley. Up to one person in eight more will want to come.' },
+    { name: 'Local paper', cost: 190, add: 0.22, line: 'Half a page, next to the marrow competition. Up to a fifth more people will want to come.' },
+    { name: 'Radio', cost: 480, add: 0.33, line: 'A jingle nobody can stop humming. Up to a third more people will want to come.' },
+    {
+      name: 'Television',
+      cost: 1100,
+      add: 0.45,
+      line: 'You, in a nice jumper, pointing at a flag. Up to nearly half as many again will want to come.',
+    },
   ];
   // How the seasons treat each kind of land: how many times as many people come, and why.
   const YEAR = {
@@ -111,21 +116,21 @@
       [0.82, 'Winter is a little quieter, and the mornings are frosty.'],
     ],
     links: [
-      [0.97, ''],
-      [1.22, 'Everyone wants to be by the sea in summer.'],
-      [0.95, ''],
+      [1.04, ''],
+      [1.36, 'Everyone wants to be by the sea in summer.'],
+      [1.04, ''],
       [0.82, 'Few people like the seaside in winter.'],
     ],
     desert: [
-      [1.08, 'Spring is warm but not too hot.'],
+      [1.15, 'Spring is warm but not too hot.'],
       [0.62, 'The summer heat keeps most people away.'],
-      [1.05, ''],
-      [1.32, 'Winter is the best season in the desert. People come here to get warm.'],
+      [1.12, ''],
+      [1.42, 'Winter is the best season in the desert. People come here to get warm.'],
     ],
     mountain: [
-      [1.02, ''],
-      [1.32, 'Everyone wants to be up a mountain in summer.'],
-      [1.06, 'The autumn colours bring people up the mountain.'],
+      [1.14, 'The snow has gone and people come up to see the flowers.'],
+      [1.5, 'Everyone wants to be up a mountain in summer.'],
+      [1.2, 'The autumn colours bring people up the mountain.'],
       [0.3, 'Winter snow shuts most of the mountain.'],
     ],
   };
@@ -271,7 +276,7 @@
   // The whole day's crowd as things stand, worked out again when something changes or a second has gone by.
   function crowd(W) {
     const S = GT.S,
-      key = [W.id, chargeIn(W), W.fee, W.feeEnd, W.offCut, W.cut, W.dues, W.stars, W.rev, GT.openHoles(W).length, live(W)].join();
+      key = [W.id, chargeIn(W), W.fee, W.feeEnd, W.offCut, W.cut, W.ads, W.dues, W.stars, W.rev, GT.openHoles(W).length, live(W)].join();
     if (now && was.key === key && S.played - was.at < 1 && S.played >= was.at) return now;
     was = { key, at: S.played };
     const none = { golf: 0, member: 0, range: 0, family: 0, lost: 0, why: [] };
@@ -292,7 +297,7 @@
       );
     const mild = Math.min(1.2, of('sky') * of('wind') * of('season') * price.all),
       pros = n && GT.proDraw ? GT.proDraw(W) * mild * diff : 0;
-    const golf = n ? (76 * by + extra * mild) * diff + pros : 0;
+    const golf = n ? (82 * by + extra * mild) * diff + pros : 0;
     // The driving range and crazy golf live off the club's name, the weather and the weekend, but not off the holes.
     const sky = SKY[GT.sky.kind] || 1,
       fun = (0.7 + W.rep * 0.008) * WEEK[GT.weekday()] * (1 + (W.buzz || 0) + (W.hype || 0)) * diff;
@@ -311,10 +316,10 @@
       busy: price.peak / price.all,
       quiet: price.off / price.all,
       lost: all - all * fit,
-      why: tellWhy(W, why, all - all * fit, n, pros * fit),
+      why: tellWhy(W, why, all - all * fit, n, pros * fit, golf * fit),
     });
   }
-  function tellWhy(W, why, lost, n, pros) {
+  function tellWhy(W, why, lost, n, pros, golf) {
     if (!n) return [{ text: W.holes.length ? 'No hole is open.' : 'There is no hole to play yet.', up: false }];
     const out = why
       .map(q => ({ text: q.by >= 1 ? q.up : q.down, up: q.by >= 1, big: q.weight || Math.abs(Math.log(q.by)), least: q.least || 0 }))
@@ -327,6 +332,11 @@
       const go = Math.round(lost) === 1 ? 'turns round and goes' : 'turn round and go';
       out.unshift({ text: `The car park is full. About ${people(lost)} a day ${go} home.`, up: false });
     }
+    const short = W.noTee || 0;
+    if (short > 5 && short > golf * 0.12) {
+      const ads = W.ads ? ' In the busy hours advertising cannot help.' : '';
+      out.unshift({ text: `About ${people(short)} a day ring up and find no tee time left. More holes would fit them in.${ads}`, up: false });
+    }
     if (Math.round(pros) > 0) {
       const one = W.staff.filter(s => s.kind === 'pro').length === 1;
       out.push({ text: `Your golf ${one ? 'pro brings' : 'pros bring'} in about ${people(pros)} a day.`, up: true });
@@ -335,6 +345,22 @@
     return out;
   }
   GT.demandWhy = W => crowd(W).why;
+  // Who wanted a round today and who got one. The difference is people for whom there was no tee time.
+  const LAST = 17; // after this hour few are let out anyway, so they are not counted
+  let asked = 0,
+    came = 0;
+  function countCallers(W, secs) {
+    if (GT.S.tod < LAST) asked += (GT.demand(W).golf * secs * (GT.SHUT - GT.OPEN) * (GT.pace || 1)) / GT.DAY;
+  }
+  GT.on('arrive', e => {
+    if (e.g.kind === 'visitor') came++;
+  });
+  GT.on('dayEnd', () => {
+    const W = GT.W;
+    const short = Math.max(0, asked - came);
+    if (asked) W.noTee = Math.round(GT.lerp(W.noTee === undefined ? short : W.noTee, short, 0.5) * 10) / 10;
+    asked = came = 0;
+  });
   // People a day, as things stand now.
   GT.crowdToday = W => {
     const c = crowd(W);
@@ -502,8 +528,8 @@
     null,
     { holes: 5, rep: 35, visitors: 650, club: 1, grass: 55 },
     { holes: 9, rep: 52, visitors: 2800, club: 1, grass: 60, marks: 4.7, members: 15, event: 'cup', other: 1 },
-    { holes: 14, rep: 64, visitors: 7000, club: 2, grass: 66, marks: 5.2, members: 40, event: 'county', other: 2 },
-    { holes: 18, rep: 74, visitors: 18000, club: 3, grass: 74, marks: 5.7, members: 90, event: 'national', other: 3 },
+    { holes: 14, rep: 64, visitors: 7000, club: 2, grass: 66, marks: 5, members: 40, event: 'county', other: 2 },
+    { holes: 18, rep: 72, visitors: 18000, club: 3, grass: 74, marks: 5.4, members: 90, event: 'national', other: 3 },
   ];
   const OTHER = ['range', 'crazy', 'shop', 'school', 'cafe', 'buggy', 'trolley'];
   GT.starList = function (W) {
@@ -1089,6 +1115,7 @@
       if (wait > 0) return;
       wait = 2;
       feelCut(W);
+      countCallers(W, 2);
       const h = W.holes.find(q => (q.stale || !q.rate) && !q.wrong);
       if (h) {
         GT.rateHole(W, h);
@@ -1097,6 +1124,7 @@
     },
     reset() {
       now = null;
+      asked = came = 0;
     },
   });
 })();

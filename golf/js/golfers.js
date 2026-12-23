@@ -951,7 +951,7 @@
       p.aces++; S.book.aces.push({ day: S.day, name: g.name, hole: h.name, id: h.id, kind: g.kind }); if (S.book.aces.length > 100) S.book.aces.shift();
     }
     if (!p.best || n < p.best) { if (p.best && p.n > 12) feel(g, 'record', undefined, { hole: h.name }); p.best = n; p.bestBy = g.name; }
-    const b = S.book.holes[h.id]; if (!b || n < b.best) S.book.holes[h.id] = { best: n, by: g.name, day: S.day };
+    const key = GT.bookKey(h), b = S.book.holes[key]; if (!b || n < b.best) S.book.holes[key] = { best: n, by: g.name, day: S.day };
   }
   // Finished: stand clear of the flag, on the side where the next tee is.
   function aside(g, grp, h, W) {

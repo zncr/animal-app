@@ -283,6 +283,10 @@
     add('week', WEEK[day], `It is ${GT.DAYS[day]}, and people are off work.`, `It is ${GT.DAYS[day]}, and most people are at work.`);
     if (W.buzz) add('ads', 1 + W.buzz, 'The advertising is working.', '');
     if (W.hype) add('hype', 1 + W.hype, 'People are still talking about what went on here.', '');
+    const towns = GT.townPull ? GT.townPull(W) : { by: 1 },
+      posters = GT.posterPull ? GT.posterPull(W) : { by: 1, names: [] };
+    add('towns', towns.by, `${towns.name} is growing, and so is the number of golfers.`, '', 0.03);
+    if (posters.names.length) add('posters', posters.by, `Your posters in ${posters.names[0]}${posters.names.length > 1 ? ' and elsewhere' : ''} are working.`, '', 0.01);
     const near = GT.rivalPull && GT.rivalPull(W); // people compare the club with its neighbours (rivals.js)
     if (near) add('rivals', near.by, near.up, near.down, 0.01);
     if (S.day < 3 && !W.made) add('new', 1.3, 'The neighbours are curious about the new place.', '');

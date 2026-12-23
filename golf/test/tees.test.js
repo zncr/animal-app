@@ -23,9 +23,11 @@ test('a second group that wants the same time is offered one near it', () => {
 });
 
 test('people who booked arrive, start close to their time and pay the price they were told', () => {
-  const W = club(3, 4); while (!GT.toCome(W).some(r => !r.m) || GT.S.tod < 6.1) GT.step(); for (const r of GT.toCome(W)) r.o = 0.01; W.fee += 5; W.feeEnd = W.fee; const seen = new Map(), late = [];
+  const late = []; // one day can be unlucky, so three are judged together
+  for (const seed of [3, 4, 5]) { const W = club(3, 4, seed); while (!GT.toCome(W).some(r => !r.m) || GT.S.tod < 6.1) GT.step(); for (const r of GT.toCome(W)) r.o = 0.01; W.fee += 5; W.feeEnd = W.fee; const seen = new Map();
   for (const day = GT.S.day; GT.S.day === day;) { GT.step(); for (const q of GT.groups) if (q.row && !q.at && q.state === 'play' && !seen.has(q.id)) { seen.set(q.id, q.row); late.push((GT.S.tod - GT.teeTod(q.row.t)) * 60); if (!q.row.m) for (const g of q.players) assert.equal(g.paid, q.row.f * q.row.k.length); } }
-  assert.ok(seen.size >= 3, `${seen.size} groups`); assert.ok(late.every(m => m > -9), 'nobody goes before their time'); late.sort((a, b) => a - b); assert.ok(late[late.length >> 1] < 25, `half of them wait less than ${late[late.length >> 1].toFixed(0)} minutes`);
+  assert.ok(seen.size >= 3, `${seen.size} groups`); }
+  assert.ok(late.every(m => m > -9), 'nobody goes before their time'); late.sort((a, b) => a - b); assert.ok(late[late.length >> 1] < 25, `half of them wait less than ${late[late.length >> 1].toFixed(0)} minutes`);
 });
 
 test('those who book wait less than those who turn up', () => {

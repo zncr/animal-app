@@ -9,6 +9,7 @@
   const STAGES = (GT.STAGES = [
     { key: 'pals', name: 'Regulars', when: W => holes(W) >= 3, need: '3 holes', text: 'Some of these faces are coming back. If one of them asks you for something, it is worth doing. They remember.' },
     { key: 'daily', name: 'Hole of the day', when: W => holes(W) >= 5, need: '5 holes', text: 'There is a <b>hole of the day</b> under Play. One go, a new hole every day, and nobody here has to rake it.', ...page('play', 'go', 'Show me') },
+    { key: 'county', name: 'The county map', when: W => holes(W) >= 5, need: '5 holes', text: 'I have pinned up a <b>map of the county</b>. It shows the towns, the other clubs, and how far people drive to play here. Look after the place and the towns will grow.', button: 'Show me', go: () => GT.panels.open('county') },
     { key: 'members', name: 'Members', when: W => W.stars >= 2, need: '2 stars', text: 'Two stars! People are asking to <b>join</b>. Members pay by the year and play for nothing, and they have opinions.', ...page('club', 'members', 'Show me') },
     { key: 'pros', name: 'Golf pros', when: W => W.stars >= 2, need: '2 stars', text: 'We can afford a <b>golf pro</b> now, or be seen to. They give lessons and bring people in.', ...page('club', 'pros', 'Who is there?') },
     { key: 'society', name: 'Society days', when: W => W.stars >= 2 && holes(W) >= 5, need: '2 stars', text: 'Groups will start to ring and ask for a morning here. <b>Societies</b>, they call themselves. Good money, loud jumpers. You can always say no.' },

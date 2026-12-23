@@ -945,6 +945,7 @@
   // The ball has stopped, sunk or gone.
   function settle(g, grp, h, W) {
     const f = g.fly, q = f.q, v = { hole: h.name }; g.fly = null; if (g.ball) g.ball.trail = null; if (g.done) { g.ball = null; return; }
+    GT.emit('rest', { g, hole: h, q, n: g.strokes, putt: f.putt });
     if (q.res === 'holed') { g.ball = null; if (f.putt && f.d > 1.4) feel(g, 'longPutt'); f.long = f.d > 1.4; g.sunk = f; return holeOut(g, grp, h, W, false); }
     const left = GT.dist(q.end.x, q.end.y, h.pin.x, h.pin.y); g.mean = null;
     if (q.res === 'water') {

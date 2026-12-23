@@ -203,3 +203,16 @@ button.main small, .list button.main small { color: #fff; opacity: .95; }
 /* While a hole is being placed on a phone, the tray is as low as it can be. */
 #tray .does[hidden] { display: none; }
 @media (max-width: 760px) and (orientation: portrait) { #tray.placing .tabs { display: none; } #tray.placing .acts { width: 100%; margin: 0 !important; } #tray.placing .acts .small { flex: 1 1 auto; } #tray.placing .acts .main { flex: 1 1 100%; } }
+#tray.placing .marks10 { flex: 0 1 auto; } #tray.placing .marks10 b { font-weight: 800; }
+@media (max-width: 760px) and (orientation: portrait) { #tray.placing .acts .half { flex: 1 1 45%; padding-inline: 8px; } #tray.placing .marks10 { flex-basis: 100%; } }
+#tray .does.pick .seg button { flex: 1 1 auto; } .card.plan { width: 116px; } .card.plan small { line-height: 1.25; }
+
+/* where balls land: the key says what each mark is, and Morag what to do about it */
+#key.balls { max-height: calc(100vh - 190px); overflow-y: auto; font-weight: 600; } #key.balls .kinds, #key.balls p, #key.balls small { grid-column: 1 / -1; }
+#key.balls p { font-size: 14px; line-height: 1.35; margin-top: 7px; } #key.balls p b { font: 800 14px/1.35 var(--text); } #key.balls small { color: var(--soft); margin-top: 5px; line-height: 1.3; }
+.kinds { display: flex; flex-wrap: wrap; gap: 1px 12px; margin-top: 4px; } .kinds span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; } .kinds canvas { width: 18px; height: 18px; } .kinds .none { opacity: .55; } #key.balls .kinds b { font: 800 13px/1.2 var(--text); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  #key.balls { position: fixed; left: 6px; right: 6px; bottom: calc(74px + var(--pb)); width: auto; max-height: 46vh; } #key.balls button { width: 44px; height: 40px; }
+  .tray-open #key.balls { right: auto; bottom: calc(80px + var(--tray, 200px) + var(--pb)); width: 236px; padding-block: 2px 6px; } .tray-open #key.balls p, .tray-open #key.balls small, .tray-open #key.balls .none { display: none; }
+  body:has(#key.balls:not([hidden])) #coach { display: none; }
+}

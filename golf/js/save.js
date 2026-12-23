@@ -138,7 +138,7 @@
   function goodHole(h, W) {
     const tee = spot(h.tee), pin = spot(h.pin); if (!tee || !pin) return null; const p = isObj(h.play) ? h.play : {};
     return Object.assign({}, h, { id: whole(h.id, 0, 0) || W.nextId++, name: GT.cleanName(h.name, 32) || 'The Next One', tee, pin, bends: list(h.bends).map(spot).filter(Boolean).slice(0, 6), open: h.open !== false, made: whole(h.made, 0, 0), setup: maybe(h.setup, -1, 1e6),
-      play: { n: num(p.n, 0, 0), strokes: num(p.strokes, 0, 0), aces: num(p.aces, 0, 0), best: num(p.best, 0, 0), bestBy: String(p.bestBy || ''), water: num(p.water, 0, 0) }, rate: null });
+      play: { n: num(p.n, 0, 0), strokes: num(p.strokes, 0, 0), aces: num(p.aces, 0, 0), best: num(p.best, 0, 0), bestBy: String(p.bestBy || ''), water: num(p.water, 0, 0) }, rate: null, balls: GT.goodBalls ? GT.goodBalls(h.balls) : null });
   }
   // Buildings that exist, stand on the map and do not overlap. Keeps the floor in step with them.
   function placeBuilds(W, builds) {
@@ -160,7 +160,7 @@
   function goodSite(o, land) {
     const biome = Object.prototype.hasOwnProperty.call(GT.BIOMES, o.biome) ? o.biome : 'park', own = land.own.some(v => v) ? land.own : land.own.fill(1);
     const W = Object.assign({}, o, land, { own, biome, id: String(o.id || GT.uid()), name: GT.cleanName(o.name, 28) || GT.BIOMES[biome].name, seed: whole(o.seed, 1, 0), made: whole(o.made, 0, 0),
-      sheet: GT.goodSheet ? GT.goodSheet(o.sheet) : o.sheet, staff: list(o.staff).filter(isObj).map(goodStaff), shop: goodShop(o.shop), members: list(o.members), rep: num(o.rep, 20, 0, 100), stars: whole(o.stars, 1, 1, 5), fee: num(o.fee, 7, 0, 1e5), feeEnd: maybe(o.feeEnd, 0, 1e5), offCut: num(o.offCut, 0, 0, 0.6), lesson: num(o.lesson, 1, 0.5, 2), cut: whole(o.cut, 1, 0, 2), tined: maybe(o.tined, -1e6, 1e6), healed: maybe(o.healed, -1e6, 1e6), food: num(o.food, 1, 0, 10), dues: num(o.dues, 600, 0, 1e7), ads: whole(o.ads, 0, 0, 20),
+      sheet: GT.goodSheet ? GT.goodSheet(o.sheet) : o.sheet, plans: GT.goodPlans ? GT.goodPlans(o.plans) : [], staff: list(o.staff).filter(isObj).map(goodStaff), shop: goodShop(o.shop), members: list(o.members), rep: num(o.rep, 20, 0, 100), stars: whole(o.stars, 1, 1, 5), fee: num(o.fee, 7, 0, 1e5), feeEnd: maybe(o.feeEnd, 0, 1e5), offCut: num(o.offCut, 0, 0, 0.6), lesson: num(o.lesson, 1, 0.5, 2), cut: whole(o.cut, 1, 0, 2), tined: maybe(o.tined, -1e6, 1e6), healed: maybe(o.healed, -1e6, 1e6), food: num(o.food, 1, 0, 10), dues: num(o.dues, 600, 0, 1e7), ads: whole(o.ads, 0, 0, 20),
       stats: Object.assign({ visitors: 0, rounds: 0, days: 0 }, isObj(o.stats) ? o.stats : {}), log: list(o.log), nextId: whole(o.nextId, 1, 1) });
     delete W.land; const g = spot(o.gate); W.gate = g ? { x: g.x, y: typeof o.gate.y === 'number' ? GT.clamp(Math.floor(g.y), 12, N - 1) : N - 1 } : { x: 40, y: N - 1 };
     W.nextId = Math.max(W.nextId, topId(o.builds) + 1, topId(o.holes) + 1);
@@ -397,7 +397,7 @@
 
   /* ---------- saving by itself ---------- */
   const auto = now => { const S = live(); if (S && GT.settings.autosave !== false && moved(S)) { const r = store(now); if (r.ok) SAID.why = null; else if (r.why && SAID.why !== r.why) { SAID.why = r.why; GT.tell(r.why, 'bad'); } } };
-  for (const e of ['edit', 'plot', 'build', 'played', 'holes', 'hired', 'fired', 'newHole', 'dropHole', 'member', 'money']) GT.on(e, () => { dirty = true; });
+  for (const e of ['edit', 'plot', 'build', 'played', 'holes', 'hired', 'fired', 'newHole', 'dropHole', 'plans', 'member', 'money']) GT.on(e, () => { dirty = true; });
   GT.on('dayStart', () => later(() => auto(false)));                         // just after the night, when the accounts are closed and everyone has gone home
   GT.on('new', () => { dirty = true; lastPlayed = -1; later(() => auto(false), 1500); });
   if (page) {

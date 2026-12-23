@@ -256,3 +256,14 @@ button.need.do { width: 100%; border: 0; border-radius: 8px; background: none; t
 .county [data-act] { cursor: pointer; outline: none; } .county [data-act]:focus-visible { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 3px #1c2b33); }
 .county text { font-family: inherit; font-weight: 800; fill: var(--ink); stroke: #fff; stroke-width: 3.2px; stroke-linejoin: round; paint-order: stroke; } .county .cn { font-size: 11.5px; } .county .cs { font-size: 9.5px; fill: #48606b; }
 .from { display: grid; gap: 8px; margin-top: 8px; } .from > div { display: grid; grid-template-columns: 124px minmax(0, 1fr) 40px 30px; gap: 8px; align-items: center; } .from span small { display: block; color: var(--dim, #5d737d); line-height: 1.2; } .from .meter { display: block; } .from .meter i { background: var(--teal); }
+
+/* the front page of the club, the way back, and what is folded away */
+#panel > header button[aria-label="Back"] { margin-left: -12px; width: 40px; flex: none; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.tiles button { position: relative; flex-direction: column; justify-content: flex-start; gap: 0; padding: 6px 3px 5px; min-height: 0; border-radius: 14px; border-bottom-width: 4px; font-size: 14px; line-height: 1.15; }
+.tiles .ic { width: 27px; height: 27px; margin-bottom: 2px; } .tiles b { font: 800 14.5px/1.15 var(--head); white-space: nowrap; } .tiles small { color: var(--soft); font: 700 12.5px/1.2 var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tiles .dot { position: absolute; top: 5px; right: 6px; width: 13px; height: 13px; border-radius: 50%; background: var(--coral); border: 2px solid var(--ink); }
+.fold { border-top: 2px solid var(--line); margin-bottom: -8px; } .fold > summary { display: flex; align-items: center; gap: 10px; list-style: none; min-height: 46px; padding: 8px 2px; font: 700 16px/1.2 var(--head); } .fold > summary::-webkit-details-marker, .rival > summary::-webkit-details-marker { display: none; }
+.fold > summary span { flex: 1; } .fold > summary small { color: var(--soft); font: 700 14px/1.2 var(--text); text-align: right; } .fold > summary::after, .rival > summary::after { content: ''; flex: none; width: 9px; height: 9px; margin: 0 5px 4px 2px; border: solid var(--ink); border-width: 0 3px 3px 0; transform: rotate(45deg); } .fold[open] > summary::after, .rival[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
+.fold > div { padding-bottom: 12px; } details.rival { display: block; padding-top: 6px; } details.rival > summary { list-style: none; min-height: 60px; padding: 4px 2px; } details.rival > :not(summary) { margin-top: 9px; }
+@media (max-width: 480px) { #panel .seg button { padding-inline: 8px; font-size: 14.5px; } }

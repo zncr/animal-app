@@ -179,6 +179,7 @@
     return `<p>${q.all ? `Half of your visitors ${C.last ? 'last week' : 'this week'} came from within <b>${Math.round(q.half)} miles</b>, inside the dotted line.` : 'Open a hole, and you will see here where people come from.'} Tap a town or a club to see more.</p>`;
   }
   V.county = {
+    up: 'club',
     title: () => 'The county',
     tabs: () => [['main', 'Map'], ['from', 'Where people come from']],
     main() {

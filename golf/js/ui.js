@@ -33,7 +33,7 @@
   GT.setSpeed = v => { GT.speed = v; hud(); }; let lastSpeed = 1, skyKey = '', starKey = -1;
   $('tSpeed').innerHTML = [[0, 'pause', 'Pause'], [1, 'one', 'Normal speed'], [2, 'two', 'Twice as fast'], [4, 'four', 'Four times as fast']].map(([v, i, n]) => `<button data-v="${v}" aria-label="${n}" title="${n}">${icon(i)}</button>`).join('');
   $('tSpeed').onclick = e => { const b = e.target.closest('button'); if (b) { beep('tap'); GT.setSpeed(+b.dataset.v); } };
-  $('tMenu').innerHTML = icon('menu'); $('tMenu').onclick = () => gameMenu(); $('tClub').onclick = () => { beep('tap'); P.toggle('club', { tab: 'main' }); if (P.name) P.refresh(); }; $('tMoney').onclick = () => { beep('tap'); P.toggle('club', { tab: 'money' }); };
+  $('tMenu').innerHTML = icon('menu'); $('tMenu').onclick = () => gameMenu(); $('tClub').onclick = () => { beep('tap'); P.toggle('club'); }; $('tMoney').onclick = () => { beep('tap'); P.toggle('club', { tab: 'money' }); };
   $('tClock').addEventListener('click', e => { if (!e.target.closest('#tSpeed')) forecast(); });
   const text = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v; };
   function hud() {
@@ -48,7 +48,7 @@
   const BAR = [['build', 'Build'], ['club', 'Club'], ['golfers', 'Golfers'], ['events', 'Events'], ['play', 'Play']];
   $('bar').innerHTML = BAR.map(([k, n]) => `<button data-b="${k}">${icon(k)}${n}</button>`).join(''); const bar = k => { beep('tap'); if (k === 'build') T.on ? T.close() : T.open(); else { T.close(); P.toggle(k); } marks(); };
   $('bar').onclick = e => { const b = e.target.closest('[data-b]'); if (b) bar(b.dataset.b); };
-  const OWN = { golfer: 'golfers', hole: 'build', book: 'club', news: 'club', next: 'club', sites: 'club', building: 'build' };
+  const OWN = { golfer: 'golfers', hole: 'build', book: 'club', news: 'club', county: 'club', board: 'club', next: 'club', sites: 'club', building: 'build' };
   const marks = () => { for (const b of $('bar').children) { const k = b.dataset.b; b.setAttribute('aria-pressed', k === 'build' ? T.on : P.name === k || (OWN[P.name] === k && k !== 'build')); } };
   for (const e of ['panel', 'tray', 'job']) GT.on(e, marks);
   let heatOpen = false; const HEAT = [[null, 'Just the course'], ['view', 'How pretty it is'], ['turf', 'Grass health'], ['height', 'Height'], ['busy', 'Where people walk'], ['balls', 'Where balls land']];

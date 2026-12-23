@@ -25,6 +25,7 @@ Tick things off here. Everything ticked is saved in the repository.
 - [x] Greenkeeping that runs itself: heights for every grass, types of grass, and greenkeepers who learn. Automatic, with no choices the player must make
 - [x] Seasons you can see, snow at Christmas and a summer evening
 - [x] County map: towns that grow, competing courses, how far people come, advertising in a town
+- [x] Tidier menus: front page of buttons for the club, a way back everywhere, long pages folded
 
 ## Before calling it finished
 - [x] Run every test and walk through the game on phone and computer

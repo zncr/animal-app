@@ -81,9 +81,9 @@
       <table class="league"><thead><tr><th></th><th>Club</th><th class="n">This ${ofYear()}</th><th class="n">Year</th></tr></thead><tbody>${rows.map(q => `<tr class="${q.i ? '' : 'me'}"><td class="n">${q.place}</td><td><span class="who">${crest(q.look, 30)}<span><b>${safe(q.name)}</b><small class="${q.was && q.was !== q.place ? (q.was > q.place ? 'up' : 'down') : 'dim'}">${moved(q)}</small></span></span></td><td class="n">${q.season}</td><td class="n"><b>${q.year}</b></td></tr>`).join('')}</tbody></table>
       <p class="dim"><small>Season ${week} of 4. The cup is decided ${left === 1 ? 'tonight' : `in ${left} days`}.${GT.free() ? '' : ` The first three win ${GT.LEAGUE_PRIZE.map(v => m(v)).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`}</small></p></section>
       <section><h3>What would gain most</h3>${advice.slice(0, 2).map(t => `<div class="need">${GT.icon('target')}<span>${safe(t)}</span></div>`).join('')}${!R.match && !GT.matchWhyNot(W, 1, false) ? `<div class="wrap" style="margin-top:8px">${btn('rvclubs', '', 'Choose a club to play', 'small')}</div>` : ''}</section>
-      <section><h3>Where your points come from</h3>
+      <details class="fold"><summary><span>Where your points come from</span></summary>
       <table><thead><tr><th>This ${ofYear()}</th><th class="n">You</th><th class="n">Best</th><th class="n">Points</th></tr></thead><tbody>${things.map(q => `<tr><td>${q.name}</td><td class="n">${show(q.key, q.mine)}</td><td class="n">${q.who ? show(q.key, q.best) : 'You'}</td><td class="n"><b>${q.pts}</b></td></tr>`).join('')}<tr><td>Match</td><td class="n" colspan="2">${me.mp === null ? 'Not played yet' : me.mp ? (me.mp === GT.LEAGUE_WIN ? 'Won' : 'Drawn') : 'Lost'}</td><td class="n"><b>${me.parts.match}</b></td></tr></tbody></table>
-      <details><summary>How the points work</summary><p>In each of the three, the best of the five clubs gets 4 points, the next 3, then 2, then 1, and the last gets none. A match won is ${GT.LEAGUE_WIN} points and a draw is 1. Points are counted on Sunday night, and four seasons make a year.</p><p style="margin-top:6px"><b>Happy visitors</b> are people who go home with a smile this week. <b>Grass</b> is the state of the whole course. <b>Best nine holes</b> adds up the marks of your nine best holes, so more holes help until you have nine.</p></details></section>`;
+      <details><summary>How the points work</summary><p>In each of the three, the best of the five clubs gets 4 points, the next 3, then 2, then 1, and the last gets none. A match won is ${GT.LEAGUE_WIN} points and a draw is 1. Points are counted on Sunday night, and four seasons make a year.</p><p style="margin-top:6px"><b>Happy visitors</b> are people who go home with a smile this week. <b>Grass</b> is the state of the whole course. <b>Best nine holes</b> adds up the marks of your nine best holes, so more holes help until you have nine.</p></details></details>`;
   }
 
   /* ---------- the clubs ---------- */
@@ -98,11 +98,11 @@
       const no = invite.home ? GT.matchWhyNot(W, i, true) : null;
       ask = `<div class="ask"><div class="wrap">${seg('rvwhere', [['1', 'Here'], ['', 'At theirs']], invite.home ? '1' : '')}${btn('rvinvite', i, 'Never mind', 'small plain')}</div>${no ? `<p class="warn"><small>${no}</small></p>` : `<p class="dim"><small>${invite.home ? 'They come to you and play on your course among the visitors.' : 'Your team goes there for the day.'} Which day?</small></p><div class="wrap">${GT.matchDays(W).slice(0, 6).map(d => btn('rvday', d, `${dayName(d).slice(0, 3)}, in ${d - GT.S.day} days`, 'small', invite.home && !GT.matchRoom(W, i, d))).join('')}</div>${invite.home && GT.matchDays(W).slice(0, 6).some(d => !GT.matchRoom(W, i, d)) ? '<p class="dim"><small>On the other days all your tee times are taken.</small></p>' : ''}`}</div>`;
     } else if (!why) ask = `<div class="wrap">${btn('rvinvite', i, 'Invite them to a match', 'small')}</div>`;
-    return `<section class="rival"><div class="top">${crest(c, 54)}<div class="grow"><h3>${safe(c.name)}</h3><span class="starrow" role="img" aria-label="${GT.plural(c.stars, 'star')}">${GT.starRow(c.stars)}</span><small>${GT.plural(c.holes, 'hole')}, ${m(c.fee)} a hole, ${Math.round(c.full * 100)}% full today</small></div></div>
+    return `<details class="rival" ${invite && invite.i === i ? 'open' : ''}><summary class="top">${crest(c, 46)}<div class="grow"><h3>${safe(c.name)}</h3><span class="starrow" role="img" aria-label="${GT.plural(c.stars, 'star')}">${GT.starRow(c.stars)}</span><small>${GT.plural(c.holes, 'hole')}, ${m(c.fee)} a hole, ${Math.round(c.full * 100)}% full today</small></div></summary>
       <div class="top">${mug(c.look, 44)}${c.look2 ? mug(c.look2, 44) : ''}<div class="grow"><b>${safe(c.who)}</b><small>${safe(GT.rivalAbout(c))}</small></div></div>
       <div class="bars"><div><span>Reputation</span><span class="meter"><i style="background:var(--teal);width:${c.rep.toFixed(0)}%"></i></span><span class="num">${Math.round(c.rep)}</span></div></div>
       ${hap ? `<p><b>This week:</b> ${safe(hap)}</p>` : ''}${near ? `<p class="dim">${upper(near)}</p>` : ''}
-      <p class="dim">${n ? `You have won ${won} and lost ${lost}${drawn ? `, with ${drawn} drawn` : ''}. ${c.ours ? `You hold ${GT.rivalCup(c)}.` : `They hold ${GT.rivalCup(c)}.`}` : `You have not played them yet. They hold ${GT.rivalCup(c)}.`}</p>${ask}</section>`;
+      <p class="dim">${n ? `You have won ${won} and lost ${lost}${drawn ? `, with ${drawn} drawn` : ''}. ${c.ours ? `You hold ${GT.rivalCup(c)}.` : `They hold ${GT.rivalCup(c)}.`}` : `You have not played them yet. They hold ${GT.rivalCup(c)}.`}</p>${ask}</details>`;
   }
 
   V.events.title = () => 'Events';
@@ -120,7 +120,7 @@
       ${league(W, R)}
       ${R.log.length || R.letters.length ? `<section><h3>From the neighbours</h3>${R.letters.slice(0, 1).map(q => letter(R.clubs[q.i - 1], q.text)).join('')}${R.log.slice(0, 4).map(q => `<div class="need"><b class="dim">${dayName(q.day).slice(0, 3)}</b><span>${safe(q.text)}</span></div>`).join('')}</section>` : ''}
       ${why ? `<p class="dim">${why}</p>` : ''}
-      ${R.clubs.map((c, k) => club(W, R, c, k + 1)).join('')}
+      <section><h3>The four clubs</h3><p class="dim">Tap one to see how you stand with them, or to ask for a match.</p></section>${R.clubs.map((c, k) => club(W, R, c, k + 1)).join('')}
       ${old.length ? `<section><h3>Matches so far</h3>${old.map(q => past(R, q)).join('')}</section>` : ''}`;
   };
   V.events.after = el => {

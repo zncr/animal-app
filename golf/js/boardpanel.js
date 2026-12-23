@@ -14,6 +14,7 @@
     return `<section><h3>Honours board</h3>${L.length ? `<div class="oak">${L.slice(0, 16).map(c => `<div><span>Year ${c.year}</span><b>${safe(c.name)}</b></div>`).join('')}</div>` : '<p class="dim">Hold a club championship and the winner’s name goes up here in gold paint.</p>'}</section>`;
   };
   V.board = {
+    up: 'club',
     title: () => 'Leaderboards',
     tabs: () => [['main', 'Our players'], ...(GT.isOpen('ranks') ? [['land', 'Clubs in the country']] : [])],
     main() {

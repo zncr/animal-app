@@ -211,6 +211,7 @@
   GT.spend = (sum, cat) => GT.earn(-sum, cat);
   GT.costOf = v => Math.round(v * GT.DIFFS[GT.S ? GT.S.diff : 1].cost);          // building costs depend on the difficulty
   GT.currency = '$';
+  GT.commas = v => (Math.round(v * 10) / 10).toLocaleString('en-US');
   GT.money = function (v, short) {
     const a = Math.abs(v), sign = v < 0 ? '−' : '';
     if (short && a >= 1e6) return sign + GT.currency + (a / 1e6).toFixed(a >= 1e7 ? 1 : 2) + 'm';

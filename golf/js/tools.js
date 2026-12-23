@@ -33,6 +33,8 @@
     if (stroke) { stroke = null; ghost(); return true; } if (hole) { if (hole.shape) hole = null; else if (hole.pin) { hole.pin = null; hole.plan = null; hole.bends = []; } else hole = hole.tee ? { tee: null } : null; ghost(); draw(); return true; } if (plot >= 0) { plot = -1; draw(); return true; } T.close(); return true;
   };
   T.wants = () => T.on || T.job;                 // is a tool listening to the pointer?
+  // Somebody has picked a spot for a ready-made hole: {shape, x, y, ang, flip}. Lay it there, to be looked at, moved or built.
+  T.offer = function (s) { T.tab = 'hole'; T.par = s.shape.par; T.ang = s.ang; T.flip = s.flip; hole = { shape: s.shape, float: false, bends: [] }; carry(s); ghost(); draw(); inView(); };
   T.placing = () => !!(hole && T.on && T.tab === 'hole');
 
   /* ---------- the preview on the course ---------- */

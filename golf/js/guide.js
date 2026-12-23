@@ -24,7 +24,7 @@
     { text: 'One hole gets dull. Three makes a round, and people pay for each hole they play. Try a longer one with a bend in it, and leave room for more.', done: () => holes() >= 3, say: 'I’ll get to it' },
     { text: 'You can play any hole yourself, from <b>Play</b>. The club stops while you do, so nobody sees.', when: () => holes() >= 2, done: () => GT.S.flags.played, say: 'Good to know' },
     { text: 'Golfers get hungry and need the toilet, usually at once. A <b>snack bar</b> and <b>toilets</b> near the middle of the round pay for themselves in goodwill.', when: () => GT.S.day >= 1 || holes() >= 3, done: () => GT.W.builds.some(b => b.type === 'snack'), say: 'Noted' },
-    { text: 'The <b>Club</b> page lists what your second star needs. Get that and the driving range salesman will take our calls. I’ll be in the shed if you want me.', say: 'Thanks, Morag', last: true },
+    { text: 'The strip at the top of the screen always says what to do next. <b>Tap it</b> to see why, to have me show you how, or to ask me something. I’ll be in the shed.', say: 'Thanks, Morag', last: true },
   ];
   // Things worth saying once, when they first happen.
   const TIPS = [
@@ -54,10 +54,12 @@
     { key: 'packed', gap: 10, if: W => { if (!GT.teeWeek || GT.openHoles(W).length >= GT.MAX_HOLES) return null; const d = GT.teeWeek(W).slice(1).sort((a, b) => b.no - a.no)[0]; return d && d.no >= 14 && d; }, text: (W, d) => `${GT.plural(d.no, 'person', 'people')} rang to play on ${GT.DAYS[GT.weekday(d.day)]} and I had no time to give them. Another hole would let more groups out at once.`, fix: () => 'Build a hole', go: () => GT.tools.open('hole') },
     { key: 'idle', gap: 9, if: W => GT.pros && GT.pros(W).length && !GT.teachPlaces(W).length && GT.pros(W)[0], text: (W, s) => `${GT.safe(s.name)} is standing about with nowhere to teach. A practice green would do.`, fix: () => 'Choose a spot', go: () => { GT.tools.open('house'); GT.tools.act('house', 'putt'); } },
   ];
+  // What the strip at the top is already asking for. She does not say the same thing twice.
+  const SAME = { hands: 'keeper', sick: 'keeper', tired: 'cut', mower: 'mower', tine: 'air', thirst: 'sprink', loo: 'toilet', skint: 'debt', cheap: 'fee', dear: 'fee', packed: 'hole' };
   let quiet = 0;
   function advise(dt) {
     quiet -= dt; const S = GT.S, W = GT.W; if (quiet > 0 || tip || !S || GT.free() && !holes() || GT.settings.advice === false || (W.event && W.event.state === 'live') || GT.tools.wants() || GT.tools.on) return; quiet = 2.5; if (S.day * 15 + S.tod - (S.flags.advised || -99) < 5) return;
-    for (const a of ADVICE) { if (S.day - (S.flags['adv_' + a.key] === undefined ? -99 : S.flags['adv_' + a.key]) < a.gap) continue; let q; try { q = a.if(W); } catch (e) { console.error(e); continue; } if (!q) continue; S.flags['adv_' + a.key] = S.day; S.flags.advised = S.day * 15 + S.tod; tip = { text: a.text(W, q), fix: a.fix && a.fix(W, q), go: () => a.go(GT.W, q), W }; return; }
+    for (const a of ADVICE) { if (GT.settings.next !== false && SAME[a.key] && S.flags.next === SAME[a.key]) continue; if (S.day - (S.flags['adv_' + a.key] === undefined ? -99 : S.flags['adv_' + a.key]) < a.gap) continue; let q; try { q = a.if(W); } catch (e) { console.error(e); continue; } if (!q) continue; S.flags['adv_' + a.key] = S.day; S.flags.advised = S.day * 15 + S.tod; tip = { text: a.text(W, q), fix: a.fix && a.fix(W, q), go: () => a.go(GT.W, q), W }; return; }
   }
   let step = -1, shown = null, tip = null, wait = 0;
   const box = $('coach');
@@ -68,6 +70,7 @@
   }
   const hide = () => { if (shown) { shown = null; box.hidden = true; box.innerHTML = ''; } };
   GT.guide = {
+    land() { GT.tools.open('land'); showLand(); },
     start() { step = 0; GT.S.flags.guide = 0; }, stop() { step = -1; if (GT.S) GT.S.flags.guide = -1; tip = null; hide(); },
     resume() { const f = GT.S && GT.S.flags.guide; step = f === undefined ? -1 : f; tip = null; hide(); }, hide,
     // Called a few times a second while the club is on screen.
@@ -77,7 +80,7 @@
       if (tip && tip.W && tip.W !== GT.W) tip = null; if (!tip) advise(dt); if (tip) showTip(); else hide();
     },
   };
-  const showTip = () => { if (GT.phone && GT.phone() && GT.panels.name) return hide(); show(tip.text, tip.fix ? 'Not now' : 'Right', false, tip.fix); };
+  const showTip = () => { if (GT.phone && GT.phone() && (GT.panels.name || GT.tools.placing())) return hide(); show(tip.text, tip.fix ? 'Not now' : 'Right', false, tip.fix); };
   // The very first golfers turn up a few seconds after the first hole opens, so there is something to watch.
   let first = 0; GT.on('holes', () => { if (GT.S && !GT.S.demo && GT.S.day === 0 && !GT.S.flags.firstPair && holes() === 1 && GT.S.tod < 17) { GT.S.flags.firstPair = true; first = 4; } });
   GT.systems.push({ name: 'first pair', reset() { first = 0; }, step(dt) { if (!(first > 0)) return; first -= dt; if (first > 0) return; if (holes() && !GT.golfers.length) GT.spawnGroup({ kind: 'visitor', players: [GT.newPerson(), GT.newPerson()] }); } });

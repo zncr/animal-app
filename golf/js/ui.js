@@ -48,7 +48,7 @@
   const BAR = [['build', 'Build'], ['club', 'Club'], ['golfers', 'Golfers'], ['events', 'Events'], ['play', 'Play']];
   $('bar').innerHTML = BAR.map(([k, n]) => `<button data-b="${k}">${icon(k)}${n}</button>`).join(''); const bar = k => { beep('tap'); if (k === 'build') T.on ? T.close() : T.open(); else { T.close(); P.toggle(k); } marks(); };
   $('bar').onclick = e => { const b = e.target.closest('[data-b]'); if (b) bar(b.dataset.b); };
-  const OWN = { golfer: 'golfers', hole: 'build', book: 'club', news: 'club', sites: 'club', building: 'build' };
+  const OWN = { golfer: 'golfers', hole: 'build', book: 'club', news: 'club', next: 'club', sites: 'club', building: 'build' };
   const marks = () => { for (const b of $('bar').children) { const k = b.dataset.b; b.setAttribute('aria-pressed', k === 'build' ? T.on : P.name === k || (OWN[P.name] === k && k !== 'build')); } };
   for (const e of ['panel', 'tray', 'job']) GT.on(e, marks);
   let heatOpen = false; const HEAT = [[null, 'Just the course'], ['view', 'How pretty it is'], ['turf', 'Grass health'], ['height', 'Height'], ['busy', 'Where people walk']];

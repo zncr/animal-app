@@ -203,3 +203,12 @@ button.main small, .list button.main small { color: #fff; opacity: .95; }
 /* While a hole is being placed on a phone, the tray is as low as it can be. */
 #tray .does[hidden] { display: none; }
 @media (max-width: 760px) and (orientation: portrait) { #tray.placing .tabs { display: none; } #tray.placing .acts { width: 100%; margin: 0 !important; } #tray.placing .acts .small { flex: 1 1 auto; } #tray.placing .acts .main { flex: 1 1 100%; } }
+/* What to do next: a strip under the clock, and Morag's page. */
+#next { pointer-events: auto; width: 100%; justify-content: flex-start; gap: 9px; padding: 5px 9px 4px 10px; text-align: left; min-height: 48px; line-height: 1.15; } #next[hidden] { display: none; }
+#next .ic { width: 22px; height: 22px; } #next .ic:last-child { width: 16px; height: 16px; } #next .grow { flex: 1; min-width: 0; } #next small { display: block; color: var(--teal); font: 800 12px/1.1 var(--head); } #next b { display: block; font: 800 16px/1.15 var(--head); } #next .meter { display: block; height: 6px; margin-top: 4px; } #next .meter i { background: var(--teal); }
+#next.new { animation: nextup .5s ease-out; } @keyframes nextup { 0% { transform: translateX(-12px); opacity: 0; } } @media (prefers-reduced-motion: reduce) { #next.new { animation: none; } }
+.top1 { display: grid; gap: 8px; background: #fff6d6; border: 2px solid var(--ink); border-radius: 14px; padding: 13px 14px 14px; } .top1 h3 { font-size: 22px; line-height: 1.15; } .top1 .meter { background: #fff; border: 1.5px solid var(--ink); } .top1 .meter i { background: var(--teal); }
+.how { display: grid; gap: 3px; } .also { align-items: center; } .also .small { flex: none; max-width: 44%; }
+button.need.do { width: 100%; border: 0; border-radius: 8px; background: none; text-align: left; justify-content: flex-start; font: inherit; padding: 6px 2px; min-height: 44px; color: var(--ink); align-items: center; } button.need.do:hover { background: var(--mist); } button.need.do small { display: block; color: var(--teal); font-weight: 700; } button.need.do .ic { width: 16px; height: 16px; flex: none; }
+.ask { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; } .ask button { text-align: left; }
+.morag { display: flex; gap: 12px; align-items: flex-start; } .morag canvas { width: 72px; height: 72px; flex: none; border-radius: 50%; background: #cfe6e2; border: 2px solid var(--ink); } .morag p { font-size: 16px; line-height: 1.4; margin-top: 3px; }

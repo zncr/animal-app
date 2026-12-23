@@ -543,6 +543,23 @@
       q.by += Math.abs(c.sum) * (LUCK.has(w[1]) ? 0.4 : 1);
     }
   }
+  // What people have grumbled about this week, today included, worst first: [{what, n: how often, by: how much it spoiled}].
+  GT.moans = function (W) {
+    const sum = {},
+      add = (what, n, by) => {
+        const q = sum[what] || (sum[what] = { what, n: 0, by: 0 });
+        q.n += n;
+        q.by += by;
+      };
+    for (const [what, q] of Object.entries(weekOf(W).down)) add(what, q.n, q.by);
+    for (const key in GT.causes || {}) {
+      const w = word[key];
+      if (w && w[0] === 'down' && !LUCK.has(w[1])) add(w[1], GT.causes[key].n, Math.abs(GT.causes[key].sum));
+    }
+    return Object.values(sum)
+      .filter(q => !LUCK.has(q.what))
+      .sort((a, b) => b.by - a.by);
+  };
   const said = o =>
     Object.entries(o)
       .filter(q => q[1].n > 1 && q[1].by > 5)
@@ -591,31 +608,39 @@
     const N = NEEDS[W.stars + 1];
     if (!N) return [];
     const out = [],
-      add = (text, have, need) => out.push({ text, have, need, done: have >= need });
+      add = (key, text, have, need) => out.push({ key, text, have, need, done: have >= need });
     const holes = GT.openHoles(W).length,
       marks = GT.courseMarks(W).all,
       club = clubLevel(W),
       g = Math.round(grassOf(W) * 100),
       ev = N.event && GT.EVENTS && GT.EVENTS.find(e => e.key === N.event);
-    add(`${N.holes} holes open. You have ${holes}.`, holes, N.holes);
-    add(`A reputation of ${N.rep}. Yours is ${Math.floor(W.rep)}.`, Math.floor(W.rep), N.rep);
-    add(`${count(N.visitors)} visitors in all. So far ${count(W.stats.visitors)}.`, W.stats.visitors, N.visitors);
-    add(`${['', 'A proper clubhouse instead of the shed.', 'The clubhouse made into a pavilion.', 'A grand clubhouse.'][N.club]}`, club, N.club);
-    add(`Grass in ${N.grass}% condition. Yours is ${holes ? g : 0}%.`, holes ? g : 0, N.grass);
+    add('holes', `${N.holes} holes open. You have ${holes}.`, holes, N.holes);
+    add('rep', `A reputation of ${N.rep}. Yours is ${Math.floor(W.rep)}.`, Math.floor(W.rep), N.rep);
+    add('visitors', `${count(N.visitors)} visitors in all. So far ${count(W.stats.visitors)}.`, W.stats.visitors, N.visitors);
+    add('club', `${['', 'A proper clubhouse instead of the shed.', 'The clubhouse made into a pavilion.', 'A grand clubhouse.'][N.club]}`, club, N.club);
+    add('grass', `Grass in ${N.grass}% condition. Yours is ${holes ? g : 0}%.`, holes ? g : 0, N.grass);
     if (N.marks)
-      add(`Holes worth ${N.marks.toFixed(1)} out of 10 taken together. Yours get ${marks.toFixed(1)}.`, Math.round(marks * 10) / 10, N.marks);
-    if (N.members) add(`${N.members} members. You have ${W.members.length}.`, W.members.length, N.members);
+      add(
+        'marks',
+        `Holes worth ${N.marks.toFixed(1)} out of 10 taken together. Yours get ${marks.toFixed(1)}.`,
+        Math.round(marks * 10) / 10,
+        N.marks,
+      );
+    if (N.members) add('members', `${N.members} members. You have ${W.members.length}.`, W.members.length, N.members);
     if (N.other) {
       const n = OTHER.filter(t => having(W, t).length).length;
-      if (N.other === 1) add('One extra: a pro shop, trolley hire, driving range, crazy golf or buggy shed.', n, 1);
-      else add(`${N.other} different extras, such as a pro shop, trolley hire, driving range or golf school. You have ${n}.`, n, N.other);
+      if (N.other === 1) add('other', 'One extra: a pro shop, trolley hire, driving range, crazy golf or buggy shed.', n, 1);
+      else
+        add('other', `${N.other} different extras, such as a pro shop, trolley hire, driving range or golf school. You have ${n}.`, n, N.other);
     }
     if (ev) {
       const n = (W.held && W.held[N.event] && W.held[N.event].n) || 0;
-      add(`A ${ev.name.toLowerCase()} held here.`, n, 1);
+      add('event', `A ${ev.name.toLowerCase()} held here.`, n, 1);
     }
     return out;
   };
+  // The tournament the next star asks for, if any.
+  GT.starEvent = W => (NEEDS[W.stars + 1] || {}).event || null;
   // What a star opens up, as a list of names.
   GT.unlocks = function (star) {
     const out = [];

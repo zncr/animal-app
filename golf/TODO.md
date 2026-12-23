@@ -25,6 +25,9 @@ Tick things off here. Everything ticked is saved in the repository.
 - [x] Greenkeeping that runs itself: heights for every grass, types of grass, and greenkeepers who learn. Automatic, with no choices the player must make
 - [x] Seasons you can see, snow at Christmas and a summer evening
 - [x] County map: towns that grow, competing courses, how far people come, advertising in a town
+- [x] Clubhouse: kitchen, seating, colours and decorations, and company days that compare you with the rival clubs
+- [x] Tournaments over 9 or 18 holes only; 8, 10, 12 or 14 minutes between tee times
+- [x] One message at a time; statistics page; list of greenkeeping jobs that did not get done
 - [x] Tidier menus: front page of buttons for the club, a way back everywhere, long pages folded
 
 ## Before calling it finished

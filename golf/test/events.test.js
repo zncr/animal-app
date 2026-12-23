@@ -40,15 +40,18 @@ test('reasons for refusing a tournament are plain and true', () => {
   assert.equal(GT.eventWhyNot(W, 'cup'), 'Needs 2 stars.');
   W.stars = 3;
   assert.match(GT.eventWhyNot(W, 'county'), /Needs 9 open holes\. You have 3\./);
-  assert.equal(GT.eventWhyNot(W, 'club'), null);
+  assert.match(GT.eventWhyNot(W, 'club'), /Needs 9 open holes\. You have 3\./);
+  assert.ok(GT.EVENTS.every(E => E.holes === 9 || E.holes === 18), 'every tournament is over nine or eighteen holes');
+  course(9, 1);
+  assert.equal(GT.eventWhyNot(GT.W, 'club'), null);
   assert.match(GT.bookEvent('club', GT.S.day + 1).why, /three days/);
   assert.match(GT.bookEvent('club', GT.S.day + 30).why, /too far off/);
   GT.S.money = 10;
-  assert.match(GT.eventWhyNot(W, 'club'), /afford/);
+  assert.match(GT.eventWhyNot(GT.W, 'club'), /afford/);
 });
 
 test('a club day runs, ends with one champion, pays out and is remembered', () => {
-  const W = course(3, 1),
+  const W = course(9, 1),
     before = GT.S.money;
   assert.ok(GT.bookEvent('club', 3).ok);
   assert.equal(GT.S.money, before - GT.EVENTS[0].cost);
@@ -71,8 +74,8 @@ test('a club day runs, ends with one champion, pays out and is remembered', () =
   assert.equal(e.state, 'done');
   assert.equal(GT.pace, 1);
   for (const p of e.field) {
-    assert.equal(p.thru, 3);
-    assert.equal(p.card.length, 3);
+    assert.equal(p.thru, 9);
+    assert.equal(p.card.length, 9);
     assert.equal(
       p.total,
       p.card.reduce((a, n) => a + n, 0),
@@ -125,7 +128,7 @@ test('a two day championship has a night in the middle and halves the field over
 });
 
 test('playing every hole yourself moves everyone else on hole by hole', () => {
-  const W = course(3, 1),
+  const W = course(9, 1),
     asked = [];
   const off = GT.on('event', d => {
     if (d.state === 'live') asked.push(d.play);
@@ -140,7 +143,7 @@ test('playing every hole yourself moves everyone else on hole by hole', () => {
   assert.deepEqual(asked, [true]);
   const holes = GT.eventHoles(W).map(id => W.holes.find(h => h.id === id)),
     card = [];
-  assert.equal(holes.length, 3);
+  assert.equal(holes.length, 9);
   holes.forEach((h, k) => {
     card.push({ id: h.id, par: h.par, n: 1 });
     GT.emit('played', { hole: h, n: 1, card });
@@ -150,7 +153,7 @@ test('playing every hole yourself moves everyone else on hole by hole', () => {
   const money = GT.S.money;
   GT.emit('roundOver', { card, event: true });
   assert.equal(W.event.state, 'done');
-  assert.ok(GT.board(W)[0].you, 'three holes in one win it');
+  assert.ok(GT.board(W)[0].you, 'nine holes in one win it');
   assert.ok(GT.S.money > money);
   assert.ok(GT.S.today.prize > 0);
   assert.equal(GT.S.book.wins.length, 1);
@@ -159,28 +162,28 @@ test('playing every hole yourself moves everyone else on hole by hole', () => {
 });
 
 test('the player can take over for the last three, or hand the rest to the game', () => {
-  let W = course(6, 2);
+  let W = course(9, 2);
   GT.bookEvent('cup', 3);
   GT.enterEvent('last');
   toDay(3);
   GT.step();
   assert.ok(
-    W.event.field.every(p => p.thru === 3),
-    'the first three have been played on paper',
+    W.event.field.every(p => p.thru === 6),
+    'the first six have been played on paper',
   );
   assert.ok(GT.finishEvent().ok);
   assert.equal(W.event.state, 'done');
-  assert.ok(W.event.field.every(p => p.thru === 6));
+  assert.ok(W.event.field.every(p => p.thru === 9));
   assert.ok(GT.board(W).some(q => q.you));
 
-  W = course(6, 2);
+  W = course(9, 2);
   GT.bookEvent('cup', 3);
   GT.enterEvent('auto');
   toDay(4);
   assert.equal(W.event.state, 'done');
-  assert.equal(W.event.field.find(p => p.you).thru, 6);
+  assert.equal(W.event.field.find(p => p.you).thru, 9);
 
-  W = course(3, 1);
+  W = course(9, 1);
   GT.bookEvent('club', 3);
   GT.enterEvent('all');
   toDay(3);
@@ -193,7 +196,7 @@ test('the player can take over for the last three, or hand the rest to the game'
 });
 
 test('walking off tears up the card but the others finish', () => {
-  const W = course(3, 1);
+  const W = course(9, 1);
   GT.bookEvent('club', 3);
   GT.enterEvent('all');
   toDay(3);
@@ -205,7 +208,7 @@ test('walking off tears up the card but the others finish', () => {
 });
 
 test('calling it off gives back a quarter and costs a little reputation', () => {
-  const W = course(3, 1),
+  const W = course(9, 1),
     rep = W.rep;
   GT.bookEvent('club', 5);
   const had = GT.S.money;
@@ -244,4 +247,13 @@ test('hosting the major well wins the career, and hosting it badly does not', ()
   assert.ok(W.event.mark < GT.WELL);
   assert.ok(!GT.S.flags.won);
   assert.match(news(), /papers were not kind/);
+});
+
+test('a shorter one booked in an older game is still played', () => {
+  const W = course(9, 1);
+  assert.ok(GT.bookEvent('club', 3).ok);
+  W.event.holes = W.event.holes.slice(0, 3);
+  toDay(4);
+  assert.equal(W.event.state, 'done');
+  for (const p of W.event.field) assert.equal(p.card.length, 3);
 });

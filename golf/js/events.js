@@ -19,7 +19,7 @@
       key: 'club',
       name: 'Club day',
       star: 1,
-      holes: 3,
+      holes: 9,
       days: 1,
       cost: 900,
       purse: 300,
@@ -61,7 +61,7 @@
       key: 'cup',
       name: 'Local cup',
       star: 2,
-      holes: 6,
+      holes: 9,
       days: 1,
       cost: 5000,
       purse: 2000,
@@ -503,13 +503,14 @@
     day = null;
     clubPros(W, e);
     fitMe(e);
+    const size = Math.min(T.holes, e.holes.length); // one booked in an older game may be shorter
     e.holes = e.holes.filter(id => {
       const h = holeOf(W, id);
       return h && !h.wrong;
     });
     const rounds = T.rounds || 1;
-    for (const h of GT.openHoles(W)) if (e.holes.length < T.holes && !e.holes.includes(h.id)) e.holes.push(h.id);
-    if (e.holes.length < T.holes) {
+    for (const h of GT.openHoles(W)) if (e.holes.length < size && !e.holes.includes(h.id)) e.holes.push(h.id);
+    if (e.holes.length < size) {
       W.event = null;
       W.rep = Math.max(0, W.rep - T.fame / 2);
       GT.tell(`There are not enough open holes for ${the(T)}. The players have gone home, and they are not happy.`, 'bad');

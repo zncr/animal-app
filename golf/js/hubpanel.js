@@ -16,14 +16,15 @@
       take = Object.values(S.today).reduce((a, v) => a + v, 0),
       add = (icon, name, says, act, v, dot) => L.push(`<button data-act="${act}" data-v="${v}">${GT.icon(icon)}<b>${name}</b><small>${safe(says)}</small>${dot ? `<i class="dot" role="img" aria-label="Something is waiting here"></i>` : ''}</button>`),
       page = (key, icon, name, says, dot) => add(icon, name, says, 'clubtab', key, dot);
-    page('tees', 'clock', 'Tee times', W.soc && W.soc.ask ? 'A society asks' : open ? `${GT.weekPlan(W).groups} booked` : 'None yet', W.soc && W.soc.ask);
+    page('tees', 'clock', 'Tee times', W.soc && W.soc.ask ? (GT.isCompany(W.soc.ask) ? 'A company asks' : 'A society asks') : open ? `${GT.weekPlan(W).groups} booked` : 'None yet', W.soc && W.soc.ask);
     page('money', 'coins', 'Money', `${take < 0 ? '−' : '+'}${m(Math.abs(take), 1)} today`);
     page('prices', 'tag', 'Prices', `${m(W.fee)} a hole`);
     page('staff', 'staff', 'Staff', crew ? people(crew) : 'Nobody yet', open && !W.staff.some(s => s.kind === 'green'));
     if (GT.isOpen('pros')) page('pros', 'pro', 'Pros', GT.pros(W).length ? people(GT.pros(W).length) : 'Nobody yet');
     if (GT.shopSpace(W)) page('shop', 'bag', 'Shop', `${m(Object.values(GT.shopOf(W).sold).reduce((a, v) => a + v.take, 0), 1)} this week`);
     if (GT.isOpen('members')) page('members', 'heart', 'Members', `${W.members.length} of ${GT.memberRoom(W)}`);
-    page('about', 'happy', 'Reputation', `${Math.round(W.rep)} of 100`);
+    page('house', 'house', 'Clubhouse', GT.companiesWhyNot(W) ? `Food and looks` : `${GT.companyShare(W)}% pick you`, W.soc && W.soc.ask && GT.isCompany(W.soc.ask));
+    page('stats', 'chart', 'Statistics', W.daily && W.daily.length ? 'Day by day' : 'From tonight');
     if (open && GT.isOpen('county')) add('map', 'County map', 'Towns, visitors', 'panel', 'county');
     if (open && GT.isOpen('rivals')) {
       const M = GT.rivals(W).match,
@@ -31,9 +32,7 @@
         asked = M && M.state === 'asked';
       add('flag', 'Rival clubs', asked ? 'A match offer' : me ? `You are ${GT.placeWord(me.place)}` : 'The league', 'league', '', asked);
     }
-    if (open) add('events', 'Leaders', GT.isOpen('ranks') && GT.rankOf(W) ? `Number ${GT.rankOf(W)}` : 'Best golfers', 'panel', 'board');
-    add('book', 'Records', 'And honours', 'panel', 'book');
-    add('news', 'News', S.news.length ? GT.DAYS[GT.weekday(S.news[0].day)] : 'Nothing yet', 'panel', 'news');
+    add('news', 'News', GT.unread ? `${GT.unread > 99 ? 'Over 99' : GT.unread} new` : S.news.length ? 'All read' : 'Nothing yet', 'panel', 'news');
     return L.join('');
   }
   V.club.main = function () {
@@ -43,9 +42,9 @@
       goals = GT.goals && !GT.free() ? GT.goals(W) : [];
     return `<p><b>${people(here)}</b> here now, and <b>${GT.commas(W.stats.visitors)}</b> ${W.stats.visitors === 1 ? 'visitor' : 'visitors'} so far.</p>
       <div class="tiles">${tiles(W)}</div>
+      <div class="wrap">${btn('clubtab', 'about', `Reputation ${Math.round(W.rep)}`, 'small')}${GT.openHoles(W).length ? btn('panel', 'board', 'Leaders', 'small') : ''}${btn('panel', 'book', 'Records', 'small')}${GT.siteOffers ? btn('panel', 'sites', 'Your courses', 'small') : ''}</div>
       <section><h3>${W.stars >= 5 ? 'Five stars. There is nowhere further up.' : `What the ${['', 'second', 'third', 'fourth', 'fifth'][W.stars]} star needs`}</h3>${need.length ? P.starRows(GT.starSteps(W)) : ''}${W.stars >= 5 ? `<p>${!GT.S.flags.won ? 'Next comes the major.' : !GT.S.flags.world ? 'What is left is the world championship. It is under Events.' : 'You have done everything there is to do, and you are still here. Morag is glad.'}</p>` : ''}</section>
-      ${goals.length ? `<section><h3>Goals</h3><div class="list">${goals.map(q => `<div><span class="grow"><b>${safe(q.text)}</b><span class="meter" style="display:block;margin-top:5px"><i style="background:var(--teal);width:${GT.clamp((q.have / q.need) * 100, 0, 100).toFixed(0)}%"></i></span></span><b class="num up">${m(q.gift)}</b></div>`).join('')}</div></section>` : ''}
-      <div class="wrap">${btn('rename', '', 'Rename the club', 'small')}${btn('colours', '', 'Colours and badge', 'small')}${GT.siteOffers ? btn('panel', 'sites', 'Your courses', 'small') : ''}</div>`;
+      ${goals.length ? `<section><h3>Goals</h3><div class="list">${goals.map(q => `<div><span class="grow"><b>${safe(q.text)}</b><span class="meter" style="display:block;margin-top:5px"><i style="background:var(--teal);width:${GT.clamp((q.have / q.need) * 100, 0, 100).toFixed(0)}%"></i></span></span><b class="num up">${m(q.gift)}</b></div>`).join('')}</div></section>` : ''}`;
   };
   V.club.about = function () {
     const W = GT.W,

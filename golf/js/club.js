@@ -799,7 +799,7 @@
   // What a day costs whether anyone comes or not. Looking after a hole costs more as the club gets grander.
   GT.dayCosts = function (W) {
     const wages = W.staff.reduce((a, s) => a + s.wage, 0),
-      builds = W.builds.reduce((a, b) => a + GT.stat(b, 'keep'), 0),
+      builds = W.builds.reduce((a, b) => a + GT.stat(b, 'keep'), 0) + GT.houseKeep(W),
       holes = Math.round(W.holes.length * (10 + 14 * W.stars) * GT.BIOMES[W.biome].turf);
     const ads = GT.ADS[W.ads] ? GT.ADS[W.ads].cost : 0,
       loan = Math.round((GT.S.loan * GT.DIFFS[GT.S.diff].rate) / GT.WEEK);
@@ -904,7 +904,7 @@
   }
 
   /* ---------- members ---------- */
-  GT.memberRoom = W => (W.stars < 2 && !GT.free() ? 0 : [8, 28, 70, 150][clubLevel(W)]);
+  GT.memberRoom = W => (W.stars < 2 && !GT.free() ? 0 : Math.floor([8, 28, 70, 150][clubLevel(W)] * GT.roomForMore(W)));
   const nameOf = (W, id) => {
     const h = W.holes.find(q => q.id === id);
     return h ? h.name : null;
@@ -1089,6 +1089,7 @@
     const mood = t.n ? Math.round(t.mood / t.n) : null;
     S.ledger.push({ day, cats, net, money: Math.round(S.money), visitors: t.n, mood, rep: Math.round(W.rep * 10) / 10 });
     if (S.ledger.length > 56) S.ledger.shift();
+    if (GT.closeStats) GT.closeStats(W, day, cats, net);
     W.log.push({ day, net: Math.round(net - (cats.away || 0) - (cats.event || 0) - (cats.prize || 0) - (cats.other || 0)), visitors: t.n });
     if (W.log.length > 14) W.log.shift();
     W.usual = W.usual === undefined ? t.n : GT.lerp(W.usual, t.n, 0.15);

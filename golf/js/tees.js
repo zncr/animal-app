@@ -24,9 +24,10 @@
   // How closely the day is filled. gap: minutes between tee times. wait: seconds a hole they may hold others up. spare: how long a queue
   // those who turn up without a time will be let into. A time is still counted in eights of minutes, so 1.25 is ten minutes past.
   GT.GAPS = [
-    { gap: 8, name: 'Every 8', wait: 3, spare: 12, line: 'As many golfers as will fit. They queue at the slow holes.' },
-    { gap: 10, name: 'Every 10', wait: 1.6, spare: 6, line: 'Room to breathe. A few fewer golfers, and shorter queues.' },
-    { gap: 12, name: 'Every 12', wait: 0.7, spare: 2.5, line: 'A calm, unhurried day for the fewest golfers. Charge them for it.' },
+    { gap: 8, name: '8', wait: 3, spare: 12, line: 'As many golfers as will fit. They queue at the slow holes.' },
+    { gap: 10, name: '10', wait: 1.6, spare: 6, line: 'Room to breathe. A few fewer golfers, and shorter queues.' },
+    { gap: 12, name: '12', wait: 0.7, spare: 2.5, line: 'A calm, unhurried day. Fewer golfers, so charge them for it.' },
+    { gap: 14, name: '14', wait: 0.3, spare: 1.2, line: 'The whole hole to themselves. The fewest golfers and hardly any queues.' },
   ];
   GT.gapOf = W => GT.GAPS[W.gap || 0] || GT.GAPS[0];
   const stepOf = W => GT.gapOf(W).gap / EVERY,
@@ -267,7 +268,7 @@
         { name: 'Green fees likely on top', v: likely - booked },
       ];
     const lunch = GT.societyLunches ? GT.societyLunches(W) : 0;
-    if (lunch) rows.push({ name: 'Society lunches', v: lunch });
+    if (lunch) rows.push({ name: GT.companyDays(W).length ? 'Lunches and rooms for groups' : 'Society lunches', v: lunch });
     const nights = GT.cabinsAhead ? GT.cabinsAhead(W, GT.WEEK) : 0;
     if (nights) rows.push({ name: 'Nights booked in the cabins', v: nights });
     if (due) rows.push({ name: `${GT.plural(due, 'membership')} up for renewal`, v: due * W.dues });

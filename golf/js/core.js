@@ -217,7 +217,7 @@
 
   /* ---------- money ---------- */
   // Every sum goes through here, so the accounts always add up. cat is one of GT.CATS.
-  GT.CATS = { fees: 'Green fees', member: 'Memberships', food: 'Food and drink', stay: 'Cabins', shop: 'Shop', practice: 'Practice and family', party: 'Weddings and charity', buggy: 'Buggies and trolleys', event: 'Tournaments', prize: 'Your winnings', wages: 'Wages', keep: 'Upkeep', build: 'Building', land: 'Land', loan: 'Loan', ads: 'Advertising', other: 'Other' };
+  GT.CATS = { fees: 'Green fees', member: 'Memberships', food: 'Food and drink', stay: 'Cabins', shop: 'Shop', practice: 'Practice and family', party: 'Weddings, charity and room hire', buggy: 'Buggies and trolleys', event: 'Tournaments', prize: 'Your winnings', wages: 'Wages', keep: 'Upkeep', build: 'Building', land: 'Land', loan: 'Loan', ads: 'Advertising', other: 'Other' };
   GT.free = () => GT.S.mode === 'sandbox';
   GT.can = cost => GT.free() || GT.S.money >= cost;
   GT.earn = function (sum, cat) { GT.S.today[cat] = (GT.S.today[cat] || 0) + sum; if (!GT.free()) GT.S.money += sum; };
@@ -234,8 +234,8 @@
 
   /* ---------- news ---------- */
   // kind: good, bad or info. at: a square to look at, if there is one.
-  GT.tell = function (text, kind, at) {
-    const n = { day: GT.S.day, tod: GT.S.tod, text, kind: kind || 'info', at: at || null };
+  GT.tell = function (text, kind, at, go) { // go: the panel where it can be answered
+    const n = { day: GT.S.day, tod: GT.S.tod, text, kind: kind || 'info', at: at || null }; if (go) n.go = go;
     GT.S.news.unshift(n); if (GT.S.news.length > 60) GT.S.news.length = 60;
     GT.emit('news', n);
   };

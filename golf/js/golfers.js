@@ -615,9 +615,9 @@
     if (stop.party) return;                             // the couple have paid for everything
     const b = stop.b, need = GT.BUILDS[b.type].need || [], v = g.need;
     let hungry = need.includes('food') && (v.food > 28 || stop.bar), dry1 = need.includes('drink') && (v.drink > 25 || stop.bar);
-    if (stop.bill) { g.ate = true; hungry = true; feel(g, 'lunch'); } else if (hungry || dry1) { const price = W.food || 1, sum = GT.stat(b, 'take') * price;
+    if (stop.bill) { g.ate = true; hungry = true; feel(g, 'lunch'); } else if (hungry || dry1) { const price = W.food || 1, good = b.type === 'club' && GT.house ? GT.house(W).food : 0, sum = GT.stat(b, 'take') * price * (1 + 0.2 * good);
       if (price > 1.25 && GT.R() < (price - 1.25) * 0.8) { feel(g, 'noFood'); g.refused = now + 45; hungry = dry1 = false; }
-      else { pay(g, sum, 'food', b); if (price > 1.45) feel(g, 'dearFood', -GT.clamp((price - 1.2) * 5, 2, 8)); else if (price < 0.75) feel(g, 'cheapFood'); } }
+      else { pay(g, sum, 'food', b); if (price > 1.45) feel(g, 'dearFood', -GT.clamp((price - 1.2) * 5, 2, 8)); else if (price < 0.75) feel(g, 'cheapFood'); else if (good && GT.R() < 0.4) feel(g, 'fineFood', 1 + good); } }
     if (stop.bar && dry1) feel(g, 'pint'); if (hungry) { if (v.food > 45) feels.eased(g, 'food', b, v.food); v.food = Math.min(v.food, 4); }
     if (dry1) { if (v.drink > 45) feels.eased(g, 'drink', b, v.drink); v.drink = Math.min(v.drink, 4); }
     if (need.includes('toilet') && v.toilet > 25) { if (v.toilet > 45) feels.eased(g, 'toilet', b, v.toilet); v.toilet = 2; }
@@ -846,6 +846,7 @@
     if (GT.waitOver) GT.waitOver(grp, h);
     for (const g of grp.players) { g.saw.tees++; g.saw.look += h.rate ? h.rate.beauty : 5; }
     if (grp.row && !grp.at && now - grp.due < 2 && GT.R() < 0.5) feel(GT.R.pick(grp.players), 'onTime', undefined, { time: GT.clockText(GT.teeTod(grp.row.t)) });
+    if (grp.first === undefined) grp.first = grp.players[0].waited; // minutes stood waiting for the first tee of the day
     grp.state = 'play'; grp.wait = 0; grp.since = grp.teed = now; grp.phase = 'tee'; grp.turn = null; grp.free = now; grp.limit = now + 50 + h.par * 13;
     const L = grp.players;
     const was = g => g.card.length ? g.card[g.card.length - 1].n - g.card[g.card.length - 1].par : 9;

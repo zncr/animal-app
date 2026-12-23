@@ -68,7 +68,7 @@
     }
     B.ask = q;
     B.last = S.day;
-    GT.tell(kind === 'charity' ? `${CAUSES[q.who].name.replace(/^t/, 'T')} asks for a charity day on ${dayName(day)}. Answer under Events.` : `${q.who} would like to be married here on ${dayName(day)}. Answer under Events.`, 'info');
+    GT.tell(kind === 'charity' ? `${CAUSES[q.who].name.replace(/^t/, 'T')} asks for a charity day on ${dayName(day)}. Answer under Events.` : `${q.who} would like to be married here on ${dayName(day)}. Answer under Events.`, 'ask', null, 'events');
     GT.emit('party', q);
     return q;
   };

@@ -600,6 +600,34 @@
     out.push({ key: 'fairway', name: 'Fairways mown this week', done: L.filter(h => mownLately(W, h)).length, of: L.length });
     return out;
   };
+  // What is still to do, by name: [{key, name, n: how many, holes: their numbers}]. By the evening it is what was left undone.
+  GT.careLeft = function (W) {
+    ready(W);
+    const L = GT.openHoles(W),
+      no = list => list.map(h => W.holes.indexOf(h) + 1),
+      late = L.filter(h => !isSetUp(h)),
+      long = L.filter(h => !mownLately(W, h)),
+      sand = late.filter(h => bunkersOf(W, h).length),
+      sick = (W.sick || []).map(q => W.holes.find(h => h.id === q.hole)).filter(Boolean),
+      worn = L.filter(h => GT.condition(W, h) < 0.5),
+      mess = (W.mess || []).length,
+      out = [];
+    if (late.length) out.push({ key: 'hole', name: 'Greens not mown, and no new hole cut', n: late.length, holes: no(late) });
+    if (sand.length) out.push({ key: 'sand', name: 'Bunkers not raked', n: sand.reduce((a, h) => a + bunkersOf(W, h).length, 0), holes: no(sand) });
+    if (long.length) out.push({ key: 'fairway', name: 'Fairways not mown for a week', n: long.length, holes: no(long) });
+    if (worn.length) out.push({ key: 'worn', name: 'Holes where the grass is worn thin', n: worn.length, holes: no(worn) });
+    if (sick.length) out.push({ key: 'sick', name: 'Fungus not treated', n: sick.length, holes: no(sick) });
+    if (mess) out.push({ key: 'mess', name: 'Gopher holes and goose mess', n: mess, holes: [] });
+    return out;
+  };
+  // How many more greenkeepers it would take to keep up, going by those who are here.
+  GT.keepersShort = function (W) {
+    const n = GT.openHoles(W).length,
+      crew = W.staff.filter(s => s.kind === 'green').length,
+      can = crew ? GT.greenPower(W) : 0,
+      each = crew ? can / crew : 3.9 / HARD[W.biome];
+    return { holes: n, crew, can, more: can >= n ? 0 : Math.max(1, Math.ceil((n - can) / each)) };
+  };
   // W.mown holds the day each patch of grass was last worked on. A fairway counts as mown when most of its patches have been.
   function mownLately(W, h) {
     const cells = new Set(),

@@ -22,6 +22,15 @@
     { name: 'the Ambulance Drivers', skill: 0.44, keen: 0.9, eat: 1, sizes: [3, 4], shirt: '#2f9e6b', line: 'The quickest walkers you will ever see.', happy: 'They put the lights on as they left.', sad: 'They pronounced the day dead at half past two.' },
     { name: 'the Mystery Writers’ Circle', skill: 0.26, keen: 0.9, eat: 1.1, sizes: [3, 4], shirt: '#3b3b4f', line: 'They look at bunkers and ask how deep they go.', happy: 'The next book is set here. You survive until chapter nine.', sad: 'The next book is set here. You are the body.' },
     { name: 'the Scratch Society', skill: 0.8, keen: 1.05, eat: 1.1, sizes: [3, 4], shirt: '#1f6f8b', line: 'Very good players, and they know it. They expect good grass.', happy: 'They nodded. It is the highest praise they have.', sad: 'They have played better courses, and named them.' },
+    // Companies. They choose between the clubs of the county (house.js), and pay for a room as well.
+    { name: 'Bland and Partners', corp: true, skill: 0.34, keen: 1.55, eat: 1.8, sizes: [4, 5], shirt: '#5a6b7a', line: 'They make forms for people who make forms.', happy: 'They have asked for a form to say thank you.', sad: 'They have filled in a form about it.' },
+    { name: 'Umbrella Holdings', corp: true, skill: 0.4, keen: 1.6, eat: 1.9, sizes: [4, 5], shirt: '#2f3a6b', line: 'They cheer up when it rains.', happy: 'Everyone who works here has an umbrella now.', sad: 'They have folded.' },
+    { name: 'the Biscuit Company', corp: true, skill: 0.28, keen: 1.5, eat: 2.4, sizes: [4, 5], shirt: '#c98a3f', line: 'They will have opinions about the biscuits.', happy: 'They left a van full of custard creams.', sad: 'They called the shortbread a disgrace.' },
+    { name: 'Synergy Solutions', corp: true, skill: 0.36, keen: 1.75, eat: 2, sizes: [4, 5], shirt: '#1f9ea8', line: 'Nobody there can say what they do. It pays very well.', happy: 'They have circled back to say thank you.', sad: 'They will not be going forward with us.' },
+    { name: 'the Lift Makers', corp: true, skill: 0.42, keen: 1.6, eat: 1.8, sizes: [3, 4, 5], shirt: '#8a8f98', line: 'Their conversation has its ups and downs.', happy: 'They say it was a day on the top floor.', sad: 'They say it went down from there.' },
+    { name: 'Grumbold’s Bank', corp: true, skill: 0.5, keen: 1.8, eat: 2.2, sizes: [4, 5], shirt: '#7a2f3f', line: 'They will arrive ten minutes early and charge you for it.', happy: 'They gave you a pen, and the pen works.', sad: 'They have charged you for the pen.' },
+    { name: 'the Sock Factory', corp: true, skill: 0.3, keen: 1.5, eat: 1.7, sizes: [3, 4, 5], shirt: '#d4577a', line: 'They always turn up in pairs.', happy: 'Warm feet and warm words. One sock was left behind.', sad: 'They were not knocked off their feet.' },
+    { name: 'Pigeon Express', corp: true, skill: 0.38, keen: 1.65, eat: 1.8, sizes: [4, 5], shirt: '#6b6fa8', line: 'Parcels by tomorrow, or by a week on Tuesday.', happy: 'They signed for the day with a smile.', sad: 'They left a card to say we were not in.' },
   ];
   const MORNING = [7.2, 11.5], // the hours in which they would like to tee off
     NEAR = 24; // tee times either side of the one they would like best
@@ -34,7 +43,17 @@
   // Somewhere to give twelve people lunch: a clubhouse better than a shed, or a halfway house.
   const kitchen = W => W.builds.find(b => b.type === 'club' && b.lvl > 0) || W.builds.find(b => b.type === 'cafe') || null;
   GT.societyLunch = kitchen;
-  const sumOf = q => Math.round(q.n * (q.f * q.k + q.lunch));
+  const sumOf = q => Math.round(q.n * (q.f * q.k + q.lunch)) + (q.hire || 0);
+  GT.isCompany = q => !!WHO[q.who].corp;
+  // A company that has not been lately. One that was happy may well come back.
+  GT.pickCompany = W => {
+    const B = box(W),
+      r = GT.R,
+      all = WHO.map((_, i) => i).filter(i => WHO[i].corp),
+      lately = B.done.slice(0, 5).map(q => q.who),
+      happy = B.done.filter(q => WHO[q.who].corp && q.mood >= 66 && GT.S.day - q.day > 14).map(q => q.who);
+    return happy.length && r() < 0.4 ? r.pick(happy) : r.pick(all.filter(i => !lately.includes(i)));
+  };
 
   /* ---------- asking ---------- */
   // Is there room for this many groups on a morning? Gives the tee times they would have, without booking any.
@@ -59,11 +78,11 @@
       n = GT.openHoles(W).length,
       B = box(W),
       lately = B.done.slice(0, 4).map(q => q.who),
-      happy = B.done.filter(q => q.mood >= 66 && S.day - q.day > 12).map(q => q.who);
+      happy = B.done.filter(q => !WHO[q.who].corp && q.mood >= 66 && S.day - q.day > 12).map(q => q.who);
     if (B.ask || n < 3) return null;
     // Those who enjoyed themselves like to come back.
     let who = o.who;
-    if (who === undefined) who = happy.length && r() < 0.5 ? r.pick(happy) : r.pick(WHO.map((_, i) => i).filter(i => !lately.includes(i)));
+    if (who === undefined) who = happy.length && r() < 0.5 ? r.pick(happy) : r.pick(WHO.map((_, i) => i).filter(i => !WHO[i].corp && !lately.includes(i)));
     const Q = WHO[who],
       groups = clamp(r.pick(Q.sizes), 3, n < 6 ? 3 : n < 9 ? 4 : 5),
       days = o.day ? [o.day] : [3, 4, 5, 6].map(k => S.day + k).sort(() => r() - 0.5);
@@ -74,10 +93,11 @@
         if (!room(W, day, groups, k)) continue;
         const kit = kitchen(W),
           f = Math.max(1, Math.round(GT.feeNow(W, 9, day) * Q.keen * r.range(0.92, 1.06)));
-        B.ask = { id: `q${S.day}.${W.nextId++}`, who, n: groups * 4, day, f, lunch: kit ? Math.max(4, Math.round((6 + 3 * (kit.lvl || 1)) * Q.eat * GT.DIFFS[S.diff].pay)) : 0, k, sum: 0, by: S.day + 1, more: false, moods: [], holes: 0, ate: 0 };
+        B.ask = { id: `q${S.day}.${W.nextId++}`, who, n: groups * 4, day, f, lunch: kit ? Math.max(4, Math.round((6 + 3 * (kit.lvl || 1) + 3 * GT.house(W).food) * Q.eat * GT.DIFFS[S.diff].pay)) : 0, k, sum: 0, by: S.day + 1, more: false, moods: [], holes: 0, ate: 0 };
+        if (Q.corp) B.ask.hire = GT.roomHire(W);
         B.ask.sum = sumOf(B.ask);
         B.last = S.day;
-        GT.tell(`${big(Q.name)} would like to bring ${B.ask.n} people on ${GT.DAYS[GT.weekday(day)]}. They need an answer by tomorrow evening.`, 'info');
+        GT.tell(`${big(Q.name)} would like to bring ${B.ask.n} people on ${GT.DAYS[GT.weekday(day)]}${Q.corp ? ` for a company day worth ${m(B.ask.sum)}` : ''}. They need an answer by tomorrow evening.`, 'ask', null, 'club');
         GT.emit('society', B.ask);
         return B.ask;
       }
@@ -171,7 +191,9 @@
       by = mood < 45 ? 0.85 : mood >= 72 ? 1.06 : 1;
     GT.earn(Math.round(golf * by), 'fees');
     if (food) GT.earn(Math.round(food * by), 'food');
-    const paid = Math.round(golf * by) + Math.round(food * by);
+    const hire = q.hire || 0;
+    if (hire) GT.earn(hire, 'party');
+    const paid = Math.round(golf * by) + Math.round(food * by) + hire;
     W.rep = clamp(W.rep + (mood >= 72 ? 0.6 : mood < 45 ? -0.5 : 0.1), 0, 100);
     GT.tell(`${big(Q.name)} paid ${m(paid)} ${by > 1 ? 'with a tip. ' + Q.happy : by < 1 ? 'and not a penny more. ' + Q.sad : 'and went home content.'}`, by < 1 ? 'bad' : 'good');
     B.done.unshift({ who: q.who, day: q.day, n, paid, mood: Math.round(mood) });
@@ -252,7 +274,7 @@
     return {
       title: `${big(Q.name)}`,
       line: Q.line + (been ? ` They have been before, and ${been.mood >= 60 ? 'liked it' : 'were not sure about it'}.` : ''),
-      text: `${q.n} people on ${day} morning, ${q.k === 1 ? 'one hole' : GT.plural(q.k, 'hole')} each at ${m(q.f)} a hole${q.lunch ? `, and lunch at ${m(q.lunch)} a head` : '. With a proper clubhouse they would stay for lunch'}.`,
+      text: `${q.n} people on ${day} morning, ${q.k === 1 ? 'one hole' : GT.plural(q.k, 'hole')} each at ${m(q.f)} a hole${q.lunch ? `, and lunch at ${m(q.lunch)} a head` : '. With a proper clubhouse they would stay for lunch'}${q.hire ? `. They will also hire a room for ${m(q.hire)}` : ''}.`,
       sum: q.sum,
       instead: `Without them, green fees on ${day} are likely to come to about ${m(GT.societyInstead(W, q))} in all. ${had ? `${GT.plural(had, 'group')} already booked for that morning ${had === 1 ? 'keeps its time' : 'keep their times'}. ` : ''}There will be less room for anyone else.`,
     };
@@ -260,7 +282,8 @@
   GT.societyDays = W => box(W).days.slice().sort((a, b) => a.day - b.day).map(q => ({ q, name: big(whoOf(q).name), when: dayName(q.day) }));
   GT.societyPast = W => box(W).done.filter(q => q.n).map(q => Object.assign({ name: big(WHO[q.who].name) }, q));
   // Lunches that are ordered for the coming week, for the plan of the week.
-  GT.societyLunches = W => box(W).days.reduce((a, q) => a + q.n * q.lunch, 0);
+  GT.societyLunches = W => box(W).days.reduce((a, q) => a + q.n * q.lunch + (q.hire || 0), 0);
+  GT.companyDays = W => box(W).days.filter(GT.isCompany);
 
   /* ---------- from a save ---------- */
   GT.goodSociety = function (o) {
@@ -271,6 +294,7 @@
     const one = q => {
       if (!q || typeof q !== 'object' || !Number.isInteger(q.who) || !WHO[q.who] || typeof q.id !== 'string' || !Number.isInteger(q.day)) return null;
       const s = { id: q.id.slice(0, 24), who: q.who, n: whole(q.n / 4, 1, 5, 3) * 4, day: q.day, f: num(q.f, 0, 1e4, 5), lunch: num(q.lunch, 0, 1e3, 0), k: whole(q.k, 1, 18, 3), sum: 0, by: whole(q.by, 0, 1e7, 0), more: !!q.more, moods: (Array.isArray(q.moods) ? q.moods : []).filter(v => typeof v === 'number' && isFinite(v)).slice(0, 20), holes: whole(q.holes, 0, 400, 0), ate: whole(q.ate, 0, 20, 0) };
+      if (WHO[q.who].corp) s.hire = num(q.hire, 0, 1e4, 0);
       s.sum = sumOf(s);
       return s;
     };

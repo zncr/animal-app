@@ -224,7 +224,7 @@
     return h && GT.waitLevel(GT.waitAt(h)) ? ` Hole ${number(W, h)} is the slowest, at about ${GT.waitText(GT.waitAt(h))}.` : '';
   };
   const queues = (W, why) => (!W.staff.some(s => s.kind === 'marshal') && !GT.hireWhyNot('marshal') && GT.openHoles(W).length >= 4 ? Object.assign({ key: 'marshal', text: 'Hire a marshal', why: `${why} A marshal hurries slow groups along.` }, hire('marshal')) : buildHole(W, `${why} Another hole lets more groups out at once.`) || calmer(W, why));
-  const calmer = (W, why) => ((W.gap || 0) < 2 ? { key: 'gap', text: 'Leave more time between groups', why: `${why} With ${GT.GAPS[(W.gap || 0) + 1].gap} minutes between tee times there are a few fewer golfers, and shorter queues.`, button: 'Do it', go: () => GT.setGap(GT.W, (GT.W.gap || 0) + 1) } : null);
+  const calmer = (W, why) => ((W.gap || 0) < GT.GAPS.length - 1 ? { key: 'gap', text: 'Leave more time between groups', why: `${why} With ${GT.GAPS[(W.gap || 0) + 1].gap} minutes between tee times there are a few fewer golfers, and shorter queues.`, button: 'Do it', go: () => GT.setGap(GT.W, (GT.W.gap || 0) + 1) } : null);
   function fee(W, why) {
     const fair = Math.max(1, Math.round(GT.feeFair(W)));
     if (W.fee >= fair * 0.88 && W.fee <= fair * 1.12) return null;
@@ -479,6 +479,13 @@
     if (W.fete && W.fete.ask) {
       const o = GT.partyOffer(W, W.fete.ask);
       add({ key: 'party', text: W.fete.ask.kind === 'charity' ? 'Answer about a charity day' : 'Answer about a wedding', why: `${o.title}. ${o.text}`, button: 'See what they want', go: () => GT.panels.open('events', { tab: 'fetes' }) }, 90);
+    }
+    // Companies want lunch and somewhere to sit before they ring at all.
+    if (W.stars >= 2 && n >= 6 && GT.clubLvl(W) && GT.isOpen('society')) {
+      const H = GT.house(W),
+        what = !H.food ? 'food' : !H.seat ? 'seat' : '',
+        T = what && (what === 'food' ? GT.KITCHEN : GT.SEATING)[1];
+      if (T) add(afford({ key: 'house', text: what === 'food' ? 'Put in a proper kitchen' : 'Furnish a dining room', save: what === 'food' ? 'Save up for a proper kitchen' : 'Save up for a dining room', why: `Companies pay well for a day out, but they want ${what === 'food' ? 'a good lunch' : 'somewhere to sit'} first. The other clubs offer one.`, cost: GT.costOf(T.cost), button: `Do it, ${m(GT.costOf(T.cost))}`, go: () => GT.improveHouse(GT.W, what) }), 44);
     }
     if (GT.regulars)
       for (const q of GT.regulars(W).filter(p => p.ask)) {

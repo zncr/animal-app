@@ -739,6 +739,108 @@
   /* ---------- the clubhouse, from an old shed to something with a dome ---------- */
   const B = (art.BUILDINGS = {});
   const whole = (w, d, tall, draw, live, ground) => ({ ground, parts: [{ box: [0, 0, w, d], tall, draw, live }] });
+  /* ---------- the clubhouse as its owner likes it (house.js) ---------- */
+  let H = null; // the style being drawn
+  const PLAIN = { food: 0, seat: 0, wall: 0, roof: 0, decor: [], stars: 0 };
+  const styleNow = () => (GT.W && GT.house ? Object.assign({}, GT.house(GT.W), { stars: GT.W.stars, club: A() + B2() }) : PLAIN);
+  // Everything about the style that can be seen, in a few letters. The pictures are kept under this name.
+  GT.houseLook = W => {
+    const q = GT.house(W);
+    return `${q.wall}${q.roof}${q.food}${q.seat}${W.stars}${Object.keys(GT.DECOR).map(k => (q.decor.includes(k) ? 1 : 0)).join('')}`;
+  };
+  const wallCol = (col, k) => (H && H.wall ? tone(GT.WALLS[H.wall][1], k || 0) : col);
+  const roofCol = (col, k) => (H && H.roof ? tone(GT.ROOFS[H.roof][1], k || 0) : col);
+  const BLOOM = ['#ff6f91', '#ffd23f', '#ffffff', '#c78bff', '#ff8f5a'];
+  const tub = (K, a, b, n) =>
+    K.tube(a, b, 0.13, 0.16, 0, 0.2, '#c96f45', {
+      top: '#4c9f48',
+      lid: (c, x, y, r) => {
+        oval(c, x, y - 3, r * 1.15, r * 0.8, T('#4c9f48', -0.15));
+        for (let i = 0; i < 11; i++) oval(c, x + Math.cos(i * 2.4 + n) * r * 0.85, y - 4 + Math.sin(i * 2.4 + n) * r * 0.5 - (i % 3) * 1.4, 2.5, 2.4, BLOOM[(i + n) % 5]);
+      },
+    });
+  // The board by the door: a star of gold for each star of the club.
+  const starBoard = (K, a, b, n) =>
+    K.thing(a, b, 0, 0.12, 0.8, (c, x, y) => {
+      for (const s of [-13, 13]) line(c, [x + s, y, x + s, y - 24], 2.4, '#7a5236');
+      poly(c, [x - 20, y - 32, x + 20, y - 32, x + 20, y - 16, x - 20, y - 16], '#c99a2e');
+      poly(c, [x - 18.4, y - 30.4, x + 18.4, y - 30.4, x + 18.4, y - 17.6, x - 18.4, y - 17.6], '#1f4d3a');
+      for (let i = 0; i < 5; i++) {
+        const p = [];
+        for (let k = 0; k < 10; k++) {
+          const r = k % 2 ? 1.5 : 3.3,
+            t = (k / 10) * TAU - Math.PI / 2;
+          p.push(x - 14 + i * 7 + Math.cos(t) * r, y - 23.8 + Math.sin(t) * r);
+        }
+        poly(c, p, i < n ? '#ffd23f' : '#3b6b57');
+      }
+    });
+  const menuBoard = (K, a, b, n) =>
+    K.thing(a, b, 0, 0.1, 0.6, (c, x, y) => {
+      poly(c, [x - 8, y, x + 8, y, x + 6, y - 22, x - 6, y - 22], '#8a5f42');
+      poly(c, [x - 6, y - 3, x + 6, y - 3, x + 4.6, y - 20, x - 4.6, y - 20], '#2a3338');
+      for (let i = 0; i < 2 + n; i++) line(c, [x - 3.6, y - 17 + i * 3.4, x + 1.5 + (i % 2) * 2, y - 17 + i * 3.4], 1, i ? '#f4f1e8' : '#ffd23f');
+    });
+  const goose = (K, a, b) => {
+    K.box([a - 0.16, b - 0.16, 0], [a + 0.16, b + 0.16, 0.42], '#e9e2d2', { all: (c, L, H2) => rect(c, 2, -H2 + 5, L - 4, 5, '#c99a2e') });
+    K.thing(a, b, 0.42, 0.14, 0.9, (c, x, y) => {
+      const gold = '#f2b632',
+        dark = T(gold, -0.25);
+      line(c, [x - 2, y, x - 2, y - 5], 1.6, dark);
+      line(c, [x + 2, y, x + 2, y - 5], 1.6, dark);
+      poly(c, [x - 13, y - 13, x - 6, y - 12, x - 6, y - 7], dark);
+      oval(c, x, y - 9, 9, 6, gold);
+      oval(c, x - 1, y - 9.6, 5.6, 3.4, dark);
+      line(c, [x + 6, y - 11, x + 8, y - 17, x + 6.5, y - 23], 3.6, gold);
+      oval(c, x + 7.4, y - 24, 3.6, 3, gold);
+      poly(c, [x + 10, y - 25, x + 15, y - 23.4, x + 10, y - 22.4], '#e07a2a');
+      oval(c, x + 8.4, y - 24.8, 0.8, 0.8, '#2a2430');
+      oval(c, x - 2, y - 12, 2.4, 1, '#fff3b8');
+    });
+  };
+  // A line of little flags or lights between two poles along the front.
+  const string = (K, b, z, flags, lights) => {
+    const X = [0.12, 1.72, 3.28, 4.88];
+    for (const a of X) K.post(a, b, 0, z, 0.024, '#fffaf0');
+    for (let s = 0; s < 3; s++)
+      K.add([X[s], b - 0.01, z - 0.4, X[s + 1], b + 0.01, z], c => {
+        const at = t => K.at(X[s] + (X[s + 1] - X[s]) * t, b, z - Math.sin(t * Math.PI) * 0.2),
+          P = [];
+        for (let i = 0; i <= 10; i++) P.push(...at(i / 10));
+        line(c, P, 1, '#5a4632');
+        if (flags)
+          for (let i = 0; i < 9; i++) {
+            const p = at((i + 0.55) / 9.6),
+              q = at((i + 1.35) / 9.6);
+            poly(c, [p[0], p[1], q[0], q[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + 9], [A(), '#ffffff', B2()][i % 3]);
+          }
+        if (lights)
+          for (let i = 0; i < 6; i++) {
+            const p = at((i + 0.5) / 6);
+            shine(c, () => oval(c, p[0], p[1] + 3, 2.6, 3, '#fff1bd'));
+          }
+      });
+  };
+  // Tables fill the front as the rooms get better: [a, b] for each clubhouse, clear of the door.
+  const TABLES = [[], [[0.5, 3.72], [2.05, 3.8], [4.72, 3.35]], [[1.55, 3.3], [3.45, 3.3], [2.5, 3.86]], [[0.3, 3.8], [4.7, 3.8], [1.5, 3.86]]]; // prettier-ignore
+  function dress(K, lvl) {
+    if (!H) return;
+    const has = k => H.decor.includes(k),
+      front = 3.93;
+    if (H.stars) starBoard(K, 1.42, front, H.stars);
+    if (H.food) menuBoard(K, 3.62, front, H.food);
+    for (const [i, [a, b]] of TABLES[lvl].slice(0, lvl === 2 ? 0 : H.seat).entries()) parasol(K, a, b, i % 2 ? B2() : A(), '#ffffff');
+    if (lvl === 2) for (let i = 0; i < H.seat; i++) parasol(K, [1.75, 3.25, 0.45][i], [3.72, 3.72, 3.86][i], i % 2 ? B2() : A(), '#ffffff');
+    if (has('flowers')) for (const [i, a] of [0.2, 0.75, 1.02, 4.0, 4.28, 4.8].entries()) tub(K, a, front, i);
+    if (has('hedges'))
+      for (const [p, q] of [
+        [[0.04, 0.2, 0], [0.2, 3.1, 0.3]],
+        [[4.8, 0.2, 0], [4.96, 3.1, 0.3]],
+        [[0.04, 0.04, 0], [4.96, 0.2, 0.3]],
+      ]) K.box(p, q, '#4c9f48', { all: (c, L, H2) => { for (let x = 3; x < L; x += 6) oval(c, x, -H2 * 0.5 + (x % 4) - 2, 2.2, 1.8, T('#4c9f48', (x % 5) / 12 - 0.12)); } }); // prettier-ignore
+    if (has('goose')) goose(K, 2.02, 3.86);
+    if (has('bunting') || has('lanterns')) string(K, 3.97, 1.5 + lvl * 0.12, has('bunting'), has('lanterns'));
+  }
   const CLUB = [
     () =>
       whole(
@@ -837,8 +939,8 @@
         4,
         3.4,
         K => {
-          const wall = '#fff4dc',
-            roof = '#e8604c',
+          const wall = wallCol('#fff4dc'),
+            roof = roofCol('#e8604c'),
             clap = both(boards(wall, 5), eaves);
           K.box([0.5, 0.6, 0], [4.5, 2.7, 1.5], wall, {
             front: both(clap, (c, L) => {
@@ -906,9 +1008,9 @@
         4,
         5.1,
         K => {
-          const wall = '#fdeccb',
+          const wall = wallCol('#fdeccb'),
             trim = '#ffffff',
-            roof = '#1f8c86',
+            roof = roofCol('#1f8c86'),
             c2 = 2.7,
             band = (c, L, H) => {
               rect(c, 0, -52, L, 3.6, '#fff');
@@ -932,7 +1034,7 @@
             },
           });
           K.box([0.32, 0.42, 0], [4.68, 2.78, 0.18], '#cbbba2', { open: 1, all: bricks('#cbbba2', 0.3) });
-          K.hip(0.4, 0.5, 4.6, 2.7, c2, 0.85, 0.19, roof, { flat: 0.3, top: '#2aa39b' });
+          K.hip(0.4, 0.5, 4.6, 2.7, c2, 0.85, 0.19, roof, { flat: 0.3, top: roofCol('#2aa39b', 0.12) });
           for (const a of [0.95, 4.05]) {
             K.box([a - 0.14, 1.45, c2 + 0.5], [a + 0.14, 1.73, 3.95], '#d98a5f', { all: bricks('#d98a5f', 0.3), top: '#5a4038' });
           }
@@ -988,11 +1090,11 @@
         4,
         6.4,
         K => {
-          const stone = '#f6e7c6',
-            roof = '#3f5f96',
+          const stone = wallCol('#f6e7c6'),
+            roof = roofCol('#3f5f96'),
             gold = '#f2b632',
             c2 = 3,
-            block = bricks('#e9d6ae', 0.12),
+            block = bricks(wallCol('#e9d6ae', -0.07), 0.12),
             wallS = n => (c, L, H) => {
               block(c, L, H);
               row(n, 13, 28, -70, { arch: 1 })(c, L);
@@ -1003,7 +1105,7 @@
             };
           K.box([0.75, 0.45, 0], [4.25, 2.5, c2], stone, { front: wallS(6), side: wallS(3), back: wallS(6) });
           K.box([0.68, 0.38, 0], [4.32, 2.56, 0.2], '#d9c69c', { open: 1, all: bricks('#d9c69c', 0.3) });
-          K.hip(0.75, 0.45, 4.25, 2.5, c2, 0.95, 0.17, roof, { flat: 0.34, top: '#5b7fb8', edge: '#fff8e6' });
+          K.hip(0.75, 0.45, 4.25, 2.5, c2, 0.95, 0.17, roof, { flat: 0.34, top: roofCol('#5b7fb8', 0.14), edge: '#fff8e6' });
           for (const a of [1.25, 3.75])
             K.box([a - 0.13, 0.75, c2 + 0.4], [a + 0.13, 1.01, c2 + 1.35], '#d98a5f', { all: bricks('#d98a5f', 0.3), top: '#5a4038' });
           // Corner towers with domes.
@@ -1088,7 +1190,28 @@
         },
       ),
   ];
-  B.club = lvl => CLUB[GT.clamp(lvl, 0, 3)]();
+  B.club = lvl => {
+    lvl = GT.clamp(lvl, 0, 3);
+    if (!lvl) return CLUB[0]();
+    const style = styleNow(),
+      p = CLUB[lvl]();
+    // Parts are drawn when they are first seen, so each remembers the style it was made in.
+    for (const q of p.parts)
+      for (const k of ['draw', 'over']) {
+        const paint = q[k];
+        if (!paint) continue;
+        q[k] = K => {
+          H = style;
+          try {
+            paint(K);
+            if (k === 'draw' && q === p.parts[0]) dress(K, lvl);
+          } finally {
+            H = null;
+          }
+        };
+      }
+    return p;
+  };
 
   /* ---------- small places ---------- */
   B.snack = () =>
@@ -2887,7 +3010,7 @@
 
   const made = new Map();
   art.plan = function (type, lvl, d) {
-    const key = `${type}:${lvl || 0}:${d || ''}`;
+    const key = `${type}:${lvl || 0}:${d || ''}${type === 'club' && lvl && GT.W && GT.house ? ':' + GT.houseLook(GT.W) : ''}`;
     let p = made.get(key);
     if (p) return p;
     if (EVENT[type]) {

@@ -8,10 +8,25 @@
   { const l = (navigator.language || 'en-US').toLowerCase(), home = /-gb$/.test(l) ? '£' : /-(ie|de|fr|es|it|nl|be|at|fi|pt|gr)$/.test(l) || /^(de|fr|es|it|nl|fi|pt|el)$/.test(l) ? '€' : '$'; GT.currency = GT.settings.currency || home; }
 
   /* ---------- messages and questions ---------- */
-  GT.note = function (text, kind, at) {
-    const b = document.createElement('button'); b.className = `toast ${kind || ''}`; b.textContent = text; b.onclick = () => { b.remove(); if (at) { GT.follow = null; GT.look(at.x, at.y, Math.max(1, GT.view.z), 600); } }; const box = $('toasts'); box.append(b); while (box.children.length > (GT.phone() ? 2 : 4)) box.firstChild.remove(); setTimeout(() => b.remove(), 7000);
-  };
-  GT.on('news', n => { if (GT.S && !GT.S.demo && !(GT.play && GT.play.on)) GT.note(n.text, n.kind, n.at); });
+  // One message at a time. An answer to something the player did is shown at once. News waits its turn: what is good, bad or wants an answer
+  // is shown when there is room, and the rest goes straight to the News page, with a count of what has not been read.
+  let toast = null, wait = null, lastNews = -1e9; const QUIET = 25000, STALE = 15000;
+  GT.unread = 0;
+  function show(text, kind, at, news, go) {
+    if (toast) { clearTimeout(toast.end); toast.b.remove(); }
+    const b = document.createElement('button'), more = news ? GT.unread - 1 : 0; b.className = `toast ${kind || ''}`; b.innerHTML = `<span>${safe(text)}</span>${more > 0 ? `<i class="more" title="More in News">${more > 9 ? '9+' : '+' + more}</i>` : ''}`;
+    b.onclick = () => { close(); if (at) { GT.follow = null; GT.look(at.x, at.y, Math.max(1, GT.view.z), 600); } else if (go) P.open(go, { tab: go === 'club' ? 'tees' : 'fetes' }); else if (news) P.open('news'); };
+    const close = () => { if (!toast || toast.b !== b) return; clearTimeout(toast.end); toast = null; b.remove(); const n = wait; wait = null; if (n && performance.now() - n.since < STALE) news1(n.n); };
+    toast = { b, mine: !news, end: setTimeout(close, news ? 6000 : 4500) }; $('toasts').append(b);
+  }
+  const news1 = n => { lastNews = performance.now(); show(n.text, n.kind, n.at, true, n.go); };
+  GT.note = (text, kind, at) => show(text, kind, at, false);
+  GT.on('news', n => {
+    if (!GT.S || GT.S.demo) return; if (P.name === 'news') return; GT.unread++; if (GT.play && GT.play.on) return;
+    const big = n.kind === 'ask' ? 2 : n.kind === 'good' || n.kind === 'bad' ? 1 : 0, now = performance.now();
+    if (!toast) { if (big || now - lastNews > QUIET) news1(n); } else if (big && (!wait || big >= wait.big)) wait = { n, big, since: now };
+  });
+  GT.on('panel', name => { if (name === 'news') GT.unread = 0; }); GT.on('enter', () => { GT.unread = 0; });
   let shut = null;
   GT.modal = function (html, setup, size) {
     GT.shut(); const m = $('modal'), back = document.activeElement; m.innerHTML = `<div class="box ${size || ''}" role="dialog" aria-modal="true">${html}</div>`; m.hidden = false; GT.lock++; const box = m.firstChild;

@@ -278,6 +278,8 @@
     add('week', WEEK[day], `It is ${GT.DAYS[day]}, and people are off work.`, `It is ${GT.DAYS[day]}, and most people are at work.`);
     if (W.buzz) add('ads', 1 + W.buzz, 'The advertising is working.', '');
     if (W.hype) add('hype', 1 + W.hype, 'People are still talking about what went on here.', '');
+    const near = GT.rivalPull && GT.rivalPull(W); // people compare the club with its neighbours (rivals.js)
+    if (near) add('rivals', near.by, near.up, near.down, 0.01);
     if (S.day < 3 && !W.made) add('new', 1.3, 'The neighbours are curious about the new place.', '');
     return out;
   }
@@ -343,6 +345,7 @@
   function tellWhy(W, why, lost, n, pros, golf) {
     if (!n) return [{ text: W.holes.length ? 'No hole is open.' : 'There is no hole to play yet.', up: false }];
     const out = why
+      .filter(q => q.key !== 'rivals')
       .map(q => ({ text: q.by >= 1 ? q.up : q.down, up: q.by >= 1, big: q.weight || Math.abs(Math.log(q.by)), least: q.least || 0 }))
       .filter(q => q.big > q.least && q.text)
       .sort((a, b) => b.big - a.big)
@@ -363,6 +366,8 @@
       out.push({ text: `Your golf ${one ? 'pro brings' : 'pros bring'} in about ${people(pros)} a day.`, up: true });
     }
     for (const t in EXTRA) if (having(W, t).length) out.push({ text: EXTRA[t], up: true });
+    const near = why.find(q => q.key === 'rivals'); // a small reason, so it would never be among the biggest
+    if (near && Math.abs(Math.log(near.by)) > near.least && (near.by >= 1 ? near.up : near.down)) out.push({ text: near.by >= 1 ? near.up : near.down, up: near.by >= 1 });
     return out;
   }
   GT.demandWhy = W => crowd(W).why;
@@ -392,6 +397,8 @@
       quiet: price.off / price.all,
     };
   };
+  // How good a day it is for golf wherever you are: the time of year, the day of the week and the weather.
+  GT.dayPull = (W, day) => YEAR[W.biome][GT.season(day)][0] * WEEK[GT.weekday(day)] * (GUESS[GT.todaysWeather ? GT.todaysWeather(W).kind : 'sun'] || 1);
   // What share of the people who mean to come are not put off by the weather at this minute.
   GT.skyNow = function () {
     const k = GT.sky;
@@ -461,6 +468,9 @@
     'The golf lessons': 'lesson schoolFun taught legend',
     'Treats from you': 'treatDrink treatBalls refund',
     'Being members here': 'homeClub',
+    'Playing the owner': 'beatOwner halvedOwner lostOwner',
+    'Being remembered as a regular': 'pal',
+    'Lunch with their society': 'lunch',
     'Teeing off on time': 'onTime',
     'The crazy golf': 'crazy',
     'The driving range': 'rangeFun bays',

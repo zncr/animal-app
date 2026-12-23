@@ -28,6 +28,7 @@
       <section><h3>What people say about us</h3><div class="bars" style="margin-top:8px"><div><span>Reputation</span>${meter(W.rep, 100)}<span class="num">${Math.round(W.rep)}</span></div><div><span>Holes</span>${meter(C.fun)}<span class="num">${C.fun.toFixed(1)}</span></div><div><span>Views</span>${meter(C.beauty)}<span class="num">${C.beauty.toFixed(1)}</span></div><div><span>Variety</span>${meter(C.variety)}<span class="num">${C.variety.toFixed(1)}</span></div><div><span>Grass</span>${meter(GT.courseCondition && open ? GT.courseCondition(W) * 10 : 0)}<span class="num">${GT.courseCondition && open ? Math.round(GT.courseCondition(W) * 100) + '%' : 'none'}</span></div></div></section>
       <section><h3>${W.stars >= 5 ? 'Five stars. There is nowhere further up.' : `What the ${['', 'second', 'third', 'fourth', 'fifth'][W.stars]} star needs`}</h3>${need.length ? P.starRows(GT.starSteps(W)) : ''}${W.stars >= 5 ? '<p>Hosting the major is the last thing left to do.</p>' : ''}</section>
       ${GT.goals && !GT.free() && GT.goals(W).length ? `<section><h3>Goals</h3><div class="list">${GT.goals(W).map(q => `<div><span class="grow"><b>${safe(q.text)}</b><span class="meter" style="display:block;margin-top:5px"><i style="background:var(--teal);width:${GT.clamp(q.have / q.need * 100, 0, 100).toFixed(0)}%"></i></span></span><b class="num up">${m(q.gift)}</b></div>`).join('')}</div></section>` : ''}
+      ${GT.rivalLine && open ? `<section><h3>Rival clubs</h3><div class="split" style="margin-top:4px"><span>${safe(GT.rivalLine(W))}</span>${btn('league', '', 'Look', 'small')}</div></section>` : ''}
       ${why.length ? `<section><h3>Why people come, or stay away</h3>${why.map(w => `<div class="need"><b class="${w.up ? 'up' : 'down'}" style="width:22px;text-align:center">${w.up ? '+' : '−'}</b><span>${w.text}</span></div>`).join('')}</section>` : ''}
       <div class="wrap">${btn('rename', '', 'Rename the club', 'small')}${btn('colours', '', 'Colours and badge', 'small')}${btn('panel', 'book', 'Record book', 'small')}${btn('panel', 'news', 'News', 'small')}${GT.siteOffers ? btn('panel', 'sites', 'Your courses', 'small') : ''}</div>`;
     },
@@ -127,7 +128,7 @@
       return L.length ? `<div class="says">${L.map(([t, q]) => `<p>${safe(t)} <small>${safe(q.g.name)}${q.n > 1 ? ` and ${q.n - 1} more` : ''}</small></p>`).join('')}</div>` : '<p class="lead">Nobody has said anything yet.</p>';
     },
   };
-  const doing = g => { const n = g.holeId ? holeNo(g.holeId) : null, thru = (g.card || []).length, s = (g.card || []).reduce((a, c) => a + c.n - c.par, 0); return g.kind === 'range' ? 'Here for the driving range' : g.kind === 'family' ? 'Here for the crazy golf' : `${n ? 'Hole ' + n : 'Walking'}${thru ? `, ${toPar(s)} after ${thru}` : ''}${g.pal ? ', a regular' : g.kind === 'member' ? ', member' : g.kind === 'pro' ? ', professional' : ''}`; };
+  const doing = g => { const n = g.holeId ? holeNo(g.holeId) : null, thru = (g.card || []).length, s = (g.card || []).reduce((a, c) => a + c.n - c.par, 0); return g.kind === 'range' ? 'Here for the driving range' : g.kind === 'family' ? 'Here for the crazy golf' : `${n ? 'Hole ' + n : 'Walking'}${thru ? `, ${toPar(s)} after ${thru}` : ''}${g.team ? `, playing for ${safe(g.team)}` : g.pal ? ', a regular' : g.kind === 'member' ? ', member' : g.kind === 'pro' ? ', professional' : ''}`; };
   V.golfer = {
     title: () => { const g = GT.findGolfer && GT.findGolfer(P.data.id); return g ? g.name : P.data.name || 'Gone home'; },
     main() {
@@ -234,7 +235,8 @@
     main() {
       const B = GT.S.book, W = GT.W; return `<section><h3>Hole records</h3><table><tbody>${W.holes.map((h, i) => { const b = B.holes[h.id]; return `<tr><td>${i + 1}. ${safe(h.name)}</td><td>${b ? safe(b.by) : ''}</td><td class="n"><b>${b ? b.best : ''}</b></td></tr>`; }).join('') || '<tr><td>No holes yet.</td></tr>'}</tbody></table></section>
       <section><h3>Holes in one</h3>${B.aces.length ? `<div class="list">${B.aces.slice(0, 12).map(a => `<div><span class="grow"><b>${safe(a.name || a.by || '')}</b><small>${safe(a.hole || a.holeName || '')}, year ${GT.year(a.day)}</small></span></div>`).join('')}</div>` : '<p class="dim">None yet. It will be somebody’s best day, and an expensive round of drinks.</p>'}</section>
-      <section><h3>Champions</h3>${B.champs.length ? `<div class="list">${B.champs.map(c => `<div><span class="grow"><b>${safe(c.name)}</b><small>${safe(c.event)}, year ${GT.year(c.day)}</small></span><b class="num">${toPar(c.to)}</b></div>`).join('')}</div>` : '<p class="dim">Host a tournament and the winner goes in here for good.</p>'}</section>`;
+      <section><h3>Champions</h3>${B.champs.length ? `<div class="list">${B.champs.map(c => `<div><span class="grow"><b>${safe(c.name)}</b><small>${safe(c.event)}, year ${GT.year(c.day)}</small></span><b class="num">${toPar(c.to)}</b></div>`).join('')}</div>` : '<p class="dim">Host a tournament and the winner goes in here for good.</p>'}</section>
+      <section><h3>League cups</h3>${B.cups && B.cups.length ? `<div class="list">${B.cups.map(c => `<div>${GT.icon('events')}<span class="grow"><b>Year ${c.year}</b><small>${safe(c.at)}</small></span><b class="num">${GT.plural(c.pts, 'point')}</b></div>`).join('')}</div>` : '<p class="dim">Finish a year ahead of the four clubs next door and the cup goes in here.</p>'}</section>`;
     },
   };
   V.news = { title: () => 'News', main: () => `<div class="list">${GT.S.news.map((n, i) => `<button data-act="news" data-v="${i}" ${n.at ? '' : 'disabled style="opacity:1"'}><span class="grow">${safe(n.text)}<small>${GT.dateText(n.day)}</small></span>${n.at ? GT.icon('find') : ''}</button>`).join('') || '<p class="dim">No news is good news.</p>'}</div>` };
@@ -286,6 +288,7 @@
     gosite: v => { P.close(); GT.goSite(+v); }, buysite: v => { const o = GT.siteOffers()[+v]; GT.ask(`Buy ${o.name}?`, `${m(o.price)} for a shed and a field in the ${GT.BIOMES[o.biome].name.toLowerCase()}. You can go back and forth between your courses.`, 'Buy it', () => { const r = GT.buySite(o); if (r && r.why) oops(r.why); else { beep('star'); P.close(); GT.goSite(GT.S.sites.length - 1); } }); },
     clubs: v => { const c = GT.CLUBSETS[+v]; if (!GT.can(c.cost)) return oops('You cannot afford those yet.'); GT.spend(c.cost, 'other'); GT.S.me.clubs = +v; beep('cash'); }, news: v => { const n = GT.S.news[+v]; if (n && n.at) { GT.follow = null; GT.look(n.at.x, n.at.y, Math.max(1, GT.view.z), 600); } },
   };
+  P.parts = { V, A, m, btn, seg, mug, inDays, beep, oops };                                                    // for panels in files of their own (rivalpanel.js)
   function startPlay(L) { P.close(); GT.tools.close(); GT.play.start({ holes: L }); }
   P.views = V; P.acts = A;                          // so that other files can add a page and its buttons
   GT.panelAct = (a, v) => { if (A[a]) { A[a](v); P.refresh(); return true; } return false; };

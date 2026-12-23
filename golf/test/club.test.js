@@ -495,7 +495,7 @@ test('the weekly report adds up and says what people really said', () => {
 });
 
 test('every thought a golfer can have ends up in the report under some name, or is small talk', () => {
-  const chat = new Set(['hello', 'dusk', 'byeGood', 'byeFine', 'byePoor', 'fedUp', 'tryCourse', 'fairPrice']);
+  const chat = new Set(['hello', 'dusk', 'byeGood', 'byeFine', 'byePoor', 'fedUp', 'tryCourse', 'fairPrice', 'palSad']);
   const src = require('fs').readFileSync(require('path').join(__dirname, '../js/club.js'), 'utf8'),
     words = src.slice(src.indexOf('const LOVED'), src.indexOf('const word'));
   const lost = Object.keys(GT.THOUGHTS).filter(k => !chat.has(k) && !new RegExp(`\\b${k}\\b`).test(words));

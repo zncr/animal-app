@@ -229,3 +229,11 @@ button.need.do { width: 100%; border: 0; border-radius: 8px; background: none; t
   .tray-open #key.balls { right: auto; bottom: calc(80px + var(--tray, 200px) + var(--pb)); width: 236px; padding-block: 2px 6px; } .tray-open #key.balls p, .tray-open #key.balls small, .tray-open #key.balls .none { display: none; }
   body:has(#key.balls:not([hidden])) #coach { display: none; }
 }
+
+/* rival clubs */
+.crest1 { flex: none; } .league .who { display: flex; align-items: center; gap: 8px; } .league .who b, .league .who small { display: block; line-height: 1.2; } .league td:first-child { width: 22px; font-weight: 800; }
+.says .by { display: block; margin-top: 3px; } .pairs td { width: 33%; } .pairs td.n { width: 34%; }
+.rival { display: grid; gap: 9px; border-top: 2px solid var(--line); padding-top: 14px; } .rival .top { display: flex; align-items: center; gap: 10px; } .rival .grow { flex: 1; min-width: 0; } .rival .top small { display: block; line-height: 1.3; color: var(--soft); } .rival .starrow { display: flex; gap: 1px; margin: 2px 0; } .rival .starrow .ic { width: 18px; height: 18px; }
+.rival .ask { display: grid; gap: 8px; background: var(--mist); border-radius: var(--r); padding: 10px 12px; }
+.list > button .box1 { width: 22px; height: 22px; border: 2.500px solid var(--line); border-radius: 7px; flex: none; }
+.wrap.stay { position: sticky; bottom: -20px; background: var(--paper); padding: 10px 0; margin-bottom: -10px; }

@@ -355,11 +355,11 @@
     if (sum) GT.earn(sum, 'other');
     if (me.place === 1) {
       S.book.cups = [{ year, at: W.name, pts: top.year }].concat(S.book.cups || []);
-      GT.tell(`You have won the league${where} for year ${year}, with ${GT.plural(top.year, 'point')}. The cup is yours${sum ? `, and so is ${m(sum)}` : ''}.`, 'good');
+      if (GT.isOpen('rivals')) GT.tell(`You have won the league${where} for year ${year}, with ${GT.plural(top.year, 'point')}. The cup is yours${sum ? `, and so is ${m(sum)}` : ''}.`, 'good');
       write(R, rows[1].i, 'champ');
       GT.emit('leagueCup', { W, year, rows });
     } else {
-      GT.tell(`${top.name} wins the league${where} for year ${year}, with ${GT.plural(top.year, 'point')}. You came ${placeWord(me.place)}${sum ? ` and get ${m(sum)}` : ''}.`, 'info');
+      if (GT.isOpen('rivals')) GT.tell(`${top.name} wins the league${where} for year ${year}, with ${GT.plural(top.year, 'point')}. You came ${placeWord(me.place)}${sum ? ` and get ${m(sum)}` : ''}.`, 'info');
       write(R, top.i, 'mine');
     }
     for (const q of [R.you, ...R.clubs]) q.pts = 0;
@@ -393,6 +393,7 @@
     send(W, R, q.i, say(R.clubs[q.i - 1], q.key));
   }
   function send(W, R, i, text, more) {
+    if (!GT.isOpen('rivals')) return;
     const c = R.clubs[i - 1];
     R.wrote = GT.S.day;
     R.letters.unshift({ day: GT.S.day, i, text });
@@ -665,7 +666,7 @@
   function ask(W, R) {
     const S = GT.S,
       r = daily(W, 'ask');
-    if (R.match || S.day - R.asked < 7 || GT.openHoles(W).length < 3 || r() > 0.5) return;
+    if (!GT.isOpen('rivals') || R.match || S.day - R.asked < 7 || GT.openHoles(W).length < 3 || r() > 0.5) return;
     if (W.members.length < TEAM[0]) {
       if (W.stars < 2 || S.day - R.few < GT.YEAR) return; // before that nobody can join anyway
       R.few = S.day;

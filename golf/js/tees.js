@@ -1,4 +1,4 @@
-/* The tee sheet. Tee times go out every eight minutes. People ring up as much as six days ahead and are given the nearest time to the
+/* The tee sheet. Tee times go out every eight, ten or twelve minutes. People ring up as much as six days ahead and are given the nearest time to the
  * one they wanted at which the holes will be clear for them. They pay the price they were told when they booked. Those who
  * have not booked can still turn up, and the starter fits them in between the booked times.
  *
@@ -15,12 +15,23 @@
     FIRST = 4, // 6:32, when the first group can have walked from the gate to the tee
     LAST = 90, // 18:00
     WAIT = 3, // how many seconds a hole they may be expected to wait, or hold others up, for a time to be offered
-    LOOK = 20; // how many times earlier or later than they wanted people will accept
+    LOOK = 20; // how many times of eight minutes earlier or later than they wanted people will accept
   // How many of the people who will book in the end have done so: six days before, five days before, and so on to the day itself.
   const RAMP = [0.08, 0.18, 0.3, 0.45, 0.64, 1];
   const share = W => 0.5 + W.stars * 0.05,
     MEMBERS = 0.7;
 
+  // How closely the day is filled. gap: minutes between tee times. wait: seconds a hole they may hold others up. spare: how long a queue
+  // those who turn up without a time will be let into. A time is still counted in eights of minutes, so 1.25 is ten minutes past.
+  GT.GAPS = [
+    { gap: 8, name: 'Every 8', wait: 3, spare: 12, line: 'As many golfers as will fit. They queue at the slow holes.' },
+    { gap: 10, name: 'Every 10', wait: 1.6, spare: 6, line: 'Room to breathe. A few fewer golfers, and shorter queues.' },
+    { gap: 12, name: 'Every 12', wait: 0.7, spare: 2.5, line: 'A calm, unhurried day for the fewest golfers. Charge them for it.' },
+  ];
+  GT.gapOf = W => GT.GAPS[W.gap || 0] || GT.GAPS[0];
+  const stepOf = W => GT.gapOf(W).gap / EVERY,
+    free1 = (taken, t, step) => !taken.some(q => Math.abs(q - t) < step - 0.01);
+  GT.setGap = (W, k) => { W.gap = clamp(Math.round(+k) || 0, 0, GT.GAPS.length - 1); };
   GT.teeTod = t => GT.OPEN + (t * EVERY) / 60;
   const secs = tod => ((tod - GT.S.tod) * GT.DAY) / (GT.SHUT - GT.OPEN); // from now until an hour of today
   const sheetOf = W => W.sheet || (W.sheet = { days: {}, no: {}, per: 0 });
@@ -65,24 +76,29 @@
   // The free time nearest to the one they want, with the holes they would play. If they cannot have as many holes as they would like,
   // they ask again for fewer. Null if there is nothing near enough.
   function offer(W, day, want, n) {
-    const taken = new Set(rowsOn(W, day).filter(r => r.s !== 2).map(r => r.t)),
+    const taken = rowsOn(W, day).filter(r => r.s !== 2).map(r => r.t),
+      G = GT.gapOf(W),
+      step = stepOf(W),
+      at = Math.round(want / step) * step,
       T = timesOf(W, day);
     for (const many of GT.holesWanted(GT.openHoles(W).length))
-      for (let k = 0; k <= LOOK * 2; k++) {
-        const t = want + (k % 2 ? (k + 1) / 2 : -k / 2);
-        if (t < FIRST || t > LAST || taken.has(t)) continue;
+      for (let k = 0; k <= (LOOK / step) * 2; k++) {
+        const t = at + (k % 2 ? (k + 1) / 2 : -k / 2) * step;
+        if (t < FIRST || t > LAST || !free1(taken, t, step)) continue;
         const run = GT.sheetRun(W, T, n, t * EVERY * (GT.DAY / ((GT.SHUT - GT.OPEN) * 60)), many);
-        if (run && run.wait <= WAIT) return { t, holes: run.holes };
+        if (run && run.wait <= G.wait) return { t, holes: run.holes };
       }
     return null;
   }
   // The same for a society, which wants to know about several times in a row before it books any. rows: what is on the sheet so far.
   GT.offerTee = function (W, rows, want, n, holes, near) {
-    const taken = new Set(rows.map(r => r.t)),
+    const taken = rows.map(r => r.t),
+      step = stepOf(W),
+      at = Math.round(want / step) * step,
       T = GT.sheetTimes(W, rows);
     for (let k = 0; k <= near * 2; k++) {
-      const t = want + (k % 2 ? (k + 1) / 2 : -k / 2);
-      if (t < FIRST || t > LAST || taken.has(t)) continue;
+      const t = at + (k % 2 ? (k + 1) / 2 : -k / 2) * step;
+      if (t < FIRST || t > LAST || !free1(taken, t, step)) continue;
       const run = GT.sheetRun(W, T, n, t * EVERY * (GT.DAY / ((GT.SHUT - GT.OPEN) * 60)), holes);
       if (run && run.wait <= WAIT * 1.5) return { t, holes: run.holes };
     }
@@ -322,7 +338,7 @@
         L = (S.days[d] = []);
       for (const r of o.days[d].slice(0, 120)) {
         if (!r || typeof r !== 'object' || !Array.isArray(r.k)) continue;
-        const t = whole(r.t, FIRST, LAST),
+        const t = num(r.t, FIRST, LAST),
           n = whole(r.n, 1, 4),
           k = r.k.filter(id => Number.isInteger(id)).slice(0, 18);
         if (t === null || n === null || !k.length) continue;

@@ -196,7 +196,7 @@
     GT.tell(`${big(whoOf(q).name)} looked out of the window and called it off.`, 'bad');
   }
   // How often somebody asks: about once in five days at a small club, and once in three at a famous one.
-  const chance = W => (GT.S.day < 4 || W.rep < 22 ? 0 : 0.2 + W.stars * 0.04 + W.rep / 500);
+  const chance = W => (!GT.isOpen('society') || GT.S.day < 4 || W.rep < 22 ? 0 : 0.2 + W.stars * 0.04 + W.rep / 500);
   GT.on('dayStart', () => {
     const W = GT.W,
       S = GT.S;

@@ -239,7 +239,7 @@
     B.today = [];
     for (const key of KEYS) {
       const p = B.of[key];
-      if (p ? S.day >= p.next : S.day - B.met >= 3 && !B.today.some(q => !B.of[q.key]) && WHO[key].open(W)) B.today.push({ key, at: GT.R.range(7.6, 13) });
+      if (p ? S.day >= p.next : GT.isOpen('pals') && S.day - B.met >= 3 && !B.today.some(q => !B.of[q.key]) && WHO[key].open(W)) B.today.push({ key, at: GT.R.range(7.6, 13) });
     }
     B.today.sort((a, b) => a.at - b.at);
     for (const q of B.today.slice(2)) if (B.of[q.key]) B.of[q.key].next = S.day + 1;

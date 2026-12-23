@@ -174,6 +174,11 @@
 
   /* ---------- grass ---------- */
   const keepers = W => W.staff.filter(s => s.kind === 'green').length;
+  // An open hole whose green no sprinkler reaches. One for each green is enough.
+  GT.dryGreen = W => {
+    const L = W.builds.filter(b => b.type === 'sprink');
+    return GT.openHoles(W).filter(h => !L.some(b => GT.dist(b.x + 0.5, b.y + 0.5, h.pin.x, h.pin.y) < GT.BUILDS.sprink.reach + 1)).sort((a, b) => (a.pin.y - b.pin.y))[0] || null;
+  };
   function grass(W, why) {
     const n = GT.openHoles(W).length,
       step = (key, text, more, how) => Object.assign({ key, text, why: `${why} ${more}` }, how);
@@ -183,8 +188,8 @@
       return step('cut', 'Let the greens grow a little', 'Cutting them this short wears them out.', { button: 'Back to normal', go: () => GT.setCut(GT.W, 1) });
     if (GT.airState(W).key === 'due' && !GT.aerateWhyNot(W))
       return afford(step('air', 'Aerate the greens', 'They are packed hard, and need holes in them to breathe.', { button: `Do it, ${m(GT.aerateCost(W))}`, cost: GT.aerateCost(W), go: () => GT.aerate(GT.W) }));
-    if (GT.dryness(W) > 0.45 && W.builds.filter(b => b.type === 'sprink').length < W.holes.length * 2)
-      return afford(step('sprink', 'Put in a sprinkler', 'The ground is dry. Sprinklers do most good beside the greens.', place('sprink')));
+    const dry = GT.dryness(W) > 0.45 && GT.dryGreen(W);
+    if (dry) return afford(step('sprink', `Put a sprinkler by hole ${number(W, dry)}`, 'The ground is dry, and nothing waters that green.', beside(W, 'sprink', dry)));
     const shed = W.builds.filter(b => b.type === 'shed').sort((a, b) => (b.lvl || 0) - (a.lvl || 0))[0];
     if (!shed) return afford(step('shed', 'Build a greenkeepers’ shed', 'Greenkeepers with a shed nearby work faster.', place('shed')));
     if (n >= 6 && !GT.canUpgrade(W, shed)) return afford(step('mower', `Upgrade to a ${lower(GT.BUILDS.shed.names[(shed.lvl || 0) + 1])}`, 'Better machines make every greenkeeper quicker.', upgrade(shed)));
@@ -218,15 +223,39 @@
     const h = GT.worstWait(W);
     return h && GT.waitLevel(GT.waitAt(h)) ? ` Hole ${number(W, h)} is the slowest, at about ${GT.waitText(GT.waitAt(h))}.` : '';
   };
-  const queues = (W, why) => (!W.staff.some(s => s.kind === 'marshal') && !GT.hireWhyNot('marshal') && GT.openHoles(W).length >= 4 ? Object.assign({ key: 'marshal', text: 'Hire a marshal', why: `${why} A marshal hurries slow groups along.` }, hire('marshal')) : buildHole(W, `${why} Another hole lets more groups out at once.`));
+  const queues = (W, why) => (!W.staff.some(s => s.kind === 'marshal') && !GT.hireWhyNot('marshal') && GT.openHoles(W).length >= 4 ? Object.assign({ key: 'marshal', text: 'Hire a marshal', why: `${why} A marshal hurries slow groups along.` }, hire('marshal')) : buildHole(W, `${why} Another hole lets more groups out at once.`) || calmer(W, why));
+  const calmer = (W, why) => ((W.gap || 0) < 2 ? { key: 'gap', text: 'Leave more time between groups', why: `${why} With ${GT.GAPS[(W.gap || 0) + 1].gap} minutes between tee times there are a few fewer golfers, and shorter queues.`, button: 'Do it', go: () => GT.setGap(GT.W, (GT.W.gap || 0) + 1) } : null);
   function fee(W, why) {
     const fair = Math.max(1, Math.round(GT.feeFair(W)));
     if (W.fee >= fair * 0.88 && W.fee <= fair * 1.12) return null;
     return { key: 'fee', text: W.fee > fair ? 'Bring the price down' : 'Put the price up', why: `${why} You charge ${m(W.fee)} a hole, and people think it is worth about ${m(fair)}.`, button: `Charge ${m(fair)}`, go: () => Object.assign(GT.W, { fee: fair, feeEnd: fair }) };
   }
-  // More than one for every two or three holes would not help: people are walking past the ones there are.
-  const plenty = (W, type) => W.builds.filter(b => b.type === type).length > GT.openHoles(W).length / 2.5 + 1;
-  const needs = (key, text, why, type) => (W, n) => (open(W, type) && !plenty(W, type) ? afford(Object.assign({ key, text, save: text.replace(/^(Build|Put out)/, 'Save up for'), why: why(n) }, place(type))) : null);
+  // The longest stretch of holes in a row with nowhere near the way for a want (food, toilet, rest), as {h: the hole in the middle of it, n: how many}.
+  GT.unserved = function (W, want) {
+    const L = GT.openHoles(W), B = W.builds.filter(b => (GT.BUILDS[b.type].need || []).includes(want) && !(b.type === 'club' && !b.lvl)).map(GT.door), D = (a, b) => GT.dist(a.x, a.y, b.x, b.y);
+    let best = null, from = 0;
+    L.forEach((h, i) => {
+      const b = L[i + 1] ? L[i + 1].tee : W.gate, near = B.some(p => D(h.pin, p) + D(p, b) - D(h.pin, b) < 16);
+      if (near) from = i + 1;
+      else if (!best || i - from + 1 > best.n) best = { n: i - from + 1, h: L[(from + i) >> 1] };
+    });
+    return best;
+  };
+  const WANT = { snack: ['food', 3], toilet: ['toilet', 3], bench: ['rest', 1] };
+  // Where the next one would do most good, or null when people already pass enough of them.
+  const wanting = (W, type) => {
+    const [want, most] = WANT[type], q = GT.unserved(W, want);
+    return q && (q.n > most || !has(W, type)) ? q : null;
+  };
+  GT.shortOf = (W, type) => !!wanting(W, type);
+  const beside = (W, type, h) => { const p = place(type), go = p.go; return Object.assign(p, { go: () => { look(h); GT.look(h.pin.x, h.pin.y, clamp(GT.view.z, 0.8, 1.2), 600); go(); } }); };
+  const needs = (key, text, why, type) => (W, n) => {
+    if (!open(W, type)) return null;
+    if (!WANT[type]) return has(W, type) ? null : afford(Object.assign({ key, text, save: text.replace(/^(Build|Put out)/, 'Save up for'), why: why(n) }, place(type)));
+    const q = wanting(W, type); if (!q) return null;
+    const by = has(W, type) ? ` after hole ${number(W, q.h)}` : '';
+    return afford(Object.assign({ key, text: text + by, save: text.replace(/^(Build|Put out)/, 'Save up for'), why: `${why(n)}${by ? ` There is nothing near the way for ${GT.plural(q.n, 'hole')} in a row there.` : ''}` }, beside(W, type, q.h)));
+  };
   const CURES = {
     'Holes with nothing to look at': (W, n) => {
       const h = least(W, q => q.rate.beauty);
@@ -250,10 +279,10 @@
     },
     'Waiting for the group in front': (W, n) => queues(W, `People grumbled about waiting ${times(n)}.${slowest(W)}`),
     'Being turned away because the course was full': (W, n) => buildHole(W, `The course was full, and people were turned away ${times(n)}.`),
-    'Being hungry with nowhere to eat': needs('snack', 'Build a snack bar', n => `People were hungry with nowhere to eat ${times(n)}. Halfway round is the best place.`, 'snack'),
-    'Being thirsty with nothing to drink': needs('snack', 'Build a snack bar', n => `People were thirsty with nothing to drink ${times(n)}. Halfway round is the best place.`, 'snack'),
-    'Needing a toilet and not finding one': needs('toilet', 'Build toilets', n => `People needed a toilet and could not find one ${times(n)}. Put them where the crowd is.`, 'toilet'),
-    'Tired legs and nowhere to sit': needs('bench', 'Put out a bench', n => `People had tired legs and nowhere to sit ${times(n)}. A tee is a good place for one.`, 'bench'),
+    'Being hungry with nowhere to eat': needs('snack', 'Build a snack bar', n => `People were hungry with nowhere to eat ${times(n)}.`, 'snack'),
+    'Being thirsty with nothing to drink': needs('snack', 'Build a snack bar', n => `People were thirsty with nothing to drink ${times(n)}.`, 'snack'),
+    'Needing a toilet and not finding one': needs('toilet', 'Build toilets', n => `People needed a toilet and could not find one ${times(n)}.`, 'toilet'),
+    'Tired legs and nowhere to sit': needs('bench', 'Put out a bench', n => `People had tired legs and nowhere to sit ${times(n)}.`, 'bench'),
     'Carrying a heavy bag': (W, n) => (has(W, 'trolley') ? null : needs('trolley', 'Build a trolley hire', k => `People grumbled about a heavy bag ${times(k)}.`, 'trolley')(W, n)),
     'Long walks between holes': (W, n) => (has(W, 'buggy') || !open(W, 'buggy') ? null : needs('buggy', 'Build a buggy shed', k => `People grumbled about long walks ${times(k)}. Buggies make them short.`, 'buggy')(W, n)),
     'No paths between the holes': (W, n) => Object.assign({ key: 'path', text: 'Lay some paths', why: `People wished for a path between the holes ${times(n)}. I can join each green to the next tee.` }, GT.pathsLeft(W).n ? { button: 'Join them up', go: () => GT.askPaths() } : paint(SURF.PATH)),
@@ -270,7 +299,7 @@
     hands = (W, kind) => W.staff.filter(s => s.kind === kind).length,
     turf = W => `${hands(W, 'green')}.${built(W, 'shed', 'sprink')}.${W.cut}.${W.healed || 0}`,
     shaped = W => `${W.holes.length}.${squares(W, [SURF.SAND, SURF.WATER])}`,
-    crowd = W => `${GT.openHoles(W).length}.${hands(W, 'marshal')}`;
+    crowd = W => `${GT.openHoles(W).length}.${hands(W, 'marshal')}.${W.gap || 0}`;
   const DONE = {
     'Holes with nothing to look at': green,
     'Dull holes': shaped,
@@ -419,7 +448,7 @@
       const off = W.fee / GT.feeFair(W);
       if (f && (off < 0.75 || off > 1.4)) add(Object.assign(f, { why: f.why.replace('The price is not right. ', '') }), 88);
     }
-    if (open(W, 'cabin') && !has(W, 'cabin') && W.holes.length >= 5 && GT.can(GT.buildCost('cabin', 0) * 1.6)) add(Object.assign({ key: 'cabin', text: 'Build a cabin', why: 'Guests stay a night, play on both days and eat at the club. They book weeks ahead, so you know what is coming.' }, place('cabin')), 48);
+    if (GT.isOpen('cabins') && open(W, 'cabin') && !has(W, 'cabin') && W.holes.length >= 5 && GT.can(GT.buildCost('cabin', 0) * 1.6)) add(Object.assign({ key: 'cabin', text: 'Build a cabin', why: 'Guests stay a night, play on both days and eat at the club. They book weeks ahead, so you know what is coming.' }, place('cabin')), 48);
     if (W.soc && W.soc.ask) {
       const o = GT.societyOffer(W, W.soc.ask);
       add(Object.assign({ key: 'society', text: `Answer ${GT.societyName(W.soc.ask)}`, why: `${o.text} That is ${m(o.sum)}. ${W.soc.ask.by <= S.day ? 'They need to know by this evening.' : 'They need to know by tomorrow evening.'}` }, tab('tees', 'See the offer')), 91);

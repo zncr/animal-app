@@ -402,7 +402,7 @@
   function spare(W) {
     if (now < roomAt) return room; roomAt = now + 1.5; const c = club(W); let coming = 0; for (const q of groups) if (q.state === 'arrive') coming++;
     if (coming > 3) return room = false;
-    const run = pickRun(W, { players: [0, 0, 0] }, c ? GT.door(c) : W.gate, 3); return room = !run || run.wait < 12;
+    const run = pickRun(W, { players: [0, 0, 0] }, c ? GT.door(c) : W.gate, 3); return room = !run || run.wait < (GT.gapOf ? GT.gapOf(W).spare : 12);
   }
 
   function desk(grp, W) {

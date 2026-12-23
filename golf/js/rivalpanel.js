@@ -106,7 +106,7 @@
   }
 
   V.events.title = () => 'Events';
-  V.events.tabs = [['main', 'Tournaments'], ['rivals', 'Rival clubs']];
+  V.events.tabs = () => [['main', 'Tournaments'], ...(GT.isOpen('rivals') ? [['rivals', 'Rival clubs']] : [])];
   V.events.rivals = function () {
     crests = [];
     const W = GT.W,

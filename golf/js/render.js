@@ -492,8 +492,8 @@
   }
 
   /* ---------- facts about the whole site, looked up while drawing ---------- */
-  const deepV = new Float32Array(VN * VN),
-    bridge = new Uint8Array(N * N);
+  const deepV = new Float32Array(VN * VN);
+  let bridge = new Uint8Array(N * N); // the path squares that stand over water
   let factsRev = -1,
     factsW = null;
   const isWater = (W, x, y) => GT.inside(x, y) && W.s[y * N + x] === SURF.WATER,
@@ -536,42 +536,8 @@
           if (x) near(k, k + VN - 1, 1.4);
         }
       }
-    // Which path squares are bridges: 1 the way runs along x, 2 along y, 3 a landing where a walkway turns.
-    bridge.fill(0);
-    const reach = (x, y, dx, dy) => {
-      for (let k = 1; k < 5; k++) {
-        if (isWater(W, x + dx * k, y + dy * k)) return true;
-        if (!isPath(W, x + dx * k, y + dy * k)) return false;
-      }
-      return false;
-    };
-    for (let i = 0; i < N * N; i++)
-      if (W.s[i] === SURF.PATH) {
-        const x = i % N,
-          y = (i / N) | 0;
-        if (reach(x, y, -1, 0) && reach(x, y, 1, 0)) bridge[i] = 2;
-        else if (reach(x, y, 0, -1) && reach(x, y, 0, 1)) bridge[i] = 1;
-      }
-    for (let i = 0; i < N * N; i++)
-      if (W.s[i] === SURF.PATH && !bridge[i]) {
-        const x = i % N,
-          y = (i / N) | 0;
-        let w = 0,
-          b = 0;
-        for (const [dx, dy] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ]) {
-          if (isWater(W, x + dx, y + dy)) w++;
-          else if (GT.inside(x + dx, y + dy) && bridge[(y + dy) * N + x + dx] > 0) b++;
-        }
-        if (w >= 2 && b) bridge[i] = 3;
-      }
+    bridge = GT.bridges(W).on;
   }
-  const DECK = 0.1; // how far a walkway stands above the water
-  const lift = (x, y) => (GT.inside(x, y) && bridge[GT.at(x, y)] ? DECK : 0);
   function kindAt(W, x, y) {
     x = clamp(x, 0, N - 1);
     y = clamp(y, 0, N - 1);
@@ -1208,114 +1174,293 @@
         }
     }
   }
-  // A wooden walkway: way 1 runs along x, 2 along y, 3 is a landing. Planks, posts in the water, and a rope between them where water lies beside.
-  function walkway(c, W, x, y, r) {
-    const way = bridge[y * N + x],
-      P = (a, b, h) => {
-        const X = x + a,
-          Y = y + b,
-          u = turnU(X, Y, r),
-          v = turnV(X, Y, r);
-        return [(u - v) * HX, (u + v) * HY - (level + h) * HZ];
-      };
-    let level = 0;
-    for (const [a, b] of [
-      [0, 0],
-      [1, 0],
-      [0, 1],
-      [1, 1],
-    ])
-      level = Math.max(level, W.h[(y + b) * VN + x + a]);
-    const wood = pal.settled === 2 ? mix('#c08a55', WHITE, 0.55) : art.rgb('#c9945c'),
-      dark = css(tone(wood, -0.5)),
-      q = (...p) => poly(c, p.flat()),
-      sides = [
-        [0, -1, [0, 0], [1, 0]],
-        [0, 1, [0, 1], [1, 1]],
-        [-1, 0, [0, 0], [0, 1]],
-        [1, 0, [1, 0], [1, 1]],
-      ],
-      ins = 0.1;
-    const wetSide = s => {
-        const X = x + s[0],
-          Y = y + s[1];
-        return isWater(W, X, Y);
-      },
-      in_ = v => ins + v * (1 - ins * 2),
-      lo = s => (way === 1 ? [s[0], in_(s[1])] : way === 2 ? [in_(s[0]), s[1]] : [in_(s[0]), in_(s[1])]),
-      open = sides.map(wetSide);
-    const A =
-        way === 3
-          ? { x0: open[2] ? ins : 0, x1: open[3] ? 1 - ins : 1, y0: open[0] ? ins : 0, y1: open[1] ? 1 - ins : 1 }
-          : way === 1
-            ? { x0: 0, x1: 1, y0: ins, y1: 1 - ins }
-            : { x0: ins, x1: 1 - ins, y0: 0, y1: 1 },
-      H = DECK;
-    // Its shadow on the water, the front edges, and the planks.
-    c.fillStyle = 'rgba(16,50,80,.3)';
-    q(
-      [P(A.x0, A.y0, -0.02), P(A.x1, A.y0, -0.02), P(A.x1, A.y1, -0.02), P(A.x0, A.y1, -0.02)].map(p => [p[0] + 7, p[1] + 5]).flat(),
-      'rgba(16,50,80,.3)',
-    );
-    const corners = [
-      [A.x0, A.y0],
-      [A.x1, A.y0],
-      [A.x1, A.y1],
-      [A.x0, A.y1],
-    ];
-    for (let e = 0; e < 4; e++) {
-      const a = corners[e],
-        b = corners[(e + 1) % 4],
-        p = P(a[0], a[1], H),
-        s = P(b[0], b[1], H);
-      if (p[0] <= s[0]) continue;
-      poly(c, [...p, ...s, s[0], s[1] + 5, p[0], p[1] + 5], dark);
+  /* ---------- bridges ---------- */
+  // Each land builds its own way. rail: how the sides are guarded.
+  const SPANS = {
+    park: { deck: '#c9945c', post: '#a8703e', rail: 'wood' },
+    mountain: { deck: '#b07c4c', post: '#80552f', rail: 'logs' },
+    desert: { deck: '#d9b27c', post: '#a9793f', rail: 'rope' },
+    links: { deck: '#c3bba6', post: '#a9a294', rail: 'stone' },
+  };
+  const spanInk = c => (pal.settled === 2 ? mix(c, WHITE, 0.5) : art.rgb(c));
+  // The points of a deck as seen from side r. side: -1 one edge, 1 the other, 0 the middle.
+  const spanAt = (p, side, half, up, r) => {
+    const x = p.x + p.nx * side * half,
+      y = p.y + p.ny * side * half,
+      u = turnU(x, y, r),
+      v = turnV(x, y, r);
+    return [(u - v) * HX, (u + v) * HY - (p.h + up) * HZ, u + v];
+  };
+  // Where the posts go: evenly along the deck, but none where another deck joins it.
+  function postsOf(D, all) {
+    if (D.posts) return D.posts;
+    const taken = (m, e) =>
+      all.some(o => o !== D && o.pts.some(z => Math.hypot(z.x - m.x - m.nx * e * D.half, z.y - m.y - m.ny * e * D.half) < o.half + (o.join || D.join ? 0.05 : -0.1)));
+    const a = D.dryA ? 0.2 : D.join ? D.half + 0.35 : 0.06,
+      b = D.len - (D.dryB ? 0.2 : 0.06),
+      n = Math.max(1, Math.round((b - a) / 1.05)),
+      out = [];
+    if (b - a > 0.3)
+      for (let k = 0; k <= n; k++) {
+        const s = a + ((b - a) * k) / n;
+        let i = 0;
+        while (i < D.pts.length - 1 && D.pts[i + 1].s < s) i++;
+        const p = D.pts[i],
+          q = D.pts[Math.min(D.pts.length - 1, i + 1)],
+          t = q.s > p.s ? (s - p.s) / (q.s - p.s) : 0,
+          m = { s };
+        for (const f of ['x', 'y', 'h', 'nx', 'ny']) m[f] = lerp(p[f], q[f], t);
+        out.push(m);
+      }
+    // shut[side]: no rail between this post and the one before, because another deck comes in there.
+    out.forEach((m, k) => {
+      const w = out[k - 1];
+      m.shut = [-1, 1].map(e => !!w && [0, 0.25, 0.5, 0.75, 1].some(t => taken({ x: lerp(w.x, m.x, t), y: lerp(w.y, m.y, t), nx: lerp(w.nx, m.nx, t), ny: lerp(w.ny, m.ny, t) }, e)));
+    });
+    return (D.posts = out);
+  }
+  // Everything but the rails: the shadow on the water, piles or stone arches, the footings on the banks, and the planks.
+  function drawSpan(c, D, r, look) {
+    const pts = D.pts,
+      stone = look.rail === 'stone',
+      wood = spanInk(look.deck),
+      post = spanInk(look.post),
+      dark = css(tone(post, -0.45)),
+      at = (p, side, up) => spanAt(p, side, D.half, up || 0, r),
+      wet = (p, side) => spanAt({ x: p.x, y: p.y, nx: p.nx, ny: p.ny, h: D.water }, side, D.half, 0, r),
+      flat = L => L.flatMap(p => [p[0], p[1]]),
+      over = p => p.s > (D.dryA ? 0.5 : 0) && p.s < D.len - (D.dryB ? 0.5 : 0),
+      W = GT.W;
+    // Which edge is nearer to us.
+    const m = pts[pts.length >> 1],
+      near = at(m, 1)[2] > at(m, -1)[2] ? 1 : -1;
+    const wetPts = pts.filter(over);
+    if (wetPts.length > 1) {
+      const up = p => 4 + (p.h - D.water) * 14,
+        sh = [...wetPts.map(p => { const q = wet(p, -1); return [q[0] + up(p), q[1] + up(p) * 0.6]; }), ...wetPts.slice().reverse().map(p => { const q = wet(p, 1); return [q[0] + up(p), q[1] + up(p) * 0.6]; })];
+      poly(c, flat(sh), 'rgba(14,44,76,.34)');
     }
-    poly(
-      c,
-      corners.flatMap(a => P(a[0], a[1], H)),
-      css(wood),
-    );
-    const n = 6,
-      along = way !== 2;
-    for (let k = 0; k < n; k++) {
-      const t0 = along ? lerp(A.x0, A.x1, k / n) : lerp(A.y0, A.y1, k / n),
-        t1 = along ? lerp(A.x0, A.x1, (k + 1) / n) : lerp(A.y0, A.y1, (k + 1) / n),
-        z = hash(x * 7 + k, y, 21),
-        a = along
-          ? [P(t0, A.y0, H), P(t1, A.y0, H), P(t1, A.y1, H), P(t0, A.y1, H)]
-          : [P(A.x0, t0, H), P(A.x1, t0, H), P(A.x1, t1, H), P(A.x0, t1, H)];
-      poly(c, a.flat(), css(tone(wood, (z - 0.4) * 0.34)));
-      line(c, along ? [...a[0], ...a[3]] : [...a[0], ...a[1]], 0.9, css(tone(wood, -0.42), 0.7));
+    // Footings of cut stone where it meets the bank.
+    for (const [dry, p, q] of [
+      [D.dryA, pts[0], pts[Math.min(pts.length - 1, 3)]],
+      [D.dryB, pts[pts.length - 1], pts[Math.max(0, pts.length - 4)]],
+    ]) {
+      if (!dry || GT.surfAt(W, p.x, p.y) === SURF.GREEN) continue;
+      const e = 1 + 0.14 / D.half,
+        a = [spanAt(p, -e, D.half, -0.02, r), spanAt(p, e, D.half, -0.02, r), spanAt(q, e, D.half, -0.03, r), spanAt(q, -e, D.half, -0.03, r)],
+        grey = spanInk('#b4b0a2'),
+        k = a.map((_, i) => i).sort((i, j) => a[j][1] - a[i][1])[0];
+      for (const i of [k, (k + 3) % 4]) {
+        const A = a[i],
+          B = a[(i + 1) % 4];
+        poly(c, [A[0], A[1], B[0], B[1], B[0], B[1] + 7, A[0], A[1] + 7], css(tone(grey, i === k ? -0.34 : -0.2)));
+      }
+      poly(c, flat(a), css(grey));
+      line(c, [...a[0].slice(0, 2), ...a[1].slice(0, 2)], 1, css(tone(grey, 0.3)));
     }
-    // Rope and posts, those at the back first.
-    sides
-      .map((s, k) => ({
-        s,
-        k,
-        d: turnU(x + (s[2][0] + s[3][0]) / 2, y + (s[2][1] + s[3][1]) / 2, r) + turnV(x + (s[2][0] + s[3][0]) / 2, y + (s[2][1] + s[3][1]) / 2, r),
-      }))
-      .sort((a, b) => a.d - b.d)
-      .forEach(({ s, k }) => {
-        if (!open[k] || (way === 1 && k > 1) || (way === 2 && k < 2)) return;
-        const a = lo(s[2]),
-          b = lo(s[3]),
-          pa = P(a[0], a[1], H),
-          pb = P(b[0], b[1], H),
-          R = 13;
-        c.lineCap = 'round';
-        c.strokeStyle = css(tone('#f0dfb4', -0.1));
-        c.lineWidth = 1.5;
-        c.beginPath();
-        c.moveTo(pa[0], pa[1] - R + 1);
-        c.quadraticCurveTo((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2 - R + 6, pb[0], pb[1] - R + 1);
-        c.stroke();
-        for (const p of [pa, pb]) {
-          line(c, [p[0], p[1] + 7, p[0], p[1] - R], 3.4, dark);
-          line(c, [p[0] - 0.5, p[1] + 6, p[0] - 0.5, p[1] - R], 2, css(tone(wood, 0.12)));
-          oval(c, p[0] - 0.2, p[1] - R - 0.4, 1.9, 1.2, pal.settled ? '#ffffff' : css(tone(wood, 0.4)));
+    // The side towards us: a beam on piles, or a wall with arches in it.
+    const side = pts.map(p => at(p, near)),
+      foot = pts.map(p => wet(p, near));
+    if (stone) {
+      const n = Math.max(1, Math.round(D.len / 3.4)),
+        span = D.len / n,
+        body = new Path2D(),
+        deep = i => Math.max(side[i][1] + 6, foot[i][1] + 1);
+      side.forEach((p, i) => (i ? body.lineTo(p[0], p[1]) : body.moveTo(p[0], p[1])));
+      for (let i = side.length - 1; i >= 0; i--) body.lineTo(foot[i][0], over(pts[i]) ? deep(i) : side[i][1] + 7);
+      body.closePath();
+      const eye = new Path2D();
+      for (let k = 0; k < n; k++) {
+        const L = pts.map((p, i) => [p, i]).filter(([p]) => p.s > (k + 0.17) * span && p.s < (k + 0.83) * span && over(p));
+        if (L.length < 4) continue;
+        const s0 = L[0][0].s,
+          s1 = L[L.length - 1][0].s;
+        L.forEach(([p, i], j) => {
+          const t = (p.s - s0) / (s1 - s0),
+            y = lerp(deep(i), side[i][1] + 6.5, Math.sin(Math.PI * clamp(t, 0, 1)) ** 0.6);
+          j ? eye.lineTo(foot[i][0], y) : eye.moveTo(foot[i][0], deep(i));
+          if (j === L.length - 1) eye.lineTo(foot[i][0], deep(i));
+        });
+        eye.closePath();
+      }
+      c.fillStyle = css(tone(post, -0.2));
+      c.fill(body);
+      c.save();
+      c.clip(body);
+      for (let i = 2; i < side.length; i += 2)
+        for (let k = 0; k < 4; k++) {
+          const o = (k % 2) * 3;
+          line(c, [side[i][0] + o, side[i][1] + 4 + k * 5, side[i][0] + o, side[i][1] + 8 + k * 5], 0.8, css(tone(post, -0.42), 0.55));
         }
-      });
+      c.fillStyle = 'rgb(18,62,96)';
+      c.globalAlpha = 0.86;
+      c.fill(eye);
+      c.globalAlpha = 1;
+      c.strokeStyle = css(tone(post, 0.22));
+      c.lineWidth = 2;
+      c.stroke(eye);
+      c.restore();
+    } else {
+      const posts = postsOf(D, GT.bridges(W).decks);
+      for (const e of [-near, near])
+        for (const p of posts) {
+          if (!over(p)) continue;
+          const a = at(p, e * 0.94),
+            b = spanAt({ x: p.x, y: p.y, nx: p.nx, ny: p.ny, h: D.water }, e * 0.94, D.half, 0, r);
+          line(c, [a[0], a[1] + 2, b[0], b[1] + 3], look.rail === 'logs' ? 5 : 4, dark);
+          line(c, [a[0] - 0.7, a[1] + 2, b[0] - 0.7, b[1] + 2], 1.6, css(tone(post, 0.05)));
+          c.strokeStyle = 'rgba(255,255,255,.55)';
+          c.lineWidth = 1;
+          c.beginPath();
+          c.ellipse(b[0], b[1] + 3, 5, 2.2, 0, 0, TAU);
+          c.stroke();
+        }
+      const beam = [...side.map(p => [p[0], p[1]]), ...side.slice().reverse().map(p => [p[0], p[1] + 6.5])];
+      poly(c, flat(beam), css(tone(post, -0.3)));
+      line(c, flat(side.map(p => [p[0], p[1] + 6])), 1, css(tone(post, -0.6), 0.8));
+    }
+    // An end that stops over the water shows its edge.
+    for (const [dry, p, o] of [
+      [D.dryA || D.join, pts[0], pts[1]],
+      [D.dryB, pts[pts.length - 1], pts[pts.length - 2]],
+    ]) {
+      const a = at(p, -1),
+        b = at(p, 1);
+      if (!dry && a[2] + b[2] > at(o, -1)[2] + at(o, 1)[2]) poly(c, [a[0], a[1], b[0], b[1], b[0], b[1] + 6.5, a[0], a[1] + 6.5], css(tone(post, -0.42)));
+    }
+    // The way across: planks, or worn flags of stone.
+    poly(c, flat([...pts.map(p => at(p, -1)), ...pts.slice().reverse().map(p => at(p, 1))]), css(wood));
+    const n = Math.max(3, Math.round(D.len / (stone ? 0.3 : 0.165))),
+      along = s => {
+        let i = 0;
+        while (i < pts.length - 2 && pts[i + 1].s < s) i++;
+        const p = pts[i],
+          q = pts[i + 1],
+          t = (s - p.s) / (q.s - p.s || 1);
+        return { x: lerp(p.x, q.x, t), y: lerp(p.y, q.y, t), h: lerp(p.h, q.h, t), nx: lerp(p.nx, q.nx, t), ny: lerp(p.ny, q.ny, t) };
+      },
+      key = Math.round(pts[0].x * 4 + pts[0].y * 28);
+    let was = along(0);
+    for (let k = 0; k < n; k++) {
+      const p = was,
+        q = along(((k + 1) / n) * D.len),
+        z = hash(key, k, 21),
+        rows = stone ? 2 : 1;
+      for (let j = 0; j < rows; j++) {
+        const e0 = -1 + ((2 * j) / rows) + (j ? (z - 0.5) * 0.5 : 0),
+          e1 = j + 1 < rows ? (z - 0.5) * 0.5 : 1;
+        poly(c, flat([at(p, e0), at(p, e1), at(q, e1), at(q, e0)]), css(tone(wood, (hash(key + j * 9, k, 22) - 0.42) * (stone ? 0.24 : 0.32))));
+        if (j) line(c, flat([at(p, e0), at(q, e0)]), 0.8, css(tone(wood, -0.4), 0.55));
+      }
+      line(c, flat([at(p, -1), at(p, 1)]), stone ? 0.8 : 0.9, css(tone(wood, -0.45), stone ? 0.5 : 0.7));
+      was = q;
+    }
+    for (const e of [-1, 1]) line(c, flat(pts.map(p => at(p, e * 0.965))), stone ? 1 : 2, css(tone(wood, e === near ? 0.16 : -0.2)));
+    if (pal.settled) {
+      c.globalAlpha = pal.settled === 2 ? 0.55 : 0.25;
+      poly(c, flat([...pts.map(p => at(p, -0.9)), ...pts.slice().reverse().map(p => at(p, 0.9))]), WHITE);
+      c.globalAlpha = 1;
+    }
+  }
+  const spanKeys = new WeakMap();
+  function drawSpans(W) {
+    const G = GT.bridges(W);
+    if (!G.decks.length) return;
+    const look = SPANS[W.biome] || SPANS.park;
+    // The furthest first, and a branch before the deck it joins.
+    const L = G.decks.map(D => { const m = D.pts[D.pts.length >> 1]; return { D, d: turnU(m.x, m.y, vw.r) + turnV(m.x, m.y, vw.r) - (D.join ? 500 : 0) }; }).sort((a, b) => a.d - b.d);
+    for (const { D } of L) {
+      let box = D['box' + vw.r];
+      if (!box) {
+        box = [1e9, 1e9, -1e9, -1e9];
+        for (const p of D.pts)
+          for (const e of [-1, 1])
+            for (const h of [p.h, D.water]) {
+              const q = spanAt({ x: p.x, y: p.y, nx: p.nx, ny: p.ny, h }, e, D.half, 0, vw.r);
+              box = [Math.min(box[0], q[0] - 16), Math.min(box[1], q[1] - 12), Math.max(box[2], q[0] + 34), Math.max(box[3], q[1] + 30)];
+            }
+        D['box' + vw.r] = box;
+      }
+      if (box[2] < camX - vw.w / 2 / vw.z || box[0] > camX + vw.w / 2 / vw.z || box[3] < camY - vw.h / 2 / vw.z || box[1] > camY + vw.h / 2 / vw.z) continue;
+      let key = spanKeys.get(D);
+      if (!key) spanKeys.set(D, (key = D.pts.filter((p, i) => i % 3 === 0 || i === D.pts.length - 1).map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.h.toFixed(2)}`).join(' ') + D.half.toFixed(2) + D.water.toFixed(2)));
+      let st = step;
+      while (st > 0 && (box[2] - box[0]) * (box[3] - box[1]) * art.STEPS[st] ** 2 > 3e6) st--;
+      const e = art.sprite(`span${W.biome}${vw.r}|${key}|${palKey}`, box, st, c => drawSpan(c, D, vw.r, look));
+      ctx.drawImage(e.img, e.x, e.y, e.w, e.h);
+    }
+  }
+  // One length of rail between two posts, drawn among the people so that they pass behind the near side and in front of the far one.
+  function drawRail(q) {
+    const c = ctx,
+      { a, b, look, first } = q,
+      post = spanInk(look.post),
+      dark = css(tone(post, -0.5)),
+      lite = css(tone(post, 0.18)),
+      stake = p => {
+        const R = look.rail === 'logs' ? 15 : 14;
+        line(c, [p[0], p[1] + 2, p[0], p[1] - R], look.rail === 'logs' ? 4.6 : 3.6, dark);
+        line(c, [p[0] - 0.6, p[1] + 1, p[0] - 0.6, p[1] - R + 0.4], look.rail === 'logs' ? 2.6 : 2, lite);
+        oval(c, p[0] - 0.2, p[1] - R - 0.4, look.rail === 'logs' ? 2.6 : 2.1, 1.4, pal.settled ? '#ffffff' : css(tone(post, 0.4)));
+      };
+    if (look.rail === 'stone') {
+      const H = 9,
+        T = 3.2;
+      poly(c, [a[0], a[1], b[0], b[1], b[0], b[1] - H, a[0], a[1] - H], css(tone(post, a[0] < b[0] === a[1] < b[1] ? -0.12 : -0.26)));
+      const n = 3;
+      for (let k = 1; k < n; k++) line(c, [lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n) - 1.5, lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n) - H / 2], 0.8, css(tone(post, -0.42), 0.6));
+      line(c, [a[0], a[1] - H / 2, b[0], b[1] - H / 2], 0.8, css(tone(post, -0.42), 0.6));
+      line(c, [a[0], a[1] - H, b[0], b[1] - H], T, pal.settled ? '#ffffff' : css(tone(post, 0.24)));
+      return;
+    }
+    const back = a[2] < b[2] ? a : b,
+      fore = back === a ? b : a;
+    if (first || q.solo) stake(back);
+    if (look.rail === 'rope') {
+      c.lineCap = 'round';
+      for (const [dy, w] of [[-12, 1.7], [-6, 1.3]]) {
+        c.strokeStyle = css(tone('#f0dfb4', -0.12));
+        c.lineWidth = w;
+        c.beginPath();
+        c.moveTo(a[0], a[1] + dy);
+        c.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + dy + 5, b[0], b[1] + dy);
+        c.stroke();
+      }
+    } else {
+      const fat = look.rail === 'logs' ? 3.6 : 2.6;
+      line(c, [a[0], a[1] - 6.4, b[0], b[1] - 6.4], fat - 0.8, dark);
+      line(c, [a[0], a[1] - 6.9, b[0], b[1] - 6.9], fat - 1.8, lite);
+      line(c, [a[0], a[1] - 12.6, b[0], b[1] - 12.6], fat + 0.6, dark);
+      line(c, [a[0], a[1] - 13.3, b[0], b[1] - 13.3], fat - 0.9, pal.settled ? '#ffffff' : css(tone(post, 0.34)));
+    }
+    stake(fore);
+  }
+  function addRails(W) {
+    const G = GT.bridges(W),
+      look = SPANS[W.biome] || SPANS.park;
+    for (const D of G.decks) {
+      const P = postsOf(D, G.decks);
+      for (const [i, e] of [-1, 1].entries())
+        for (let k = 1; k < P.length; k++) {
+          if (P[k].shut[i]) continue;
+          const a = spanAt(P[k - 1], e * 0.94, D.half, 0, vw.r),
+            b = spanAt(P[k], e * 0.94, D.half, 0, vw.r),
+            x = (a[0] + b[0]) / 2,
+            y = (a[1] + b[1]) / 2;
+          if (!inSight(x, y, 60)) continue;
+          // The post at the back of this length was drawn with the length behind it, unless there is none.
+          const up = a[2] < b[2],
+            prev = up ? k < 2 || P[k - 1].shut[i] : k > P.length - 2 || P[k + 1].shut[i];
+          live.push({ x, y, d: (a[2] + b[2]) / 2 + (look.rail === 'stone' ? 0.03 : 0.05), a, b, look, first: prev, draw: drawRail });
+        }
+      // Across the end of one that goes nowhere.
+      if (!D.dryB && P.length > 1 && !P[P.length - 1].shut[0] && !P[P.length - 1].shut[1]) {
+        const p = P[P.length - 1],
+          a = spanAt(p, -0.94, D.half, 0, vw.r),
+          b = spanAt(p, 0.94, D.half, 0, vw.r);
+        if (inSight(a[0], a[1], 60)) live.push({ x: a[0], y: a[1], d: (a[2] + b[2]) / 2 + 0.04, a, b, look, first: true, draw: drawRail });
+      }
+    }
   }
 
   /* ---------- pieces of land, kept as bitmaps ---------- */
@@ -1454,7 +1599,6 @@
           const kind = W.s[k] === SURF.FLOOR ? -1 : kinds[(j + 2) * CM + i + 2];
           if (kind >= 0) strew(c, W, i, j, kind);
         }
-        if (bridge[k]) walkway(c, W, x, y, r);
         fence(c, W, x, y, r);
       }
     };
@@ -2547,11 +2691,12 @@
   const inSight = (x, y, m) =>
     x > camX - vw.w / 2 / vw.z - m && x < camX + vw.w / 2 / vw.z + m && y > camY - vw.h / 2 / vw.z - m && y < camY + vw.h / 2 / vw.z + m + 60;
   function place(p) {
-    const x = clamp(p.x, 0, N),
-      y = clamp(p.y, 0, N),
+    const deck = p.fly ? null : GT.onDeck(GT.W, clamp(p.x, 0, N), clamp(p.y, 0, N)), // on a bridge, they keep to it
+      x = deck ? deck.x : clamp(p.x, 0, N),
+      y = deck ? deck.y : clamp(p.y, 0, N),
       u = turnU(x, y, vw.r),
       v = turnV(x, y, vw.r),
-      h = ground(x, y) + (p.up || 0) + lift(x, y);
+      h = (deck ? deck.h : ground(x, y)) + (p.up || 0);
     return { u, v, h, x: (u - v) * HX, y: (u + v) * HY - h * HZ, d: u + v + 0.02 };
   }
   function drawPersonItem(q) {
@@ -2691,8 +2836,9 @@
       if (q) q.d -= 0.02;
     };
     const ball = b => {
-      const q = place({ x: b.x, y: b.y }),
-        h = b.h === undefined ? q.h : b.h,
+      const fly = b.h !== undefined && b.h - ground(b.x, b.y) > 0.25,
+        q = place({ x: b.x, y: b.y, fly }),
+        h = b.h === undefined ? q.h : fly ? b.h : Math.max(b.h, q.h),
         y = q.y - (h - q.h) * HZ,
         r = ballSize();
       if (!inSight(q.x, y, 80) && !inSight(q.x, q.y, 80)) return;
@@ -2731,6 +2877,7 @@
     }
     for (const b of GT.beasts || []) add(b, drawBeastItem, null, b.kind === 'deer' ? 11 : 7, b.kind === 'deer' ? 34 : 14);
     for (const m of W.mess || []) add(m, drawMessItem, null, 0.01, 0.01);
+    addRails(W);
     live.sort((a, b) => a.d - b.d);
     return shade;
   }
@@ -2938,7 +3085,7 @@
     }
     if (GT.heat === 'height') return [LAND, clamp((GT.heightAt(W, x + 0.5, y + 0.5) - heat.low) / heat.span, 0, 0.999)];
     if (GT.heat === 'view') {
-      if (!GT.viewAt || W.s[i] === SURF.WATER) return null; // water is left to be seen: it is what makes the rest pretty
+      if (!GT.viewAt || W.s[i] === SURF.WATER || bridge[i]) return null; // water is left to be seen: it is what makes the rest pretty
       const v = GT.viewAt(W, x + 0.5, y + 0.5);
       return [GT.VIEWS, GT.viewPart(v)];
     }
@@ -3902,6 +4049,7 @@
       if (p) p.used = landClock;
       if (p && p.live) drawWater(p, i);
     });
+    drawSpans(W);
     drawPuddles(W);
     drawGreens(W);
     drawMown(W, dt);

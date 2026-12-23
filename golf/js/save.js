@@ -102,6 +102,7 @@
   }
   function packSite(W) {
     const o = plain(W, LAND); o.land = packLand(W);
+    o.spans = 1;                                                       // its bridges all reach the bank
     o.holes = W.holes.map(h => { const q = plain(h, HOLE); if (h.rate && !h.stale) q.rate = plain(h.rate); return q; });     // marks are kept: judging 18 holes again takes a moment
     return o;
   }
@@ -163,7 +164,7 @@
       stats: Object.assign({ visitors: 0, rounds: 0, days: 0 }, isObj(o.stats) ? o.stats : {}), log: list(o.log), nextId: whole(o.nextId, 1, 1) });
     delete W.land; const g = spot(o.gate); W.gate = g ? { x: g.x, y: typeof o.gate.y === 'number' ? GT.clamp(Math.floor(g.y), 12, N - 1) : N - 1 } : { x: 40, y: N - 1 };
     W.nextId = Math.max(W.nextId, topId(o.builds) + 1, topId(o.holes) + 1);
-    W.holes = []; placeBuilds(W, list(o.builds));
+    W.holes = []; placeBuilds(W, list(o.builds)); if (o.mend) { try { GT.mendBridges(W); } catch (e) { /* they can be put right by hand */ } } delete W.mend; delete W.spans;
     for (const h of list(o.holes).filter(isObj).slice(0, GT.MAX_HOLES)) {
       const q = goodHole(h, W); if (!q) continue; GT.freshen(W, q);
       const r = h.rate; if (isObj(r) && Array.isArray(r.avg) && Array.isArray(r.notes) && ['tough', 'beauty', 'interest', 'fun'].every(k => typeof r[k] === 'number')) { q.rate = r; q.stale = false; }
@@ -190,7 +191,7 @@
       });
       for (const q of o.sites) {
         const bytes = typeof q.land === 'string' && opened(from64(q.land)); if (!bytes) throw new Error(BROKEN);
-        S.sites.push(goodSite(plain(q), codeLand(coder(bytes), blank())));
+        S.sites.push(goodSite(Object.assign(plain(q), q.spans === 1 ? null : { mend: 1 }), codeLand(coder(bytes), blank())));
       }
     } catch (e) { throw e.message === BROKEN ? e : Object.assign(new Error(BROKEN), { cause: e }); }
     return S;

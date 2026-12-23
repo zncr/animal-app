@@ -75,6 +75,7 @@ const guest = o =>
 test('when the tee times run out the player is told, and more holes are the cure', () => {
   const W = course(3);
   W.rep = 90;
+  for (const h of W.holes) h.rate.interest = 6; // holes worth queueing for
   W.stars = 4;
   const line = () => GT.demandWhy(W).find(q => /no tee time left/.test(q.text));
   assert.equal(line(), undefined);
@@ -91,6 +92,31 @@ test('when the tee times run out the player is told, and more holes are the cure
   assert.ok(!/advertising/.test(q.text));
   W.ads = 3;
   assert.match(line().text, /advertising cannot help/);
+});
+
+test('dull holes keep people away, and the player is told which and what to do', () => {
+  const W = course(4),
+    set = L => W.holes.forEach((h, k) => ((h.rate = { ...h.rate, interest: L[k] }), W.rev++)),
+    line = () => GT.demandWhy(W).find(q => /dull/.test(q.text));
+  set([6, 6, 6, 6]);
+  const good = GT.demand(W).golf;
+  assert.equal(line(), undefined);
+  assert.equal(GT.dullHoles(W).n, 0);
+  assert.equal(GT.dullHoles(W).share, 0);
+  set([6, 6, 6, 3.4]);
+  const one = GT.demand(W).golf;
+  assert.ok(line().text.startsWith(W.holes[3].name + ' is dull'), line().text);
+  set([6, 6, 3.6, 3.2]);
+  assert.match(line().text, /^2 of your 4 holes are dull/);
+  assert.ok(line().text.endsWith(`Start with ${W.holes[3].name}.`), line().text);
+  set([3.6, 3.6, 3.6, 3.6]);
+  const dull = GT.demand(W).golf;
+  assert.match(line().text, /^All your holes are dull.*Bends, bunkers, water or trees would help/);
+  assert.ok(!line().up);
+  set([0, 0, 0, 0]);
+  const worst = GT.demand(W).golf;
+  assert.ok(good > one && one > dull && dull > worst, [good, one, dull, worst].map(Math.round).join());
+  assert.ok(dull < good * 0.55 && worst > good * 0.35, 'dull ' + (dull / good).toFixed(2) + ' worst ' + (worst / good).toFixed(2));
 });
 
 test('better holes, greener grass, more stars and a better name are worth a higher fee', () => {

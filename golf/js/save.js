@@ -151,7 +151,7 @@
     }
     for (let i = 0; i < N * N; i++) if (W.s[i] === SURF.FLOOR && !taken[i]) W.s[i] = GT.BIOMES[W.biome].native;
     GT.reindex(W); if (W.builds.some(b => b.type === 'club')) return;
-    const x = GT.clamp(Math.floor(W.gate.x) - 2, 0, N - 5), y = N - 9; W.builds = W.builds.filter(b => { const [w, d] = GT.footprint(b); return b.x >= x + 5 || b.x + w <= x || b.y >= y + 4 || b.y + d <= y; });
+    const x = GT.clamp(Math.floor(W.gate.x) - 2, 0, N - 5), y = W.gate.y - 8; W.builds = W.builds.filter(b => { const [w, d] = GT.footprint(b); return b.x >= x + 5 || b.x + w <= x || b.y >= y + 4 || b.y + d <= y; });
     GT.reindex(W); GT.addBuild(W, 'club', x, y, 0).free = true;
   }
   const topId = L => list(L).reduce((a, b) => Math.max(a, whole(b.id, 0, 0)), 0);
@@ -161,7 +161,7 @@
     const W = Object.assign({}, o, land, { own, biome, id: String(o.id || GT.uid()), name: GT.cleanName(o.name, 28) || GT.BIOMES[biome].name, seed: whole(o.seed, 1, 0), made: whole(o.made, 0, 0),
       staff: list(o.staff).filter(isObj).map(goodStaff), shop: goodShop(o.shop), members: list(o.members), rep: num(o.rep, 20, 0, 100), stars: whole(o.stars, 1, 1, 5), fee: num(o.fee, 7, 0, 1e5), feeEnd: maybe(o.feeEnd, 0, 1e5), offCut: num(o.offCut, 0, 0, 0.6), lesson: num(o.lesson, 1, 0.5, 2), cut: whole(o.cut, 1, 0, 2), tined: maybe(o.tined, -1e6, 1e6), healed: maybe(o.healed, -1e6, 1e6), food: num(o.food, 1, 0, 10), dues: num(o.dues, 600, 0, 1e7), ads: whole(o.ads, 0, 0, 20),
       stats: Object.assign({ visitors: 0, rounds: 0, days: 0 }, isObj(o.stats) ? o.stats : {}), log: list(o.log), nextId: whole(o.nextId, 1, 1) });
-    delete W.land; const g = spot(o.gate); W.gate = g ? { x: g.x, y: N - 1 } : { x: 40, y: N - 1 };
+    delete W.land; const g = spot(o.gate); W.gate = g ? { x: g.x, y: typeof o.gate.y === 'number' ? GT.clamp(Math.floor(g.y), 12, N - 1) : N - 1 } : { x: 40, y: N - 1 };
     W.nextId = Math.max(W.nextId, topId(o.builds) + 1, topId(o.holes) + 1);
     W.holes = []; placeBuilds(W, list(o.builds));
     for (const h of list(o.holes).filter(isObj).slice(0, GT.MAX_HOLES)) {
@@ -240,7 +240,8 @@
     const middle = p => ({ x: GT.clamp(p.x, 0.5, N - 0.5), y: GT.clamp(p.y, 0.5, N - 0.5) });
     const holes = C.holes.slice(0, GT.MAX_HOLES).map((h, i) => ({ id: i + 1, name: h.name, tee: middle(h.tee), pin: middle(h.pin), bends: h.bends, open: h.open }));
     const builds = C.builds.filter(b => b.type).map((b, i) => Object.assign(b, { id: i + 100 }));
-    const W = goodSite({ biome: C.biome, seed: C.seed, name: C.name, gate: { x: GT.clamp(C.gate, 3, N - 4), y: N - 1 }, holes, builds, id: GT.uid(), made: GT.S ? GT.S.day : 0 }, { own: C.own, h: C.h, s: C.s, o: C.o, g: C.g });
+    const hut = builds.find(b => b.type === 'club');           // the gate is always eight squares in front of the clubhouse
+    const W = goodSite({ biome: C.biome, seed: C.seed, name: C.name, gate: { x: GT.clamp(C.gate, 3, N - 4), y: hut ? hut.y + 8 : N - 1 }, holes, builds, id: GT.uid(), made: GT.S ? GT.S.day : 0 }, { own: C.own, h: C.h, s: C.s, o: C.o, g: C.g });
     for (let i = 0; i < N * N; i++) if (W.s[i] === SURF.WATER && W.o[i] !== OBJ.REEDS) W.o[i] = 0;
     if (C.club) Object.defineProperty(W, 'club', { value: goodClub(C.club) });                                                                    // the look of the club it came from, for a new game to copy; not part of the course
     return W;

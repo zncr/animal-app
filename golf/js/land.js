@@ -34,7 +34,9 @@
     return (x, y, size, n) => { let s = 0, a = 1, t = 0; for (let k = 0; k < (n || 3); k++) { s += one(x / size + k * 37, y / size + k * 91) * a; t += a; a *= 0.5; size *= 0.5; } return s / t; };
   }
 
-  GT.makeSite = function (biome, seed, name) {
+  // start: which plots the club begins with, as {x, y} of the back left one of the six. Left out, it is by the front edge.
+  // The land itself is the same wherever the club starts, apart from a clearing round the shed.
+  GT.makeSite = function (biome, seed, name, start) {
     const B = GT.BIOMES[biome], r = GT.rng(seed * 7919 + GT.hash(biome)), nz = noise(r.int(1, 1e9)), nz2 = noise(r.int(1, 1e9)), nz3 = noise(r.int(1, 1e9));
     const W = {
       id: Math.floor(r() * 1e9).toString(36), name: name || B.name, biome, seed, made: GT.S ? GT.S.day : 0,
@@ -86,14 +88,47 @@
       if (c > 0.12) grow *= 0.12;
       if (r.chance(grow)) W.o[i] = biome === 'desert' && near ? (r.chance(0.6) ? OBJ.PALM : OBJ.REEDS) : near && biome !== 'links' && r.chance(0.5) ? OBJ.REEDS : r.pick(B.trees);
     }
+    if (start) moveIn(W, start);
     // The way in: a short path from the gate to an old shed that calls itself a clubhouse.
-    const cx = gx - 2, cy = N - 9; for (let y = cy - 1; y < cy + 5; y++) for (let x = cx - 1; x < cx + 6; x++) { const i = y * N + x; W.o[i] = 0; if (W.s[i] === SURF.WATER) W.s[i] = B.native; }
+    const cx = W.gate.x - 2, cy = W.gate.y - 8; for (let y = cy - 1; y < cy + 5; y++) for (let x = cx - 1; x < cx + 6; x++) { const i = y * N + x; W.o[i] = 0; if (W.s[i] === SURF.WATER) W.s[i] = B.native; }
     level(W, cx, cy, 5, 4);
-    for (let y = cy + 4; y < N; y++) for (let x = gx; x < gx + 2; x++) { W.s[y * N + x] = SURF.PATH; W.o[y * N + x] = 0; }
+    for (let y = cy + 4; y <= W.gate.y; y++) for (let x = W.gate.x; x < W.gate.x + 2; x++) { W.s[y * N + x] = SURF.PATH; W.o[y * N + x] = 0; }
     GT.reindex(W);
-    const b = GT.addBuild(W, 'club', cx, cy, 0); b.free = true;
+    const b = GT.addBuild(W, 'club', cx, cy, 0); b.free = true; if (W.gate.y < N - 1) lane(W);
     return W;
   };
+  // Take up a different six plots: three across and two deep, with the gate in the middle of the near side.
+  function moveIn(W, at) {
+    const px = GT.clamp(at.x | 0, 0, PLOTS - 3), py = GT.clamp(at.y | 0, 0, PLOTS - 2), r = GT.rng(W.seed * 31 + px * 7 + py);
+    W.own.fill(0); for (let y = py; y < py + 2; y++) for (let x = px; x < px + 3; x++) W.own[y * PLOTS + x] = 1;
+    const gx = px * PLOT + 24, gy = (py + 2) * PLOT, home = (x, y) => GT.clamp(1 - Math.hypot((x - gx) / 13, (y - gy) / 12), 0, 1); W.gate = { x: gx, y: gy - 1 };
+    // Dry out any pond where the shed will stand, then ease the ground there towards its own level.
+    for (let i = 0; i < N * N; i++) { const x = i % N, y = i / N | 0; if (W.s[i] === SURF.WATER && home(x + 0.5, y + 0.5) > 0.02) W.s[i] = GT.BIOMES[W.biome].native; }
+    const wet = new Uint8Array(V * V); for (let i = 0; i < N * N; i++) if (W.s[i] === SURF.WATER) { const k = (i / N | 0) * V + i % N; wet[k] = wet[k + 1] = wet[k + V] = wet[k + V + 1] = 1; }
+    let sum = 0, n = 0; for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) if (home(x, y) > 0.4) { sum += W.h[y * V + x]; n++; } const base = Math.max(0.8, sum / n);
+    for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) {
+      const k = y * V + x; if (wet[k]) continue; let h = W.h[k];
+      if (W.biome === 'mountain') h = GT.lerp(h, GT.lerp(h, base, 0.4), GT.clamp(1 - Math.max(Math.abs(x - gx) - 18, gy - 32 - y, y - gy, 0) / 14, 0, 1));
+      W.h[k] = q16(Math.max(0, GT.lerp(h, base, Math.min(1, home(x, y) * 1.7))));
+    }
+    smooth(W, W.biome === 'links' ? 1.3 : 0.7);
+    for (let i = 0; i < N * N; i++) if (W.o[i] && home(i % N + 0.5, (i / N | 0) + 0.5) > 0.12 && r.chance(0.88)) W.o[i] = 0;
+  }
+  // A lane from the front of the valley up to a gate that is not on the edge of it.
+  function lane(W) {
+    const from = { x: W.gate.x + 1, y: W.gate.y + 1.5 }; let R = null; for (const to of [W.gate.x + 1, N / 2, 12, N - 12]) if (!R) R = GT.route(W, from.x, from.y, to, N - 0.5); if (!R) return;
+    let a = { x: from.x, y: W.gate.y }; for (const b of R) { const d = Math.max(1, Math.ceil(GT.dist(a.x, a.y, b.x, b.y) * 2)); for (let k = 0; k <= d; k++) for (const [u, v] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const x = GT.lerp(a.x, b.x, k / d) + u, y = GT.lerp(a.y, b.y, k / d) + v; if (!GT.inside(x, y)) continue; const i = GT.at(x, y); if (W.s[i] !== SURF.WATER && !W.b[i]) { W.s[i] = SURF.PATH; W.o[i] = 0; } } a = b; }
+    W.rev++;
+  }
+  // Every place on this land where a club could start: mostly dry, and dry where the shed goes.
+  GT.starts = function (W) {
+    const out = []; for (let py = 0; py <= PLOTS - 2; py++) for (let px = 0; px <= PLOTS - 3; px++) {
+      let wet = 0, near = 0; for (let y = py * PLOT; y < (py + 2) * PLOT; y++) for (let x = px * PLOT; x < (px + 3) * PLOT; x++) if (W.s[y * N + x] === SURF.WATER) { wet++; if (Math.abs(x - px * PLOT - 24) < 9 && y > (py + 2) * PLOT - 13) near++; }
+      if (wet < 6 * PLOT * PLOT * 0.3 && near < 40) out.push({ x: px, y: py });
+    } return out;
+  };
+  // The start whose middle is nearest to a point on the land.
+  GT.startNear = (W, x, y) => GT.starts(W).reduce((b, s) => { const d = GT.dist((s.x + 1.5) * PLOT, (s.y + 1) * PLOT, x, y); return !b || d < b.d ? { x: s.x, y: s.y, d } : b; }, null);
 
   // Ease any step between neighbouring corners that is steeper than most.
   function smooth(W, most) {
@@ -298,6 +333,13 @@
   };
 
   /* ---------- what a place looks like ---------- */
+  // The colours that show it on a map, from plain to lovely. They get lighter as well as pinker, so they can be told apart in grey.
+  GT.VIEWS = ['#3f4a6b', '#5a5590', '#8061ad', '#ad6fbd', '#d584bd', '#f3a2ae', '#ffc79c', '#ffef9f'];
+  GT.viewPart = v => GT.clamp((v - 1.4) / 5.6, 0, 0.999);
+  // How pretty the land is on average over some of the plots.
+  GT.viewOver = function (W, plots) {
+    let s = 0, n = 0; for (const p of plots) for (let j = 2; j < PLOT; j += 4) for (let i = 2; i < PLOT; i += 4) { s += GT.viewAt(W, p % PLOTS * PLOT + i, (p / PLOTS | 0) * PLOT + j); n++; } return n ? s / n : 0;
+  };
   // How pretty the view is around a point: trees, water, flowers and fountains help, ugly buildings do not. About 0 to 10.
   GT.viewAt = function (W, x, y) {
     const R = 6; let trees = 0, water = 0, bloom = 0, hill = 0, kinds = 0; const cx = x | 0, cy = y | 0, h0 = GT.heightAt(W, x, y);

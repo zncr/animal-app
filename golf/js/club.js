@@ -196,11 +196,22 @@
         ? 'The cheaper price at this hour brings more people in.'
         : `The cheaper ${GT.S.tod < 12 ? 'morning' : 'evening'} price brings people in ${GT.S.tod < 12 ? 'before' : 'after'} work.`;
 
+  // Straight holes with nothing on them. Each counts from 0 (plenty to think about) to 1 (a mown field with a flag in it).
+  const DULL = 0.85,
+    DULLEST = 0.4; // however dull the holes are, this share of the people still come
+  const dullness = h => (h.rate && h.rate.interest !== undefined ? clamp((4.5 - h.rate.interest) / 1.5, 0, 1) : 0);
+  GT.dullHoles = function (W) {
+    const L = GT.openHoles(W).map(h => ({ h, v: dullness(h) })),
+      dull = L.filter(q => q.v > 0.3).sort((x, y) => y.v - x.v);
+    return { n: dull.length, worst: dull.length ? dull[0].h.name : '', share: L.length ? L.reduce((t, q) => t + q.v, 0) / L.length : 0 };
+  };
+
   // Every reason that makes more or fewer golfers come today. by: how many times as many, 1 is no difference.
   function reasons(W) {
     const S = GT.S,
       n = GT.openHoles(W).length,
       marks = GT.courseMarks(W),
+      dull = GT.dullHoles(W),
       price = priceToday(W),
       g = grassOf(W),
       sky = GT.sky,
@@ -226,7 +237,14 @@
       'marks',
       0.62 + marks.all * 0.075,
       'The holes are fun to play.',
-      marks.beauty < 4 ? 'The holes are plain to look at and to play.' : 'The holes are not much fun to play.',
+      dull.n ? '' : marks.beauty < 4 ? 'The holes are plain to look at and to play.' : 'The holes are not much fun to play.',
+    );
+    add(
+      'dull',
+      Math.max(DULLEST, 1 - DULL * dull.share),
+      '',
+      `${dull.n === n ? (n === 1 ? 'The hole is' : 'All your holes are') : dull.n === 1 ? `${dull.worst} is` : `${dull.n} of your ${n} holes are`} dull, and people go elsewhere. Bends, bunkers, water or trees would help.${dull.n > 1 ? ` Start with ${dull.worst}.` : ''}`,
+      dull.n ? 0.05 : 99,
     );
     // The arrow and the words are about the price being charged at this minute. crowd() counts the whole day.
     const busy = isPeak(S.tod),

@@ -11,7 +11,7 @@
   GT.autoHoles = function (n, rnd) {
     const W = GT.W; const want = [16, 36, 48, 33, 18, 39, 52, 15, 35, 37, 17, 50, 34, 40, 20, 36, 33, 46]; let made = 0;
     for (let k = 0; k < n; k++) {
-      const last = W.holes[W.holes.length - 1], from = last ? last.pin : { x: W.gate.x - 6, y: N - 12 }; let best = null, seen = 0;
+      const last = W.holes[W.holes.length - 1], from = last ? last.pin : { x: W.gate.x - 6, y: W.gate.y - 11 }; let best = null, seen = 0;
       for (let t = 0; t < 420 && seen < 26; t++) { const a = rnd() * 6.283, r = rnd.range(3, t < 200 ? 9 : 26), tee = { x: from.x + Math.cos(a) * r, y: from.y + Math.sin(a) * r }, b = rnd() * 6.283, L = want[W.holes.length % 18] * rnd.range(0.88, 1.1), pin = { x: tee.x + Math.cos(b) * L, y: tee.y + Math.sin(b) * L }; if (!GT.owned(W, pin.x, pin.y) || !GT.owned(W, tee.x, tee.y)) continue; const mid = { x: (tee.x + pin.x) / 2, y: (tee.y + pin.y) / 2 }, w = L > 28 ? rnd.range(-6, 6) : 0, bends = Math.abs(w) > 2 ? [{ x: mid.x - Math.sin(b) * w, y: mid.y + Math.cos(b) * w }] : []; const p = GT.planHole(W, { tee, pin, bends, bunkers: rnd.int(1, 3) }); if (p.wrong.length) continue; seen++; let s = -r * 0.3; for (const q of p.tiles) { const v = W.s[q.i]; if (v >= 2 && v <= 5) s -= 1; } for (const q of p.line) { const v = GT.surfAt(W, q.x, q.y); if (v === SURF.WATER) s += p.par > 3 ? 0.3 : 0.6; } s -= Math.abs(p.len - want[W.holes.length % 18]) * 0.1; if (!best || s > best.s) best = { s, p }; }
       if (!best) continue; const r = GT.addHole(best.p); if (r.ok) made++;
     }
@@ -46,28 +46,54 @@
   }
 
   /* ---------- a new club ---------- */
-  function fresh() { nu = { name: GT.R.pick(['Bogey Park', 'Mulligan Hill', 'Duffers’ End', 'Lower Shank', 'Great Slicing', 'Nether Wallop Links', 'Much Hacking', 'Little Divot']), biome: 'park', seed: GT.R.int(1, 99999), diff: 1, mode: 'career', code: null, club: GT.R.pick([{ a: '#0f7c78', b: '#ffd23f' }, { a: '#1f5fa8', b: '#f4f1e8' }, { a: '#c4334a', b: '#ffd23f' }, { a: '#24356b', b: '#ff9d2e' }, { a: '#1f5a34', b: '#ff8fab' }, { a: '#7a2f8f', b: '#ffd23f' }].map(q => ({ ...q, badge: GT.R.int(0, 7) }))), me: Object.assign({ name: 'Sam', clubs: 0 }, GT.randomLook ? GT.randomLook(GT.R) : {}) }; const old = GT.settings && GT.settings.me; if (old) Object.assign(nu.me, old); form(); }
+  function fresh() { nu = { name: GT.R.pick(['Bogey Park', 'Mulligan Hill', 'Duffers’ End', 'Lower Shank', 'Great Slicing', 'Nether Wallop Links', 'Much Hacking', 'Little Divot']), biome: 'park', seed: GT.R.int(1, 99999), diff: 1, mode: 'career', code: null, start: null, club: GT.R.pick([{ a: '#0f7c78', b: '#ffd23f' }, { a: '#1f5fa8', b: '#f4f1e8' }, { a: '#c4334a', b: '#ffd23f' }, { a: '#24356b', b: '#ff9d2e' }, { a: '#1f5a34', b: '#ff8fab' }, { a: '#7a2f8f', b: '#ffd23f' }].map(q => ({ ...q, badge: GT.R.int(0, 7) }))), me: Object.assign({ name: 'Sam', clubs: 0 }, GT.randomLook ? GT.randomLook(GT.R) : {}) }; const old = GT.settings && GT.settings.me; if (old) Object.assign(nu.me, old); form(); }
   function form() {
     const B = GT.BIOMES[nu.biome]; el.className = 'form';
     el.innerHTML = `<div class="found"><header><button data-m="home" aria-label="Back">${icon('back')}</button><h2>Start a new club</h2></header><div class="cols">
-      <section><h3>The land</h3><div class="lands">${Object.entries(GT.BIOMES).map(([k, b]) => `<button data-m="biome" data-v="${k}" aria-pressed="${k === nu.biome && !nu.code}" ${nu.code ? 'disabled' : ''}>${b.name}</button>`).join('')}</div><canvas class="map" id="nMap" width="760" height="608" role="img" aria-label="Map of the land"></canvas><p>${nu.code ? `A shared course, <b>${safe(nu.code.name)}</b>, with ${GT.plural(nu.code.holes.length, 'hole')}.` : `${B.line} The bright part is yours to begin with.`}</p>
-        <div class="wrap">${nu.code ? '<button class="small" data-m="nocode">Use a fresh field instead</button>' : `<button class="small" data-m="reroll">${icon('turn')}Another field</button><label for="nSeed" style="display:flex;gap:8px;align-items:center">Field number<input id="nSeed" type="number" min="1" max="999999" value="${nu.seed}" style="width:120px"></label><button class="small" data-m="code">I have a course code</button>`}</div></section>
+      <section><h3>The land</h3><div class="lands">${Object.entries(GT.BIOMES).map(([k, b]) => `<button data-m="biome" data-v="${k}" aria-pressed="${k === nu.biome && !nu.code}" ${nu.code ? 'disabled' : ''}>${b.name}</button>`).join('')}</div>${nu.code ? '<canvas class="map" id="nMap" width="760" height="608" role="img" aria-label="Map of the land"></canvas>' : `<p id="nTell"><b>Tap the map to choose where you start.</b> The land inside the red line will be yours.</p><canvas class="map whole" id="nMap" width="760" height="760" tabindex="0" role="application" aria-label="Map of the land. Tap it, or use the arrow keys, to choose where your club starts." aria-describedby="nView"></canvas><div class="see" id="nKey" ${pretty ? '' : 'hidden'}><span class="ramp" style="background:linear-gradient(90deg, ${GT.VIEWS.join(', ')})"></span><span class="ends"><span>Plain</span><span>Lovely</span></span></div>`}<p>${nu.code ? `A shared course, <b>${safe(nu.code.name)}</b>, with ${GT.plural(nu.code.holes.length, 'hole')}.` : `${B.line} <span id="nView" role="status"></span>`}</p>
+        <div class="wrap">${nu.code ? '<button class="small" data-m="nocode">Use a fresh field instead</button>' : `<button class="small" data-m="pretty" aria-pressed="${pretty}">${icon('layers')}How pretty it is</button><button class="small" data-m="reroll">${icon('turn')}Another field</button><label for="nSeed" style="display:flex;gap:8px;align-items:center">Field number<input id="nSeed" type="number" min="1" max="999999" value="${nu.seed}" style="width:120px"></label><button class="small" data-m="code">I have a course code</button>`}</div></section>
       <section><label for="nName">Club name</label><input id="nName" type="text" maxlength="24" value="${safe(nu.name)}" autocomplete="off" spellcheck="false">
         <h3>How to play it</h3><div class="diffs">${GT.DIFFS.map((d, i) => `<button data-m="diff" data-v="${i}" aria-pressed="${nu.mode === 'career' && nu.diff === i}">${d.name}</button>`).join('')}</div><button data-m="sandbox" class="small" aria-pressed="${nu.mode === 'sandbox'}" style="${nu.mode === 'sandbox' ? 'background:var(--sun)' : ''}">Sandbox</button><p>${nu.mode === 'sandbox' ? 'Unlimited money and everything unlocked. Nothing to win and nothing to lose.' : GT.DIFFS[nu.diff].line + ` You start with ${GT.money(GT.DIFFS[nu.diff].money)}.`}</p>
         <h3>Club colours</h3><div id="nClub"></div><h3>You</h3><div id="nDress"></div></section></div><div class="foot"><p class="dim">Saved as you go.</p><button class="main" data-m="start">${nu.mode === 'sandbox' ? 'Start building' : 'Sign for the keys'}</button></div></div>`;
     preview(); GT.dressClub($('nClub'), nu.club); GT.dressUp($('nDress'), nu.me);
   }
-  let site = null, siteKey = '';
+  // base: the field as it comes. site: the same field with the club where the player has put it.
+  let site = null, siteKey = '', base = null, baseKey = '', pretty = false, over = null;
+  const make = start => { const keep = GT.S; GT.S = null; try { return GT.makeSite(nu.biome, nu.seed, nu.name, start); } finally { GT.S = keep; } };
   function preview() {
-    const key = nu.code ? 'code' : nu.biome + nu.seed; if (key !== siteKey || nu.code) { const keep = GT.S; GT.S = null; try { site = nu.code || GT.makeSite(nu.biome, nu.seed, nu.name); } finally { GT.S = keep; } siteKey = key; } const c = $('nMap'); if (c) GT.drawMap(c, site);
+    if (nu.code) { site = nu.code; siteKey = 'code'; }
+    else {
+      const b = nu.biome + nu.seed, key = `${b}:${nu.start ? [nu.start.x, nu.start.y] : ''}`; if (b !== baseKey) { base = make(); baseKey = b; }
+      if (key !== siteKey) { site = nu.start ? make(nu.start) : base; siteKey = key; }
+    }
+    const c = $('nMap'); if (!c) return; GT.drawMap(c, site, { pretty: pretty && !nu.code, over, home: !nu.code }); const t = $('nView');
+    if (t) t.textContent = `The views on your six plots score ${GT.viewOver(site, [...site.own].map((v, p) => v ? p : -1).filter(p => p >= 0)).toFixed(1)} out of 10.`;
   }
+  const corner = () => { const p = site.own.indexOf(1); return { x: p % 6, y: p / 6 | 0 }; };
+  function settle(s) { const now = corner(); over = null; if (s && (s.x !== now.x || s.y !== now.y)) { nu.start = { x: s.x, y: s.y }; beep('build'); } preview(); }
+  const onMap = e => { const c = $('nMap'); if (nu && !nu.code && c && e.target === c) { const r = c.getBoundingClientRect(); return GT.startNear(base, (e.clientX - r.left) / r.width * N, (e.clientY - r.top) / r.height * N); } return null; };
+  el.addEventListener('click', e => { const s = onMap(e); if (s) settle(s); });
+  // With a mouse, show where the club would go before it is pressed.
+  el.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || !nu) return; const s = onMap(e), k = s ? `${s.x},${s.y}` : '', was = over ? `${over.x},${over.y}` : ''; if (k !== was) { over = s; if ($('nMap') && !nu.code) preview(); } });
+  el.addEventListener('keydown', e => {
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || e.target.id !== 'nMap' || nu.code) return; e.preventDefault(); const c = corner();
+    const L = GT.starts(base).filter(s => (s.x - c.x) * d[0] + (s.y - c.y) * d[1] > 0).sort((a, b) => Math.hypot(a.x - c.x - d[0], a.y - c.y - d[1]) - Math.hypot(b.x - c.x - d[0], b.y - c.y - d[1])); if (L.length) settle(L[0]);
+  });
   // A flat map with the light coming from the top left.
   const TINT = { park: ['#6fc05a', '#4f9a46', '#8bd66f', '#a5ec86', '#8fdc78', '#f1dfa4', '#4db1df', '#d9c7a0', '#c9b07c', '#ff8fab', '#c9573f'], links: ['#93b766', '#b3b264', '#86c96c', '#a5ec86', '#8fdc78', '#f3e6bd', '#3f9fd0', '#d9c7a0', '#e8d6a0', '#ff8fab', '#c9573f'], desert: ['#a3b15e', '#8f9c52', '#7fcb62', '#a5ec86', '#8fdc78', '#fff0c2', '#45b4d6', '#cdb08a', '#dd8f5a', '#ff8fab', '#c9573f'], mountain: ['#74b46a', '#5a9a5f', '#8bd66f', '#a5ec86', '#8fdc78', '#efe2bb', '#3e9ac4', '#cfc4ae', '#a3a39b', '#ff8fab', '#c9573f'] };
-  GT.drawMap = function (c, W) {
-    const g = c.getContext('2d'), T = TINT[W.biome], s = c.width / N, oy = -(c.width - c.height) * 0.92; g.save(); g.fillStyle = '#cfe6e2'; g.fillRect(0, 0, c.width, c.height); g.translate(0, oy);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, own = W.own[GT.plotAt(x, y)], [a, b] = GT.slopeAt(W, x + 0.5, y + 0.5); g.globalAlpha = 1; g.fillStyle = T[W.s[i]]; g.fillRect(x * s, y * s, s + 0.6, s + 0.6); const l = GT.clamp((a + b) * 0.55, -0.4, 0.4); if (Math.abs(l) > 0.02) { g.fillStyle = l > 0 ? `rgba(255,255,235,${l})` : `rgba(10,40,50,${-l})`; g.fillRect(x * s, y * s, s + 0.6, s + 0.6); } if (W.o[i]) { g.fillStyle = W.o[i] === 7 ? '#8b9398' : W.biome === 'desert' ? '#5d7a3c' : '#2f7340'; g.beginPath(); g.arc((x + 0.5) * s, (y + 0.4) * s, s * 0.55, 0, 7); g.fill(); } if (!own) { g.fillStyle = 'rgba(232,240,238,.42)'; g.fillRect(x * s, y * s, s + 0.6, s + 0.6); } }
-    g.lineWidth = 4; g.strokeStyle = '#ff5a4f'; g.beginPath(); for (let p = 0; p < 36; p++) if (W.own[p]) { const x = p % 6, y = p / 6 | 0, P = GT.PLOT * s, X = x * P, Y = y * P; if (x === 0 || !W.own[p - 1]) { g.moveTo(X + 2, Y); g.lineTo(X + 2, Y + P); } if (x === 5 || !W.own[p + 1]) { g.moveTo(X + P - 2, Y); g.lineTo(X + P - 2, Y + P); } if (y === 0 || !W.own[p - 6]) { g.moveTo(X, Y + 2); g.lineTo(X + P, Y + 2); } if (y === 5 || !W.own[p + 6]) { g.moveTo(X, Y + P - 2); g.lineTo(X + P, Y + P - 2); } } g.stroke();
-    for (const h of W.holes) { g.fillStyle = '#ff5a4f'; g.beginPath(); g.arc(h.pin.x * s, h.pin.y * s, s * 0.9, 0, 7); g.fill(); } g.restore();
+  // Views take a moment to work out, so they are kept for as long as the land stays as it is.
+  const seen = new WeakMap(); function views(W) { let q = seen.get(W); if (!q || q.rev !== W.rev) { q = { rev: W.rev, v: new Float32Array(N * N / 4) }; for (let y = 0; y < N; y += 2) for (let x = 0; x < N; x += 2) q.v[y / 2 * (N / 2) + x / 2] = GT.viewAt(W, x + 1, y + 1); seen.set(W, q); } return q.v; }
+  // o.pretty colours it by the views, o.over outlines a place to start, o.home marks the clubhouse.
+  GT.drawMap = function (c, W, o) {
+    o = o || {};
+    const g = c.getContext('2d'), T = TINT[W.biome], s = c.width / N, oy = -(c.width - c.height) * 0.92, soft = []; g.save(); g.fillStyle = '#cfe6e2'; g.fillRect(0, 0, c.width, c.height); g.translate(0, oy);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, own = W.own[GT.plotAt(x, y)], [a, b] = GT.slopeAt(W, x + 0.5, y + 0.5); g.globalAlpha = 1; g.fillStyle = T[W.s[i]]; g.fillRect(x * s, y * s, s + 0.6, s + 0.6); const l = GT.clamp((a + b) * 0.55, -0.4, 0.4); if (Math.abs(l) > 0.02) { g.fillStyle = l > 0 ? `rgba(255,255,235,${l})` : `rgba(10,40,50,${-l})`; g.fillRect(x * s, y * s, s + 0.6, s + 0.6); } if (W.o[i]) { g.fillStyle = W.o[i] === 7 ? '#8b9398' : W.biome === 'desert' ? '#5d7a3c' : '#2f7340'; g.beginPath(); g.arc((x + 0.5) * s, (y + 0.4) * s, s * 0.55, 0, 7); g.fill(); } if (o.pretty) { if (x % 2 === 0 && y % 2 === 0 && W.s[i] !== GT.SURF.WATER) { soft.push([x * s, y * s, GT.VIEWS[GT.viewPart(views(W)[(y / 2) * (N / 2) + x / 2]) * GT.VIEWS.length | 0], own ? 0.94 : 0.86]); } } else if (!own) { g.fillStyle = 'rgba(232,240,238,.42)'; g.fillRect(x * s, y * s, s + 0.6, s + 0.6); } }
+    for (const q of soft) { g.globalAlpha = q[3]; g.fillStyle = q[2]; g.fillRect(q[0], q[1], s * 2 + 0.6, s * 2 + 0.6); } g.globalAlpha = 1;
+    if (o.over) { const P = GT.PLOT * s; g.lineWidth = 4; g.setLineDash([12, 8]); g.strokeStyle = '#1c2b33'; g.strokeRect(o.over.x * P + 2, o.over.y * P + 2, P * 3 - 4, P * 2 - 4); g.setLineDash([]); }
+    g.lineWidth = o.home ? 6 : 4; g.strokeStyle = '#ff5a4f'; g.beginPath(); for (let p = 0; p < 36; p++) if (W.own[p]) { const x = p % 6, y = p / 6 | 0, P = GT.PLOT * s, X = x * P, Y = y * P; if (x === 0 || !W.own[p - 1]) { g.moveTo(X + 2, Y); g.lineTo(X + 2, Y + P); } if (x === 5 || !W.own[p + 1]) { g.moveTo(X + P - 2, Y); g.lineTo(X + P - 2, Y + P); } if (y === 0 || !W.own[p - 6]) { g.moveTo(X, Y + 2); g.lineTo(X + P, Y + 2); } if (y === 5 || !W.own[p + 6]) { g.moveTo(X, Y + P - 2); g.lineTo(X + P, Y + P - 2); } } g.stroke();
+    for (const h of W.holes) { g.fillStyle = '#ff5a4f'; g.beginPath(); g.arc(h.pin.x * s, h.pin.y * s, s * 0.9, 0, 7); g.fill(); }
+    const hut = o.home && W.builds.find(b => b.type === 'club'); if (hut) { const x = (hut.x + 2.5) * s, y = (hut.y + 2) * s; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#1c2b33'; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 17, y + 15); g.lineTo(x - 17, y - 4); g.lineTo(x, y - 20); g.lineTo(x + 17, y - 4); g.lineTo(x + 17, y + 15); g.closePath(); g.stroke(); g.fill(); g.fillStyle = '#ff5a4f'; g.beginPath(); g.moveTo(x - 21, y - 3); g.lineTo(x, y - 23); g.lineTo(x + 21, y - 3); g.closePath(); g.fill(); g.fillStyle = '#1c2b33'; g.fillRect(x - 5, y + 2, 10, 13); }
+    g.restore();
   };
 
   /* ---------- making your golfer ---------- */
@@ -115,13 +141,13 @@
   el.addEventListener('click', async e => {
     const b = e.target.closest('[data-m]'); if (!b) return; const a = b.dataset.m, v = b.dataset.v; if (GT.sound && GT.sound.start) GT.sound.start(); beep('tap'); const keep = () => { const n = $('nName'); if (n) nu.name = GT.cleanName(n.value).trim() || nu.name; };
     if (a === 'go') return M.load(v); if (a === 'new') return fresh(); if (a === 'saves') return M.saves(); if (a === 'help') return M.help(); if (a === 'set') return M.settings(); if (a === 'home') return main(); keep(); const y = el.scrollTop;
-    if (a === 'biome') nu.biome = v; else if (a === 'reroll') nu.seed = GT.R.int(1, 99999); else if (a === 'diff') { nu.diff = +v; nu.mode = 'career'; } else if (a === 'sandbox') nu.mode = 'sandbox'; else if (a === 'nocode') nu.code = null;
+    if (a === 'pretty') pretty = !pretty; else if (a === 'biome') { nu.biome = v; nu.start = null; } else if (a === 'reroll') { nu.seed = GT.R.int(1, 99999); nu.start = null; } else if (a === 'diff') { nu.diff = +v; nu.mode = 'career'; } else if (a === 'sandbox') nu.mode = 'sandbox'; else if (a === 'nocode') nu.code = null;
     else if (a === 'code') return GT.askText('Paste a course code', '', 90000, t => { try { nu.code = GT.readCode(t.trim()); if (nu.code.club) nu.club = Object.assign({ a: '#0f7c78', b: '#ffd23f', badge: 0 }, nu.code.club); siteKey = ''; form(); } catch (err) { GT.note(err.message, 'bad'); } }, true);
     else if (a === 'start') return start(); form(); el.scrollTop = y;
   });
-  el.addEventListener('change', e => { if (e.target.id === 'nSeed') { nu.seed = GT.clamp(Math.round(+e.target.value) || 1, 1, 999999); const n = $('nName'); nu.name = GT.cleanName(n.value).trim() || nu.name; form(); } });
+  el.addEventListener('change', e => { if (e.target.id === 'nSeed') { nu.seed = GT.clamp(Math.round(+e.target.value) || 1, 1, 999999); nu.start = null; e.target.value = nu.seed; preview(); } }); // only the map changes, so whatever was pressed next is still there
   function start() {
-    const o = nu, code = o.code; GT.lock = 0; GT.follow = null; const S = GT.newGame({ name: o.name, biome: code ? code.biome : o.biome, seed: o.seed, diff: o.diff, mode: o.mode, me: o.me, club: o.club });
+    const o = nu, code = o.code; GT.lock = 0; GT.follow = null; const S = GT.newGame({ name: o.name, biome: code ? code.biome : o.biome, seed: o.seed, diff: o.diff, mode: o.mode, me: o.me, club: o.club, start: code ? null : o.start });
     if (code) { code.name = o.name; S.sites[0] = code; if (S.mode === 'career') S.flags.fromCode = true; GT.enter(0); } M.hide(); if (S.mode === 'career' && !code) GT.guide.start(); GT.begin(true); beep('star');
   }
   let t = 0; M.tick = dt => { if (!M.on || (GT.settings && GT.settings.motion === false)) return; t += dt; if (t > 13) { t = 0; aim(); } };

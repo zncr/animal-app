@@ -209,7 +209,7 @@
     const p = GT.door(b), [ox, oy] = OUT[b.rot % 4], c = i % 4 - 1.5, r = Math.floor(i / 4) % 4;
     return free(W, p.x + ox * r * 0.55 - oy * c * 0.55, p.y + oy * r * 0.55 + ox * c * 0.55) || p;
   }
-  const gateSpot = (W, k) => ({ x: GT.clamp(W.gate.x + 1 + (k - 1.5) * 0.45, 0.5, N - 0.5), y: N - 0.3 });
+  const gateSpot = (W, k) => ({ x: GT.clamp(W.gate.x + 1 + (k - 1.5) * 0.45, 0.5, N - 0.5), y: W.gate.y + 0.7 });
   const holeOf = (W, id) => W.holes.find(h => h.id === id) || null;
   const canPlay = h => !!h && h.open && !h.wrong;
 

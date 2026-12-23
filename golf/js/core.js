@@ -166,7 +166,7 @@
       book: { holes: {}, aces: [], rounds: [], wins: [], champs: [] },
       news: [], ledger: [], today: {},
     };
-    S.sites.push(GT.makeSite(o.biome || 'park', o.seed || GT.R.int(1, 999999), S.name));
+    S.sites.push(GT.makeSite(o.biome || 'park', o.seed || GT.R.int(1, 999999), S.name, o.start));
     GT.enter(0);
     GT.emit('new', S);
     return S;

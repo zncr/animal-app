@@ -2924,6 +2924,13 @@
   const RAMP = ['#d43c3c', '#e8643c', '#f2933e', '#f7c04a', '#e8dc57', '#b8d957', '#7fca55', '#48b557'],
     LAND = ['#3f5bd6', '#3a86e0', '#38b0dc', '#3fc9b0', '#8ed957', '#f4e04d', '#ffb53a', '#fb8038', '#e5503f', '#c23a66', '#fff4ee'],
     CROWD = ['#4a5fd0', '#7a55cc', '#b04fc0', '#df4f9a', '#f5665f', '#ffa24a', '#ffe066'];
+  // What each colouring is called, its two ends, and its colours, for the key on the screen.
+  GT.HEATS = {
+    view: ['How pretty it is', 'Plain', 'Lovely', GT.VIEWS],
+    turf: ['Grass health', 'Worn out', 'Perfect', RAMP],
+    height: ['Height of the land', 'Low', 'High', LAND],
+    busy: ['Where people walk', 'Quiet', 'Busy', CROWD],
+  };
   function heatValue(W, i, x, y) {
     if (GT.heat === 'turf') {
       const s = GT.SURFACES[W.s[i]];
@@ -2931,9 +2938,9 @@
     }
     if (GT.heat === 'height') return [LAND, clamp((GT.heightAt(W, x + 0.5, y + 0.5) - heat.low) / heat.span, 0, 0.999)];
     if (GT.heat === 'view') {
-      if (!GT.viewAt) return null;
+      if (!GT.viewAt || W.s[i] === SURF.WATER) return null; // water is left to be seen: it is what makes the rest pretty
       const v = GT.viewAt(W, x + 0.5, y + 0.5);
-      return [RAMP, clamp((typeof v === 'number' ? v : v && v.score) / 10, 0, 0.999)];
+      return [GT.VIEWS, GT.viewPart(v)];
     }
     if (GT.heat === 'busy') {
       let s = 0;
@@ -2960,13 +2967,14 @@
       if (!heat.next) heat.next = new Map();
     }
     if (heat.next) {
-      const t0 = performance.now();
+      const t0 = performance.now(),
+        shown = Array.from(W.own, (v, p) => v || ((GT.heat === 'view' || GT.heat === 'height') && GT.plotFree(W, p))); // land for sale is worth a look too
       for (; heat.row < N; heat.row++) {
         if (performance.now() - t0 > 5) break;
         const y = heat.row;
         for (let x = 0; x < N; x++) {
           const i = y * N + x;
-          if (!W.own[GT.plotAt(x, y)]) continue;
+          if (!shown[GT.plotAt(x, y)]) continue;
           const q = heatValue(W, i, x, y);
           if (!q || q[1] !== q[1]) continue;
           const col = q[0][(q[1] * q[0].length) | 0];
@@ -2983,7 +2991,7 @@
       }
     }
     for (const [col, p] of heat.done || heat.next || []) {
-      ctx.fillStyle = css(col, GT.heat === 'height' ? 0.62 : 0.55);
+      ctx.fillStyle = css(col, GT.heat === 'view' ? 0.84 : GT.heat === 'height' ? 0.66 : 0.55);
       ctx.fill(p);
     }
   }
@@ -3897,7 +3905,7 @@
     drawPuddles(W);
     drawGreens(W);
     drawMown(W, dt);
-    if (GT.heat) drawHeat(W);
+    if (GT.heat && !(GT.play && GT.play.on)) drawHeat(W);
     const hooks = GT.hooks || {};
     if (hooks.ground && hooks.ground.length) {
       page();

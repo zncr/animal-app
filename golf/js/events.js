@@ -221,6 +221,7 @@
     if (!(day >= S.day + 3)) return no('Players need at least three days’ notice.');
     if (day > S.day + 14) return no('That is too far off. Two weeks ahead is the most.');
     if (!GT.free() && day < lastHeld(W, key) + T.gap) return no('That is too soon after the last one.');
+    for (let d = day; d < day + T.days; d++) if (GT.partyOn && GT.partyOn(W, d)) return no('There is a party here that day. Pick another.');
     for (let d = day; d < day + T.days; d++)
       if (W.biome === 'mountain' && GT.season(d) === 3) return no('The course is under snow in winter. Pick another day.');
     GT.spend(T.cost, 'event');

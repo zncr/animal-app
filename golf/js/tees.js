@@ -300,10 +300,13 @@
   GT.on('dayStart', tidy);
 
   // A tournament takes the course for a day or more. Those who had booked are rung up, and most can come on another day.
+  GT.on('closing', d => clear(d.e));
   GT.on('event', d => {
-    const W = GT.W,
-      e = d && d.e;
-    if (!e || d.state !== 'booked' || !W.sheet) return;
+    if (d && d.state === 'booked') clear(d.e);
+  });
+  function clear(e) {
+    const W = GT.W;
+    if (!e || !W.sheet) return;
     let moved = 0,
       lost = 0;
     for (let day = e.day; day < e.day + (e.days || 1); day++) {
@@ -322,7 +325,7 @@
       const all = GT.plural(moved + lost, 'group');
       GT.tell(`${all} had booked for then. ${!lost ? (moved === 1 ? 'They have' : 'They have all') + ' moved to another day.' : !moved ? 'They will not be coming.' : `${moved} moved to another day and ${lost} will not be coming.`}`, 'info');
     }
-  });
+  }
 
   // From a save: only what makes sense. Days gone by are dropped when the day ends.
   GT.goodSheet = function (o) {

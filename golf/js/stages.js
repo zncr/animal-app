@@ -17,6 +17,7 @@
     { key: 'ranks', name: 'The hundred best clubs', when: W => W.stars >= 2 && holes(W) >= 7, need: '7 holes', text: 'There is an almanac of the <b>hundred best clubs</b> in the country. We are not in it. I looked twice.', ...page('board', 'land', 'Show me') },
     { key: 'champ', name: 'Club championship', when: W => W.stars >= 2 && W.members.length >= 8 && holes(W) >= 9, need: '8 members and 9 holes', text: 'We have enough members for a <b>club championship</b>. The winner’s name goes on the board in gold paint, for ever.', ...page('events', 'main', 'Show me') },
     { key: 'cabins', name: 'Cabins', when: W => W.stars >= 3, need: '3 stars', text: 'Three stars. People are driving a long way to play here, so give them a bed. <b>Cabins</b> are under Build.', button: 'Show me', go: () => { GT.tools.open('house'); GT.tools.act('house', 'cabin'); } },
+    { key: 'parties', name: 'Weddings and charity days', when: W => W.stars >= 3 && holes(W) >= 9, need: '3 stars', text: 'Somebody rang to ask if we do <b>weddings</b>. I said yes before I had thought about it. Charity days as well.', ...page('events', 'fetes', 'Show me') },
   ]);
   const GAP = 2; // days between one and the next
   const flag = k => 'open.' + k;

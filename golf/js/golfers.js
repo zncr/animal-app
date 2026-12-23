@@ -262,7 +262,7 @@
   };
 
   /* ---------- who comes through the gate ---------- */
-  const due = { golf: 0, member: 0, range: 0, family: 0 }; let want = { golf: 0, member: 0, range: 0, family: 0 }, askAt = 0, size = 2, gateFree = 0;
+  const due = { golf: 0, member: 0, range: 0, family: 0, junior: 0, sim: 0 }; let want = { golf: 0, member: 0, range: 0, family: 0 }, askAt = 0, size = 2, gateFree = 0;
   // more fours at weekends
   const party = () => { const r = GT.R() * (GT.isWeekend && GT.isWeekend() ? 1.14 : 1); return r < 0.1 ? 1 : r < 0.46 ? 2 : r < 0.72 ? 3 : 4; };
   const asMember = m => ({ name: m.name, look: m.look, skill: m.skill, reach: m.reach, memberId: m.id, mood: m.mood });
@@ -290,10 +290,10 @@
       }
       if (L.length) { gateFree = now + 0.9; GT.spawnGroup({ kind: 'member', players: L }); } return;
     }
-    for (const kind of ['range', 'family']) if (due[kind] >= 1 && seconds(20) > 24) {
-      const n = Math.min(Math.floor(due[kind]), kind === 'range' ? GT.R.int(1, 2) : GT.R.int(2, 4)); if (kind === 'family' && n < 2 && GT.R() < 0.98) continue;
+    for (const kind of ['range', 'family', 'junior', 'sim']) if (due[kind] >= 1 && seconds(20) > 24) {
+      const n = Math.min(Math.floor(due[kind]), kind === 'range' ? GT.R.int(1, 2) : kind === 'family' ? GT.R.int(2, 4) : GT.R.int(1, 3)); if (kind === 'family' && n < 2 && GT.R() < 0.98) continue;
       const b = playground(W, kind); due[kind] -= n; if (!b) continue;
-      const L = fresh(n); if (kind === 'family') L.forEach((p, k) => { if (k > 0 && n > 1 && (k > 1 || GT.R() < 0.6)) { p.skill = 0.05; p.look.kid = true; } });
+      const L = kind === 'junior' ? GT.pupilsDue(W, n) : fresh(n); if (!L.length) continue; if (kind === 'family') L.forEach((p, k) => { if (k > 0 && n > 1 && (k > 1 || GT.R() < 0.6)) { p.skill = 0.05; p.look.kid = true; } });
       gateFree = now + 0.9; GT.spawnGroup({ kind, players: L, stop: { b, use: b.type, long: true, then: 'home' } }); return;
     }
   }
@@ -309,7 +309,7 @@
     return walkTime(W.gate, d) + (h ? walkTime(d, h.tee) : 5) + 1.4 + row.n * 0.3;
   };
   // Which attraction somebody who is not here for the course goes to.
-  const FUN = { range: { range: 5, school: 2 }, family: { crazy: 5, putt: 1.2, school: 0.8 } };
+  const FUN = { range: { range: 5, school: 2 }, family: { crazy: 5, putt: 1.2, school: 0.8 }, junior: { academy: 1 }, sim: { sims: 1 } };
   function playground(W, kind) {
     const L = W.builds.filter(b => FUN[kind][b.type]); if (!L.length) return null; let s = L.reduce((a, b) => a + FUN[kind][b.type], 0) * GT.R();
     for (const b of L) if ((s -= FUN[kind][b.type]) <= 0) return b; return L[0];
@@ -579,6 +579,8 @@
       p.face += Math.PI; return p;
     }
     if (use === 'putt') return local((i * 2 % 5 - 2) * 0.7, (Math.floor(i * 2 / 5) % 5 - 2) * 0.7);
+    if (use === 'sims') { const p = local((i % 3 - 1) * 1.22, deep / 2 - (i < 3 ? 0.62 : 0.05)); p.face += Math.PI; return p; }
+    if (use === 'academy') { const p = local((i % 4 - 1.5) * 0.85 + (i > 3 ? 0.4 : 0), deep / 2 - (i < 4 ? 0.95 : 0.4)); return p; }
     if (use === 'crazy') { const L = around(W, b); if (L.length) { const p = L[i * 3 % L.length]; return { x: p.x, y: p.y, k: i * 3 % L.length }; } }
     const p = doorstep(W, b, i); p.face = Math.atan2(-oy, -ox); return p;
   }
@@ -597,7 +599,7 @@
   }
 
   const TIME = { snack: 2.2, toilet: 1.8, bench: 3, cafe: 3.6, club: 2.6, shop: 2.6, putt: 4.5, range: 6, school: 6, buggy: 1.2, trolley: 1 },
-    CAT = { snack: 'food', club: 'food', cafe: 'food', shop: 'shop', putt: 'practice', range: 'practice', crazy: 'practice', school: 'practice',
+    CAT = { snack: 'food', club: 'food', cafe: 'food', shop: 'shop', putt: 'practice', range: 'practice', crazy: 'practice', school: 'practice', academy: 'practice', sims: 'practice',
     buggy: 'buggy', trolley: 'buggy' };
   function beginUse(g, stop, W) {
     if (GT.usedBy) GT.usedBy(stop.b, g);
@@ -610,6 +612,7 @@
   }
   // Food and drink: do they want any, and is it worth the price?
   function serve(g, stop, W) {
+    if (stop.party) return;                             // the couple have paid for everything
     const b = stop.b, need = GT.BUILDS[b.type].need || [], v = g.need;
     let hungry = need.includes('food') && (v.food > 28 || stop.bar), dry1 = need.includes('drink') && (v.drink > 25 || stop.bar);
     if (stop.bill) { g.ate = true; hungry = true; feel(g, 'lunch'); } else if (hungry || dry1) { const price = W.food || 1, sum = GT.stat(b, 'take') * price;
@@ -630,7 +633,7 @@
   function endUse(g, stop, W) {
     const use = stop.use; g.ball = null; g.fake = null; cancelLesson(g); if (g.learnt) { g.learnt = false; g.need.rest = Math.min(g.need.rest, 40); return; }
     if (stop.long) {
-      if (use === 'range') feel(g, g.spot && g.spot.slot >= BAYS ? 'noBay' : 'rangeFun'); else if (use === 'school') feel(g, 'schoolFun');
+      if (use === 'range') feel(g, g.spot && g.spot.slot >= BAYS ? 'noBay' : 'rangeFun'); else if (use === 'school') feel(g, 'schoolFun'); else if (use === 'academy') feel(g, 'juniorFun'); else if (use === 'sims') feel(g, 'simFun'); else if (use === 'club') feel(g, 'wedding');
       else feel(g, 'crazy'); g.need.rest = Math.min(g.need.rest, 40); return;
     }
     if (use === 'putt') { g.warm = true; feel(g, 'warm'); }
@@ -655,7 +658,7 @@
       if (i < BAYS) { g.spot = place(W, b, use, i); go(g, g.spot.x, g.spot.y, null, { into: b }); g.until = now + 12 + GT.R() * 5; } return;
     }
     if (g.goal) { walk(g, dt, W); return; } if (g.pupil) teach(g);
-    if (use === 'range' || (use === 'school' && gone > 0.8)) {
+    if (use === 'range' || use === 'sims' || use === 'academy' || (use === 'school' && gone > 0.8)) {
       if (g.pose === 'swing') { if (g.t >= 0.4 && !g.struck) { g.struck = true; if (use === 'range') bucket(g, b, W); } if (g.t > 0.75) pose(g, 'look'); }
       else if (now >= g.beat) {
         if (g.pose !== 'aim') { pose(g, 'aim'); g.beat = now + 0.7; } else { pose(g, 'swing'); g.struck = false; g.beat = now + 2 + GT.R() * 1.4; }

@@ -444,7 +444,7 @@
    *   pairs: [{a: member id, an, ah, b, bh, g: group, give: strokes per hole (below nothing: to b), got: [[a, b]], end}] } */
   const label = c => `Match with ${c.name}`;
   const snowed = (W, d) => W.biome === 'mountain' && GT.season(d) === 3;
-  const busyDay = (W, d) => !!W.event && W.event.state !== 'done' && d >= W.event.day && d < W.event.day + (W.event.days || 1);
+  const busyDay = (W, d) => !!(GT.partyOn && GT.partyOn(W, d)) || !!W.event && W.event.state !== 'done' && d >= W.event.day && d < W.event.day + (W.event.days || 1);
   // Days on which a match could be played. One match a season counts, so that is how many there are.
   function matchDays(W) {
     const R = GT.rivals(W),

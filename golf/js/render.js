@@ -2853,7 +2853,7 @@
         q = add(
           g,
           drawPersonItem,
-          { look: g.look, o: { bag: !g.buggy && !g.trolley && g.kind !== 'range' && g.kind !== 'family' }, car },
+          { look: g.look, o: { bag: !g.buggy && !g.trolley && g.kind !== 'range' && g.kind !== 'family' && g.kind !== 'junior' && g.kind !== 'sim' && g.kind !== 'guest' }, car },
           car ? 17 : 8.5,
           car ? 34 : 38,
         );

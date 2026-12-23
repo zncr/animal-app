@@ -351,7 +351,7 @@
   };
 
   /* ---------- the stars ---------- */
-  const EXTRAS = ['trolley', 'shop', 'crazy', 'school', 'buggy', 'cafe', 'range'];
+  const EXTRAS = ['trolley', 'shop', 'academy', 'crazy', 'school', 'buggy', 'cafe', 'range', 'sims'];
   const biggestMoan = W => {
     for (const q of GT.grumbles(W)) {
       if (q.n < 4) continue;
@@ -374,7 +374,7 @@
     marks: (W, q) => betterHole(W, least(W, h => h.rate.fun), `${nextStar(W)} needs holes worth ${q.need.toFixed(1)} taken together, and yours get ${q.have.toFixed(1)}.`),
     other(W) {
       const type = EXTRAS.filter(t => open(W, t) && !has(W, t)).sort((a, b) => GT.buildCost(a, 0) - GT.buildCost(b, 0))[0];
-      return type ? afford(Object.assign({ key: 'extra', text: `Build ${type === 'buggy' || type === 'trolley' || type === 'cafe' || type === 'range' || type === 'school' || type === 'shop' ? 'a ' : ''}${lower(GT.BUILDS[type].name)}`, why: `${nextStar(W)} wants more to do here than golf. ${GT.BUILDS[type].line}` }, place(type))) : null;
+      return type ? afford(Object.assign({ key: 'extra', text: `Build ${type === 'buggy' || type === 'trolley' || type === 'cafe' || type === 'range' || type === 'school' || type === 'shop' || type === 'academy' ? 'a ' : ''}${lower(GT.BUILDS[type].name)}`, why: `${nextStar(W)} wants more to do here than golf. ${GT.BUILDS[type].line}` }, place(type))) : null;
     },
     event(W) {
       const E = GT.EVENTS.find(e => e.key === GT.starEvent(W));
@@ -452,6 +452,10 @@
     if (W.soc && W.soc.ask) {
       const o = GT.societyOffer(W, W.soc.ask);
       add(Object.assign({ key: 'society', text: `Answer ${GT.societyName(W.soc.ask)}`, why: `${o.text} That is ${m(o.sum)}. ${W.soc.ask.by <= S.day ? 'They need to know by this evening.' : 'They need to know by tomorrow evening.'}` }, tab('tees', 'See the offer')), 91);
+    }
+    if (W.fete && W.fete.ask) {
+      const o = GT.partyOffer(W, W.fete.ask);
+      add({ key: 'party', text: W.fete.ask.kind === 'charity' ? 'Answer about a charity day' : 'Answer about a wedding', why: `${o.title}. ${o.text}`, button: 'See what they want', go: () => GT.panels.open('events', { tab: 'fetes' }) }, 90);
     }
     if (GT.regulars)
       for (const q of GT.regulars(W).filter(p => p.ask)) {

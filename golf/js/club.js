@@ -157,7 +157,9 @@
   };
   const golfHours = spread([0.35, 0.95, 1.35, 1.45, 1.35, 1.15, 1.05, 1.15, 1.2, 1.05, 0.85, 0.55, 0.2, 0, 0]);
   const funHours = spread([0, 0.2, 0.6, 0.9, 1, 1, 1, 1.1, 1.2, 1.2, 1.2, 1.1, 0.7, 0.2, 0]),
-    lateHours = spread([0, 0.2, 0.6, 0.8, 0.9, 1, 1, 1, 1.1, 1.1, 1.2, 1.4, 1.5, 1.2, 0.3]);
+    lateHours = spread([0, 0.2, 0.6, 0.8, 0.9, 1, 1, 1, 1.1, 1.1, 1.2, 1.4, 1.5, 1.2, 0.3]),
+    afterSchool = spread([0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1.2, 1, 0.3, 0, 0]),
+    saturday = spread([0, 0, 0.6, 1, 1, 0.8, 0.2, 0, 0, 0, 0, 0, 0, 0, 0]);
 
   const PEAK = GT.PEAK || [9, 15],
     isPeak = tod => tod >= PEAK[0] && tod < PEAK[1];
@@ -297,12 +299,14 @@
   // The whole day's crowd as things stand, worked out again when something changes or a second has gone by.
   function crowd(W) {
     const S = GT.S,
-      key = [W.id, chargeIn(W), W.fee, W.feeEnd, W.offCut, W.cut, W.ads, W.dues, W.stars, W.rev, GT.openHoles(W).length, live(W)].join();
+      key = [W.id, chargeIn(W), W.fee, W.feeEnd, W.offCut, W.cut, W.ads, W.dues, W.stars, W.rev, GT.openHoles(W).length, live(W), W.fete ? W.fete.days.length : 0].join();
     if (now && was.key === key && S.played - was.at < 1 && S.played >= was.at) return now;
     was = { key, at: S.played };
-    const none = { golf: 0, member: 0, range: 0, family: 0, lost: 0, marks: 0, why: [] };
+    const none = { golf: 0, member: 0, range: 0, family: 0, junior: 0, sim: 0, lost: 0, marks: 0, why: [] };
     if (live(W)) return (now = { ...none, why: [{ text: `The course is closed to visitors for the ${W.event.name.toLowerCase()}.`, up: false }] });
-    const n = GT.openHoles(W).length,
+    const shut = GT.closedOn(W, S.day), // a grand wedding has the course, but not the range
+      party = GT.partyCrowd ? GT.partyCrowd(W, S.day) : 1,
+      n = shut ? 0 : GT.openHoles(W).length,
       why = n ? reasons(W) : [],
       price = n ? priceToday(W) : { peak: 1, off: 1, all: 1 },
       by = why.reduce((a, q) => (q.key === 'price' ? a : a * q.by), price.all),
@@ -319,27 +323,32 @@
     const mild = Math.min(1.2, of('sky') * of('wind') * of('season') * price.all),
       pros = n && GT.proDraw ? GT.proDraw(W) * mild * diff : 0,
       marks = n && GT.markDraw ? GT.markDraw(W) * mild * diff : 0; // people who come to see a landmark
-    const golf = n ? (82 * by + extra * mild) * diff + pros + marks : 0;
+    const golf = n ? ((82 * by + extra * mild) * diff + pros + marks) * party : 0;
     // The driving range and crazy golf live off the club's name, the weather and the weekend, but not off the holes.
     const sky = SKY[GT.sky.kind] || 1,
       fun = (0.7 + W.rep * 0.008) * WEEK[GT.weekday()] * (1 + (W.buzz || 0) + (W.hype || 0)) * diff;
     const pull = type => having(W, type).reduce((a, b, i) => a + GT.stat(b, 'pull') * 0.4 ** i, 0);
     const range = pull('range') * fun * Math.max(0.55, sky) * (0.5 + yearly(W) / 2),
-      family = pull('crazy') * fun * sky * yearly(W);
+      family = pull('crazy') * fun * sky * yearly(W),
+      junior = pull('academy') * (0.8 + W.rep * 0.004) * Math.max(0.4, Math.min(1, sky)) * diff,
+      // Rain and winter send people indoors.
+      sim = pull('sims') * fun * clamp(1.7 - sky * 0.7, 0.9, 1.6) * clamp(1.6 - yearly(W) * 0.6, 0.85, 1.4);
     const room = GT.carRoom(W),
-      all = golf + range + family,
+      all = golf + range + family + sim,
       fit = all > room ? room / all : 1;
     const member = n ? W.members.reduce((a, q) => a + 0.12 + q.mood * 0.0032, 0) * Math.sqrt(Math.min(1, sky)) : 0;
     return (now = {
       golf: golf * fit,
       range: range * fit,
       family: family * fit,
+      sim: sim * fit,
+      junior, // their parents drop them at the gate
       member,
       busy: price.peak / price.all,
       quiet: price.off / price.all,
       lost: all - all * fit,
       marks: marks * fit,
-      why: tellWhy(W, why, all - all * fit, n, pros * fit, golf * fit).concat(n && GT.markWhy ? GT.markWhy(W, marks * fit) : []),
+      why: (shut ? [{ text: 'The course is closed for a wedding.', up: false }] : tellWhy(W, why, all - all * fit, n, pros * fit, golf * fit)).concat(n && GT.markWhy ? GT.markWhy(W, marks * fit) : [], party < 1 && party > 0 ? [{ text: 'There is a wedding here today, so fewer people come to play.', up: false }] : party > 1 ? [{ text: 'It is a charity day, and people like to help.', up: true }] : []),
     });
   }
   function tellWhy(W, why, lost, n, pros, golf) {
@@ -427,7 +436,7 @@
   // People a day, as things stand now.
   GT.crowdToday = W => {
     const c = crowd(W);
-    return { golf: c.golf, member: c.member, range: c.range, family: c.family, lost: c.lost, marks: c.marks };
+    return { golf: c.golf, member: c.member, range: c.range, family: c.family, junior: c.junior, sim: c.sim, lost: c.lost, marks: c.marks };
   };
   // People an hour at this moment.
   GT.demand = function (W) {
@@ -440,6 +449,8 @@
       member: c.member * g,
       range: c.range * (late ? lateHours : funHours)(t),
       family: c.family * funHours(t),
+      junior: c.junior * (GT.weekday() < 5 ? afterSchool : saturday)(t),
+      sim: c.sim * lateHours(t),
     };
   };
 
@@ -475,6 +486,8 @@
     'Teeing off on time': 'onTime',
     'The crazy golf': 'crazy',
     'The driving range': 'rangeFun bays',
+    'The junior academy': 'juniorFun',
+    'The golf simulators': 'simFun',
     'The practice green': 'warm',
     'The fountain': 'fount',
     'The statue': 'statue',
@@ -583,7 +596,7 @@
 
   // How a mood is retold: a happy visit sounds better by the time it reaches the village, and a poor one worse.
   const retold = mood => clamp(50 + (mood - 50) * 1.65, 0, 100);
-  const WEIGHT = { visitor: 1, member: 0.6, range: 0.2, family: 0.2 };
+  const WEIGHT = { visitor: 1, member: 0.6, range: 0.2, family: 0.2, junior: 0.2, sim: 0.2 };
   function goodbye(W, g) {
     const w = WEIGHT[g.kind];
     if (!w || !W) return;
@@ -617,7 +630,7 @@
     { holes: 14, rep: 64, visitors: 7000, club: 2, grass: 66, marks: 5, members: 40, event: 'county', other: 2 },
     { holes: 18, rep: 72, visitors: 18000, club: 3, grass: 74, marks: 5.4, members: 90, event: 'national', other: 3 },
   ];
-  const OTHER = ['range', 'crazy', 'shop', 'school', 'cafe', 'buggy', 'trolley'];
+  const OTHER = ['range', 'crazy', 'academy', 'sims', 'shop', 'school', 'cafe', 'buggy', 'trolley'];
   GT.starList = function (W) {
     const N = NEEDS[W.stars + 1];
     if (!N) return [];
@@ -912,6 +925,7 @@
     GT.emit('member', { m: q, joined: true });
     return q;
   }
+  GT.joinClub = join;
   function maybeJoin(W, g, mood) {
     if (mood < 64 || W.members.length >= GT.memberRoom(W) || !g.name || g.pal || W.members.some(q => q.name === g.name)) return;
     const r = W.dues / GT.duesFair(W);

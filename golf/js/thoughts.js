@@ -261,6 +261,10 @@
   def('schoolFun', 'star', 6, 24, 'I can hit it now. Not where I want, but I can hit it.', 'The teacher only sighed twice.',
     'I have learned to stand properly. Hitting is next week.');
 
+  def('juniorFun', 'star', 7, 24, 'I hit it further than my dad does.', 'The teacher says I have a good swing. I have not told her I was aiming the other way.', 'When I am ten I am going to win everything.', 'We are allowed to shout. This is the best sport.');
+  def('simFun', 'ball', 6, 24, 'I played the best course in the world and then had chips.', 'It is raining out there. In here it is always half past two in June.', 'I broke par. The machine said well done, which is more than my friends do.', 'I lost a ball. In a computer.');
+  def('wedding', 'happy', 8, 24, 'I never cry at weddings. There is sand in my eye.', 'The view behind them was so good that I forgot to look at them.', 'I have eaten nine small sandwiches and I am not sorry.', 'Somebody threw the flowers and a golfer caught them.');
+
   // From the club, with compliments
   def('treatDrink', 'drink', 4, 1, 'A free lemonade, with a small umbrella in it. I feel like royalty.',
     'Somebody just gave me a drink. I did not even have to look sad.',

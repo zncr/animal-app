@@ -870,7 +870,7 @@
       top = 0;
     for (const p of GT.golfers || []) {
       const q = p.need;
-      if (!q || p.kind === 'pro' || p.kind === 'range' || p.kind === 'family' || !zoneAt(W, c, p.x, p.y)) continue;
+      if (!q || p.kind === 'pro' || ['range', 'family', 'junior', 'sim', 'guest'].includes(p.kind) || !zoneAt(W, c, p.x, p.y)) continue;
       const s = Math.max(q.drink || 0, (q.food || 0) * 0.7) - 30 - GT.dist(p.x, p.y, c.x, c.y) * 0.7;
       if (s > top) {
         top = s;

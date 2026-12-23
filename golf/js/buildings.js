@@ -2236,6 +2236,109 @@
     ])
       t.ball([f, s, 0.53], 0.05, '#ffffff', { bias: 0.3, flat: 0.7 });
   };
+  /* ---------- the junior academy and the simulators ---------- */
+  // A bright little schoolroom with a flag, and a small lawn in front where the children stand.
+  B.academy = () =>
+    whole(
+      4,
+      3,
+      2.5,
+      K => {
+        const wall = '#ffd95e',
+          roof = '#3aa7e0',
+          band = (c, L, H) => rect(c, 0, 0, L, 8, '#ff8a4f');
+        K.box([0.3, 0.2, 0], [2.9, 1.3, 1.1], wall, {
+          front: (c, L, H) => {
+            band(c, L, H);
+            eaves(c, L, H);
+            win(c, 9, -13, 15, 15);
+            win(c, L - 25, -13, 15, 15);
+            door(c, L / 2 - 8, 16, 29, '#e0457b', { arch: 1 });
+          },
+          side: (c, L, H) => {
+            band(c, L, H);
+            win(c, L / 2 - 7, -13, 14, 15);
+          },
+          back: (c, L, H) => {
+            band(c, L, H);
+            win(c, 10, -13, 15, 15);
+            win(c, L - 26, -13, 15, 15);
+          },
+        });
+        K.gable(0.3, 0.2, 2.9, 1.3, 1.1, 0.66, 'a', 0.16, roof, { wall, end: null });
+        for (const a of [3.12, 3.78]) K.post(a, 1.12, 0, 0.75, 0.035, '#8c6440');
+        K.box([3.05, 1.16, 0.34], [3.85, 1.22, 0.76], '#e0457b', { front: (c, L, H) => sign(c, 'JUNIORS', 1.5, -1.5, L - 3, H - 3, '#ffffff', '#e0457b') });
+        [
+          [0.5, 1.75, '#ff5a4f'],
+          [3.5, 1.7, '#ffd23f'],
+        ].forEach(([a, b, col]) =>
+          K.thing(a, b, 0, 0.05, 0.7, (c, x, y) => {
+            line(c, [x, y, x, y - 26], 1.6, '#fffaf0');
+            c.fillStyle = col;
+            c.beginPath();
+            c.moveTo(x, y - 26);
+            c.lineTo(x + 11, y - 22);
+            c.lineTo(x, y - 17);
+            c.fill();
+          }),
+        );
+      },
+      null,
+      G => {
+        G.poly([0, 0, 4, 0, 4, 3, 0, 3], '#8ccc52');
+        G.blob(2, 2.2, 1.7, '#a4e066', 0.42);
+        for (const [a, b] of [[0.5, 1.75], [3.5, 1.7]]) G.oval(a, b, 0.09, '#2c4a2a');
+        G.line([1.6, 1.3, 1.6, 3], 0.4, '#e9d3a2');
+        for (const [a, b] of [[0.9, 2.5], [2.3, 2.7], [2.9, 2.1], [3.3, 2.6], [1.1, 2.1]]) G.oval(a, b, 0.05, '#ffffff');
+      },
+    );
+  // A long low hall with three big screens under a canopy, and a mat in front of each.
+  B.sims = () =>
+    whole(
+      4,
+      3,
+      2.2,
+      K => {
+        const wall = '#3c4c66',
+          view = ['#7fd0f5', '#ffc987', '#a9b8ff'];
+        K.box([0.15, 0.2, 0], [3.85, 1.7, 1.5], wall, {
+          front: (c, L, H) => {
+            for (let k = 0; k < 3; k++) {
+              const x = 5 + (k * (L - 10)) / 3,
+                w = (L - 10) / 3 - 4,
+                h = H - 17;
+              rect(c, x + 1, -5, w, h, '#10161f');
+              shine(c, () => {
+                rect(c, x + 3, -7, w - 4, h - 4, view[k]);
+                rect(c, x + 3, -7, w - 4, 8, '#62b14a');
+                oval(c, x + w * 0.62, -13, w * 0.2, 2.2, '#a4e066');
+                line(c, [x + w * 0.62, -13, x + w * 0.62, -22], 1.1, '#ffffff');
+                oval(c, x + w * 0.28, -h + 5, 3, 3, '#fff6c9');
+              });
+            }
+          },
+          side: (c, L, H) => {
+            rect(c, 0, 0, L, 6, T(wall, -0.25));
+            win(c, L / 2 - 6, -20, 12, 12);
+          },
+          back: (c, L, H) => {
+            rect(c, 0, 0, L, 6, T(wall, -0.25));
+            door(c, L / 2 - 8, 16, 30, '#ffd23f');
+          },
+        });
+        K.box([0.05, 0.1, 1.5], [3.95, 1.82, 1.62], '#e9eef2', {});
+        K.box([0.5, 0.4, 1.62], [1.1, 0.8, 1.84], '#aab6c0', {});
+        K.box([0.95, 1.5, 1.62], [3.05, 1.62, 2.08], '#ffd23f', { front: (c, L, H) => sign(c, 'INDOOR GOLF', 2, -2, L - 4, H - 4, '#ffd23f', '#1c2b33') });
+      },
+      null,
+      G => {
+        G.poly([0, 0, 4, 0, 4, 3, 0, 3], '#cfc6b6');
+        for (const a of [0.78, 2, 3.22]) {
+          G.poly([a - 0.42, 1.95, a + 0.42, 1.95, a + 0.42, 2.7, a - 0.42, 2.7], '#3f8f4a');
+          G.oval(a + 0.18, 2.1, 0.05, '#ffffff');
+        }
+      },
+    );
   B.crazy = () => {
     const part = (a0, b0, a1, b1, tall, draw, live) => ({ box: [a0, b0, a1, b1], tall, draw, live });
     return {
@@ -2888,6 +2991,8 @@
     shed: [1.9, 2.3, 3.3],
     trolley: [1.7],
     cabin: [2.3],
+    academy: [2.2],
+    sims: [2.1],
     sprink: [0.5],
     shop: [1.8, 2.9, 4.1, 4.8],
     putt: [0.7],

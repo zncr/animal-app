@@ -1395,6 +1395,35 @@
       for (const a of [1.08, 1.84]) K.post(a, 0.3, 0, 1.24, 0.03, '#8c6440');
       ['#ff5a4f', '#ffd23f', '#3aa7e0'].forEach((col, i) => K.toy(1.2 + i * 0.29, 0.66, 0, 0.14, 0.7, 0.15, 1, t => art.trolleyParts(t, col), 38));
     });
+  // A log cabin with a porch, a stone chimney and lamplight in the windows.
+  B.cabin = () =>
+    whole(2, 2, 2.3, K => {
+      const wood = '#b07a48',
+        logs = (c, L, H) => {
+          boards(wood, 5.2)(c, L, H);
+          eaves(c, L, H);
+        };
+      K.box([0.2, 0.2, 0], [1.8, 1.3, 1.1], wood, {
+        front: (c, L, H) => {
+          logs(c, L, H);
+          door(c, L / 2 - 8, 16, 32, A());
+          win(c, 6, -26, 11, 12);
+          win(c, L - 17, -26, 11, 12);
+        },
+        side: (c, L, H) => {
+          logs(c, L, H);
+          win(c, L / 2 - 6, -26, 12, 12);
+        },
+        back: (c, L, H) => {
+          logs(c, L, H);
+          win(c, L / 2 - 6, -26, 12, 12);
+        },
+      });
+      K.gable(0.2, 0.2, 1.8, 1.3, 1.1, 0.62, 'a', 0.14, '#4f7a52', { wall: wood, end: boards(wood, 5.2) });
+      K.box([1.36, 0.42, 1.2], [1.6, 0.66, 2.05], '#b9b2a6', {});
+      K.box([0.2, 1.3, 0], [1.8, 1.72, 0.08], '#d3a06c', {});
+      K.box([0.34, 1.36, 0.08], [0.72, 1.5, 0.3], '#fff6e4', {});
+    });
   B.sprink = () =>
     whole(
       1,
@@ -2858,6 +2887,7 @@
     bench: [0.6],
     shed: [1.9, 2.3, 3.3],
     trolley: [1.7],
+    cabin: [2.3],
     sprink: [0.5],
     shop: [1.8, 2.9, 4.1, 4.8],
     putt: [0.7],

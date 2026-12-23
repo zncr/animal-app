@@ -291,7 +291,7 @@
   // The square just outside the front door, where people queue.
   GT.door = function (b) { const [w, d] = GT.footprint(b); return [{ x: b.x + w / 2, y: b.y + d + 0.4 }, { x: b.x + w + 0.4, y: b.y + d / 2 }, { x: b.x + w / 2, y: b.y - 0.4 }, { x: b.x - 0.4, y: b.y + d / 2 }][b.rot % 4]; };
   GT.canBuild = function (W, type, x, y, rot) {
-    const T = GT.BUILDS[type], [w, d] = GT.footprint({ type, rot }); if (!GT.free() && W.stars < T.star[0]) return `Needs ${T.star[0]} stars.`; if (T.only && W.builds.some(b => b.type === type)) return 'You already have one.';
+    const T = GT.BUILDS[type], [w, d] = GT.footprint({ type, rot }); if (!GT.free() && W.stars < T.star[0]) return `Needs ${T.star[0]} stars.`; if (T.only && W.builds.some(b => b.type === type)) return 'You already have one.'; if (T.most && W.builds.filter(b => b.type === type).length >= T.most) return `${T.most} is as many as there is room for.`;
     let lo = 99, hi = -99; for (let j = y; j < y + d; j++) for (let i = x; i < x + w; i++) { const t = GT.whyNot(W, i, j); if (t) return t; const s = W.s[j * N + i]; if (s === SURF.WATER) return 'You cannot build on water.'; if (s === SURF.TEE || s === SURF.GREEN) return 'That is part of a hole.'; for (const h of [W.h[j * V + i], W.h[j * V + i + 1], W.h[(j + 1) * V + i], W.h[(j + 1) * V + i + 1]]) { lo = Math.min(lo, h); hi = Math.max(hi, h); } }
     if (hi - lo > (w * d > 60 ? 3 : 1.6)) return 'The ground is too steep there.'; return null;
   };

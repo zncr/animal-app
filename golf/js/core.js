@@ -99,6 +99,7 @@
     range: { name: 'Driving range', w: 7, d: 22, cost: [28000, 24000, 38000, 60000], keep: [90, 150, 230, 340], names: ['Open bays', 'Covered bays', 'Floodlit range', 'Target golf range'], star: [2, 2, 3, 4], pull: [28, 45, 66, 90], need: ['warm'], take: [25, 27, 30, 34], look: -0.3, line: 'Big and expensive, but it brings in people who have never played a round, and some come back to try.' },
     crazy: { name: 'Crazy golf', w: 5, d: 5, cost: [16000], keep: [70], star: [2], pull: 20, take: [12], look: 0.2, line: 'A windmill, a dinosaur and very serious children.' },
     school: { name: 'Golf school', w: 3, d: 2, cost: [18000], keep: [110], star: [3], pull: 8, take: [30], look: 0, line: 'Lessons turn beginners into regulars who lose fewer balls.' },
+    cabin: { name: 'Cabin', w: 2, d: 2, cost: [4500], keep: [20], star: [2], most: 8, look: 0.3, line: 'Guests stay a night, play on both days and eat at the club. They book up to three weeks ahead.' },
     trolley: { name: 'Trolley hire', w: 2, d: 1, cost: [2400], keep: [8], star: [1], take: [4], look: -0.1, line: 'Clubs on wheels. Golfers walk quicker, tire less and complain about their backs less.' },
     buggy: { name: 'Buggy shed', w: 3, d: 2, cost: [15000], keep: [80], star: [2], take: [10], look: -0.2, line: 'Buggies are quick on paths and slow on everything else.' },
     cafe: { name: 'Halfway house', w: 3, d: 2, cost: [17000], keep: [85], star: [3], need: ['food', 'drink', 'toilet', 'rest'], take: [13], pull: 5, look: 0.5, line: 'A proper lunch in the middle of the round.' },
@@ -204,7 +205,7 @@
 
   /* ---------- money ---------- */
   // Every sum goes through here, so the accounts always add up. cat is one of GT.CATS.
-  GT.CATS = { fees: 'Green fees', member: 'Memberships', food: 'Food and drink', shop: 'Shop', practice: 'Practice and family', buggy: 'Buggies and trolleys', event: 'Tournaments', prize: 'Your winnings', wages: 'Wages', keep: 'Upkeep', build: 'Building', land: 'Land', loan: 'Loan', ads: 'Advertising', other: 'Other' };
+  GT.CATS = { fees: 'Green fees', member: 'Memberships', food: 'Food and drink', stay: 'Cabins', shop: 'Shop', practice: 'Practice and family', buggy: 'Buggies and trolleys', event: 'Tournaments', prize: 'Your winnings', wages: 'Wages', keep: 'Upkeep', build: 'Building', land: 'Land', loan: 'Loan', ads: 'Advertising', other: 'Other' };
   GT.free = () => GT.S.mode === 'sandbox';
   GT.can = cost => GT.free() || GT.S.money >= cost;
   GT.earn = function (sum, cat) { GT.S.today[cat] = (GT.S.today[cat] || 0) + sum; if (!GT.free()) GT.S.money += sum; };

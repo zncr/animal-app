@@ -236,7 +236,7 @@
 
   /* What the next seven days should bring, today included: green fees that are booked and those that are likely on top, memberships that
    * run out and will mostly be renewed, and what everything else has been earning and costing. {rows: [{name, v}], total, booked, groups} */
-  const PLANNED = new Set(['fees', 'member', 'build', 'land', 'loan', 'event', 'prize', 'other']); // counted above, or not to be counted on
+  const PLANNED = new Set(['fees', 'member', 'build', 'land', 'loan', 'event', 'prize', 'other', 'stay']); // counted above, or not to be counted on
   GT.weekPlan = function (W) {
     const S = GT.S,
       week = GT.teeWeek(W),
@@ -252,6 +252,8 @@
       ];
     const lunch = GT.societyLunches ? GT.societyLunches(W) : 0;
     if (lunch) rows.push({ name: 'Society lunches', v: lunch });
+    const nights = GT.cabinsAhead ? GT.cabinsAhead(W, GT.WEEK) : 0;
+    if (nights) rows.push({ name: 'Nights booked in the cabins', v: nights });
     if (due) rows.push({ name: `${GT.plural(due, 'membership')} up for renewal`, v: due * W.dues });
     let more = 0,
       cost = 0;
@@ -290,7 +292,7 @@
       lost = 0;
     for (let day = e.day; day < e.day + (e.days || 1); day++) {
       for (const r of rowsOn(W, day)) {
-        if (r.q) continue;
+        if (r.q || r.z) continue; // societies and the cabins look after their own
         const who = r.m ? { members: W.members.filter(m => r.m.includes(m.id)) } : { n: r.n, name: r.w };
         let ok = false;
         for (const to of [day - 1, e.day + (e.days || 1), day - 2]) if (!ok && to > GT.S.day && (!r.m || who.members.length)) ok = !!GT.bookTee(W, to, who, r.t);
@@ -326,6 +328,7 @@
         if (t === null || n === null || !k.length) continue;
         const q = { t, n, w: GT.cleanName(r.w, 40) || 'Somebody', k, f: num(r.f, 0, 1e5) || 0, o: num(r.o, 0.1, 1) || 1, s: whole(r.s, 0, 2) || 0 };
         if (typeof r.q === 'string') q.q = r.q.slice(0, 24);
+        if (typeof r.z === 'string') q.z = r.z.slice(0, 12);
         if (Array.isArray(r.m)) q.m = r.m.filter(id => typeof id === 'string' || typeof id === 'number').slice(0, 4);
         if (q.s !== 2 && seen.has(t)) continue;
         if (q.s !== 2) seen.add(t);

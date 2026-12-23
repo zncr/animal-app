@@ -415,6 +415,7 @@
       const off = W.fee / GT.feeFair(W);
       if (f && (off < 0.75 || off > 1.4)) add(Object.assign(f, { why: f.why.replace('The price is not right. ', '') }), 88);
     }
+    if (open(W, 'cabin') && !has(W, 'cabin') && W.holes.length >= 5 && GT.can(GT.buildCost('cabin', 0) * 1.6)) add(Object.assign({ key: 'cabin', text: 'Build a cabin', why: 'Guests stay a night, play on both days and eat at the club. They book weeks ahead, so you know what is coming.' }, place('cabin')), 48);
     if (W.soc && W.soc.ask) {
       const o = GT.societyOffer(W, W.soc.ask);
       add(Object.assign({ key: 'society', text: `Answer ${GT.societyName(W.soc.ask)}`, why: `${o.text} That is ${m(o.sum)}. ${W.soc.ask.by <= S.day ? 'They need to know by this evening.' : 'They need to know by tomorrow evening.'}` }, tab('tees', 'See the offer')), 91);

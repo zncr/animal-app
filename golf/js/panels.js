@@ -128,7 +128,7 @@
       return L.length ? `<div class="says">${L.map(([t, q]) => `<p>${safe(t)} <small>${safe(q.g.name)}${q.n > 1 ? ` and ${q.n - 1} more` : ''}</small></p>`).join('')}</div>` : '<p class="lead">Nobody has said anything yet.</p>';
     },
   };
-  const doing = g => { const n = g.holeId ? holeNo(g.holeId) : null, thru = (g.card || []).length, s = (g.card || []).reduce((a, c) => a + c.n - c.par, 0); return g.kind === 'range' ? 'Here for the driving range' : g.kind === 'family' ? 'Here for the crazy golf' : `${n ? 'Hole ' + n : 'Walking'}${thru ? `, ${toPar(s)} after ${thru}` : ''}${g.team ? `, playing for ${safe(g.team)}` : g.pal ? ', a regular' : g.kind === 'member' ? ', member' : g.kind === 'pro' ? ', professional' : ''}`; };
+  const doing = g => { const n = g.holeId ? holeNo(g.holeId) : null, thru = (g.card || []).length, s = (g.card || []).reduce((a, c) => a + c.n - c.par, 0); return g.kind === 'range' ? 'Here for the driving range' : g.kind === 'family' ? 'Here for the crazy golf' : `${n ? 'Hole ' + n : 'Walking'}${thru ? `, ${toPar(s)} after ${thru}` : ''}${g.team ? `, playing for ${safe(g.team)}` : g.pal ? ', a regular' : g.stay ? ', staying in a cabin' : g.kind === 'member' ? ', member' : g.kind === 'pro' ? ', professional' : ''}`; };
   V.golfer = {
     title: () => { const g = GT.findGolfer && GT.findGolfer(P.data.id); return g ? g.name : P.data.name || 'Gone home'; },
     main() {
@@ -166,8 +166,9 @@
     title: () => { const b = bld(); return b ? GT.buildName(b) : 'Building'; },
     main() {
       const b = bld(); if (!b) return '<p>That building has gone.</p>'; const T = GT.BUILDS[b.type], n = (b.lvl || 0) + 1, more = n < T.cost.length, why = more ? GT.canUpgrade(GT.W, b) : null, key = b.lvl ? `${b.type}:${b.lvl}` : b.type;
-      return `<div class="wrap" style="flex-wrap:nowrap">${pic('build', key, 120)}<p>${T.line}</p></div><div class="list">${row('Costs to run', m(GT.stat(b, 'keep')) + ' a day')}${GT.stat(b, 'take') && b.type === 'shop' ? row('Made today', m(b.day || 0)) + row('Made in all', m(b.cash || 0)) : GT.stat(b, 'take') ? row('A customer spends', 'about ' + m(GT.stat(b, 'take') * (T.need && T.need.includes('food') ? GT.W.food : 1))) + row('Taken today', m(b.day || 0)) + row('Taken in all', m(b.cash || 0)) : ''}${GT.stat(b, 'pull') ? row('Brings in', `about ${GT.stat(b, 'pull')} people a day`) : ''}${T.mark ? GT.markRows(GT.W, b).map(q => row(...q)).join('') : ''}</div>
+      return `<div class="wrap" style="flex-wrap:nowrap">${pic('build', key, 120)}<p>${T.line}</p></div><div class="list">${row('Costs to run', m(GT.stat(b, 'keep')) + ' a day')}${b.type === 'cabin' || (GT.stat(b, 'take') && b.type === 'shop') ? row('Made today', m(b.day || 0)) + row('Made in all', m(b.cash || 0)) : GT.stat(b, 'take') ? row('A customer spends', 'about ' + m(GT.stat(b, 'take') * (T.need && T.need.includes('food') ? GT.W.food : 1))) + row('Taken today', m(b.day || 0)) + row('Taken in all', m(b.cash || 0)) : ''}${GT.stat(b, 'pull') ? row('Brings in', `about ${GT.stat(b, 'pull')} people a day`) : ''}${T.mark ? GT.markRows(GT.W, b).map(q => row(...q)).join('') : ''}</div>
       ${more ? `<section><h3>Next: ${T.names ? T.names[n].toLowerCase() : 'bigger'}</h3><p>${upgradeText(b, n)}</p>${why ? `<p class="warn">${why}</p>` : ''}<div class="wrap" style="margin-top:8px">${btn('better', b.id, `Upgrade, ${m(GT.buildCost(b.type, n))}`, 'main', why)}</div></section>` : T.cost.length > 1 ? '<p>It is as good as it gets.</p>' : ''}
+      ${b.type === 'cabin' ? `<section><h3>A night costs ${m(GT.cabinPrice(GT.W))}</h3><p>${GT.cabinWords(GT.W)} The price is the same for every cabin. Those who have booked pay what they were told.</p><div class="wrap" style="margin-top:8px">${btn('cabinfee', -5, `${m(5)} less`, 'small')}${btn('cabinfee', 5, `${m(5)} more`, 'small')}</div></section><section><h3>The next two weeks</h3><div class="nights">${GT.cabinDays(GT.W, b).map(q => `<span class="${q.s ? 'on' : ''}"><small>${GT.DAYS[GT.weekday(q.day)].slice(0, 3)}</small><b>${q.s ? q.s.n : ''}</b></span>`).join('')}</div><p class="dim">The number is how many are staying. ${GT.cabinsAhead(GT.W) ? `Nights booked in all your cabins: ${m(GT.cabinsAhead(GT.W))}.` : 'Nobody has booked yet. People ring up each morning, once there are three holes to play.'}</p></section>` : ''}
       ${b.type === 'shop' ? `<div class="wrap">${btn('clubtab', 'shop', 'What it sells', '')}</div>` : b.type === 'school' || b.type === 'range' || b.type === 'putt' ? `<div class="wrap">${btn('clubtab', 'pros', 'Golf pros', '')}</div>` : ''}${b.type === 'club' ? '' : `<div class="wrap">${btn('knock', b.id, 'Pull it down', 'small bad')}</div>`}`;
     },
   };
@@ -263,6 +264,7 @@
   const A = {
     favour: v => { const s = GT.nextSteps(GT.W).find(q => q.key === 'pal.' + v); if (s && s.go) { if (GT.phone() && !/^(club|events|building)$/.test(P.name)) P.close(); s.go(); } },
     nofavour: v => { const r = GT.declineRegular(GT.W, v); if (!r.ok) oops(r.why); else GT.note('You explained. They took it well.', 'info'); },
+    cabinfee: v => { GT.setCabinPrice(GT.W, GT.cabinPrice(GT.W) + +v); },
     society: v => {
       const W = GT.W, q = W.soc && W.soc.ask; if (v === 'more') { const r = GT.haggleSociety(W); if (!r.ok) return oops(r.why); beep(r.good ? 'cash' : 'no'); return GT.note(r.said, r.good ? 'good' : r.gone ? 'bad' : 'info'); }
       const r = GT.answerSociety(W, v === 'yes'); if (!r.ok) return oops(r.why); if (v === 'yes') { beep('cash'); P.teeDay = q.day - GT.S.day; P.teeFrom = GT.S.day; }

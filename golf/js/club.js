@@ -470,6 +470,7 @@
     'Being members here': 'homeClub',
     'Playing the owner': 'beatOwner halvedOwner lostOwner',
     'Being remembered as a regular': 'pal',
+    'A night in a cabin': 'slept',
     'Lunch with their society': 'lunch',
     'Teeing off on time': 'onTime',
     'The crazy golf': 'crazy',

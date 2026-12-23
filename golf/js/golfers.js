@@ -42,7 +42,7 @@
     const r = GT.R, pro = player(kind), base = Number.isFinite(p.mood) ? (p.mood + 60) / 2 : 55 + r() * 12;
     return {
       id: 'g' + ++lastPerson, name: p.name, kind, skill: p.skill, reach: p.reach || 1, look: p.look || GT.randomLook(r),
-      memberId: p.memberId || null, pal: p.pal || null, group: grp, slot: k,
+      memberId: p.memberId || null, pal: p.pal || null, stay: p.stay || null, slept: !!p.slept, group: grp, slot: k,
       hole: 0, holeId: null, card: [], strokes: 0, mood: pro ? 65 : base, need: { food: r() * 45, drink: r() * 45, toilet: r() * 40, rest: r() * 25 },
         spent: 0, thoughts: [], felt: {},
       state: 'walk', since: now, next: 'wait', x: 0, y: 0, face: -Math.PI / 2, pose: 'walk', t: 0, say: null, buggy: false, trolley: false, ball: null,
@@ -226,9 +226,9 @@
     const W = GT.W, kind = o.kind || 'visitor', L = (o.holes || []).slice(), s = L.length ? (o.start || 0) % L.length : 0;
     if (!(o.players || []).length) return null; now = GT.S.played;
     const grp = newGroup(kind, { holes: L.slice(s).concat(L.slice(0, s)), nerve: o.nerve || 1, onHole: o.onHole || null, onDone: o.onDone || null, row: o.row || null });
-    const c = club(W), inside = player(kind) && c;
+    const c = club(W), inside = player(kind) && c; grp.bed = o.bed || null;
     o.players.slice(0, 4).forEach((p, k) => {
-      const g = person(kind, p, grp, k), q = inside ? doorstep(W, c, k) : gateSpot(W, k); g.x = q.x; g.y = q.y; if (!inside) g.y += (k % 2) * 0.18;
+      const g = person(kind, p, grp, k), q = inside ? doorstep(W, c, k) : gateSpot(W, k); g.x = q.x; g.y = q.y; if (!inside) g.y += (k % 2) * 0.18; if (o.from) { g.x = o.from.x + (k - 1) * 0.2; g.y = o.from.y; }
       grp.players.push(g); people.push(g);
     });
     if (player(kind)) decide(grp, W); else if (o.stop) goStop(grp, W, (o.stop.use !== 'crazy' && bookLesson(grp, W, o.stop)) || o.stop);
@@ -251,7 +251,7 @@
   function goHome(grp, W) {
     finish(grp); grp.state = 'home'; grp.since = now; grp.stop = null; grp.turn = null; grp.h = null; const c = club(W);
     grp.players.forEach((g, k) => {
-      cancelLesson(g); g.ball = null; g.fly = null; g.holeId = null; const q = pro(grp) && c ? doorstep(W, c, k) : gateSpot(W, k);
+      cancelLesson(g); g.ball = null; g.fly = null; g.holeId = null; const q = pro(grp) && c ? doorstep(W, c, k) : grp.bed ? { x: grp.bed.x + (k - 1) * 0.2, y: grp.bed.y } : gateSpot(W, k);
       go(g, q.x, q.y, 'gone', { paths: true });
     });
   }
@@ -299,9 +299,9 @@
   }
   // The people of one line of the tee sheet (tees.js) come through the gate, in good time for their tee.
   function booked(row, W) {
-    let L; if (row.m) L = W.members.filter(m => row.m.includes(m.id)).map(asMember); else if (row.q && GT.societyPeople) L = GT.societyPeople(W, row); else { L = fresh(row.n); L[0].name = row.w; }
+    let L; const S = row.z && GT.cabinGuests ? GT.cabinGuests(W, row) : null; if (S) L = S.players; else if (row.m) L = W.members.filter(m => row.m.includes(m.id)).map(asMember); else if (row.q && GT.societyPeople) L = GT.societyPeople(W, row); else { L = fresh(row.n); L[0].name = row.w; }
     if (!L.length) return; if (row.m) for (const m of W.members) if (row.m.includes(m.id)) m.last = GT.S.day;
-    gateFree = now + 0.6; GT.spawnGroup({ kind: row.m ? 'member' : 'visitor', players: L, row });
+    gateFree = now + 0.6; GT.spawnGroup({ kind: row.m ? 'member' : 'visitor', players: L, row, from: S && S.from, bed: S && S.bed });
   }
   // How long before their time a group sets out from the gate: the walk to the desk and to the tee, and a while to look round.
   GT.setOut = function (W, row) {

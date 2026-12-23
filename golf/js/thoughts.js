@@ -94,6 +94,8 @@
   def('pal', 'heart', 5, 20, '{line}');
   def('palSad', 'cross', -3, 20, '{moan}');
 
+  def('slept', 'heart', 5, 999, 'Slept in the cabin and woke up at a golf course. This is how I wish to live.', 'Breakfast, boots, first tee. It took me four minutes.', 'An owl kept me up. I have forgiven the owl.');
+
   // Society days
   def('lunch', 'food', 5, 999, 'Soup, then pie, then a speech about pie.', 'Lunch with everyone at one long table. This is why we come.', 'I sat next to the treasurer. We had the good pudding.');
 

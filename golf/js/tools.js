@@ -10,7 +10,7 @@
     9: 'Lifts the view for anyone nearby.', 0: 'Ordinary grass beside the fairway.', 1: 'Slow going, and balls hide in it.', 8: 'No grass, no water bill.', raise: 'Hold to lift the ground.', lower: 'Hold to dig down.', flat: 'Hold to level the ground to the height where you start.', smooth: 'Hold to take the edges off.',
   };
   const PLANTS = [OBJ.OAK, OBJ.BIRCH, OBJ.PINE, OBJ.CHERRY, OBJ.PALM, OBJ.CACTUS, OBJ.BUSH, OBJ.ROCK, OBJ.SCRUB, OBJ.REEDS, 0];
-  const HOUSES = ['snack', 'toilet', 'bench', 'putt', 'shed', 'sprink', 'park', 'range', 'crazy', 'shop', 'trolley', 'buggy', 'fount', 'cafe', 'school', 'statue'];
+  const HOUSES = ['snack', 'toilet', 'bench', 'putt', 'shed', 'sprink', 'park', 'range', 'crazy', 'shop', 'trolley', 'buggy', 'fount', 'cabin', 'cafe', 'school', 'statue'];
   const SIZES = [1, 2, 4, 7];
   const T = GT.tools = { on: false, tab: 'hole', ground: SURF.FAIRWAY, plant: OBJ.OAK, thick: 0.5, house: 'snack', rot: 0, size: 2, job: null, par: 3, ang: -0.785, flip: false, hill: 'raise', steep: 1, turn: 0 };
   const DIG = ['raise', 'lower', 'flat', 'smooth'], SCALE = { 1: 0.7, 2: 1, 4: 1.4, 7: 1.9 }, digs = () => T.tab === 'hills' && DIG.includes(T.hill), form = () => T.tab === 'hills' ? GT.FORMS.find(f => f.key === T.hill) : null;

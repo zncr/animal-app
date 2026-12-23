@@ -160,7 +160,7 @@
   function goodSite(o, land) {
     const biome = Object.prototype.hasOwnProperty.call(GT.BIOMES, o.biome) ? o.biome : 'park', own = land.own.some(v => v) ? land.own : land.own.fill(1);
     const W = Object.assign({}, o, land, { own, biome, id: String(o.id || GT.uid()), name: GT.cleanName(o.name, 28) || GT.BIOMES[biome].name, seed: whole(o.seed, 1, 0), made: whole(o.made, 0, 0),
-      sheet: GT.goodSheet ? GT.goodSheet(o.sheet) : o.sheet, staff: list(o.staff).filter(isObj).map(goodStaff), shop: goodShop(o.shop), members: list(o.members), rep: num(o.rep, 20, 0, 100), stars: whole(o.stars, 1, 1, 5), fee: num(o.fee, 7, 0, 1e5), feeEnd: maybe(o.feeEnd, 0, 1e5), offCut: num(o.offCut, 0, 0, 0.6), lesson: num(o.lesson, 1, 0.5, 2), cut: whole(o.cut, 1, 0, 2), tined: maybe(o.tined, -1e6, 1e6), healed: maybe(o.healed, -1e6, 1e6), food: num(o.food, 1, 0, 10), dues: num(o.dues, 600, 0, 1e7), ads: whole(o.ads, 0, 0, 20),
+      sheet: GT.goodSheet ? GT.goodSheet(o.sheet) : o.sheet, rivals: GT.goodRivals ? GT.goodRivals(o.rivals) : o.rivals, staff: list(o.staff).filter(isObj).map(goodStaff), shop: goodShop(o.shop), members: list(o.members), rep: num(o.rep, 20, 0, 100), stars: whole(o.stars, 1, 1, 5), fee: num(o.fee, 7, 0, 1e5), feeEnd: maybe(o.feeEnd, 0, 1e5), offCut: num(o.offCut, 0, 0, 0.6), lesson: num(o.lesson, 1, 0.5, 2), cut: whole(o.cut, 1, 0, 2), tined: maybe(o.tined, -1e6, 1e6), healed: maybe(o.healed, -1e6, 1e6), food: num(o.food, 1, 0, 10), dues: num(o.dues, 600, 0, 1e7), ads: whole(o.ads, 0, 0, 20),
       stats: Object.assign({ visitors: 0, rounds: 0, days: 0 }, isObj(o.stats) ? o.stats : {}), log: list(o.log), nextId: whole(o.nextId, 1, 1) });
     delete W.land; const g = spot(o.gate); W.gate = g ? { x: g.x, y: typeof o.gate.y === 'number' ? GT.clamp(Math.floor(g.y), 12, N - 1) : N - 1 } : { x: 40, y: N - 1 };
     W.nextId = Math.max(W.nextId, topId(o.builds) + 1, topId(o.holes) + 1);
@@ -186,7 +186,7 @@
         v: VERSION, id: /^[\w-]{4,40}$/.test(o.id) ? o.id : GT.uid(), name: GT.cleanName(o.name, 28) || 'Bogey Park', mode: o.mode === 'sandbox' ? 'sandbox' : 'career', diff: whole(o.diff, 1, 0, GT.DIFFS.length - 1),
         made: num(o.made, 0, 0), saved: num(o.saved, 0, 0), played: num(o.played, 0, 0), day: whole(o.day, 0, 0), tod: num(o.tod, 7, GT.OPEN, GT.SHUT - 0.01), money: num(o.money, 0), loan: num(o.loan, 0, 0),
         me: goodMe(o.me), club: goodClub(o.club), sites: [], cur: whole(o.cur, 0, 0, o.sites.length - 1), flags: isObj(o.flags) ? plain(o.flags) : {},
-        book: Object.assign({}, plain(book), { holes: isObj(book.holes) ? plain(book.holes) : {}, aces: list(book.aces), rounds: list(book.rounds), wins: list(book.wins), champs: list(book.champs) }),
+        book: Object.assign({}, plain(book), { holes: isObj(book.holes) ? plain(book.holes) : {}, aces: list(book.aces), rounds: list(book.rounds), wins: list(book.wins), champs: list(book.champs), cups: GT.goodCups ? GT.goodCups(book.cups) : list(book.cups) }),
         news: list(o.news).filter(n => isObj(n) && typeof n.text === 'string').slice(0, 60), ledger: list(o.ledger).filter(isObj), today: isObj(o.today) ? plain(o.today) : {},
       });
       for (const q of o.sites) {

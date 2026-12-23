@@ -234,7 +234,7 @@
     if (player(kind)) decide(grp, W); else if (o.stop) goStop(grp, W, (o.stop.use !== 'crazy' && bookLesson(grp, W, o.stop)) || o.stop);
     else grp.players.forEach((g, k) => { const q = c ? doorstep(W, c, k) : free(W, g.x, g.y - 3) || g; go(g, q.x, q.y, 'desk', { paths: true }); });
     for (const g of grp.players) {
-      if (kind === 'member') feel(g, 'homeClub'); else if (kind === 'visitor' && GT.R() < 0.4) feel(g, 'hello'); GT.emit('arrive', { g });
+      if (kind === 'member' && g.memberId) feel(g, 'homeClub'); else if (kind === 'visitor' && GT.R() < 0.4) feel(g, 'hello'); GT.emit('arrive', { g });
     }
     return grp;
   };

@@ -203,3 +203,11 @@ button.main small, .list button.main small { color: #fff; opacity: .95; }
 /* While a hole is being placed on a phone, the tray is as low as it can be. */
 #tray .does[hidden] { display: none; }
 @media (max-width: 760px) and (orientation: portrait) { #tray.placing .tabs { display: none; } #tray.placing .acts { width: 100%; margin: 0 !important; } #tray.placing .acts .small { flex: 1 1 auto; } #tray.placing .acts .main { flex: 1 1 100%; } }
+
+/* rival clubs */
+.crest1 { flex: none; } .league .who { display: flex; align-items: center; gap: 8px; } .league .who b, .league .who small { display: block; line-height: 1.2; } .league td:first-child { width: 22px; font-weight: 800; }
+.says .by { display: block; margin-top: 3px; } .pairs td { width: 33%; } .pairs td.n { width: 34%; }
+.rival { display: grid; gap: 9px; border-top: 2px solid var(--line); padding-top: 14px; } .rival .top { display: flex; align-items: center; gap: 10px; } .rival .grow { flex: 1; min-width: 0; } .rival .top small { display: block; line-height: 1.3; color: var(--soft); } .rival .starrow { display: flex; gap: 1px; margin: 2px 0; } .rival .starrow .ic { width: 18px; height: 18px; }
+.rival .ask { display: grid; gap: 8px; background: var(--mist); border-radius: var(--r); padding: 10px 12px; }
+.list > button .box1 { width: 22px; height: 22px; border: 2.500px solid var(--line); border-radius: 7px; flex: none; }
+.wrap.stay { position: sticky; bottom: -20px; background: var(--paper); padding: 10px 0; margin-bottom: -10px; }

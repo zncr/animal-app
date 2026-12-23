@@ -59,7 +59,12 @@ test('winter depends on the land', () => {
     desert = season('desert', 3),
     mountain = season('mountain', 3);
   assert.ok(park.kinds.frost > 20, 'parkland has frosty mornings');
-  assert.ok(!park.kinds.snow);
+  // In the park it snows at Christmas and at no other time.
+  const W = start('park');
+  for (let day = 0; day < 280; day++) {
+    GT.S.day = day;
+    assert.ok(GT.todaysWeather(W).kind !== 'snow' || day % 28 === 24, `snow on day ${day}`);
+  }
   assert.ok(links.wind > 19 && links.wind > season('links', 1).wind * 1.4, 'the links have gales');
   assert.ok(mountain.kinds.snow > 25 && mountain.temp < 0, 'the mountain is under snow');
   assert.ok(desert.temp > 14 && desert.temp < 26 && !desert.kinds.frost, 'the desert is mild');

@@ -75,7 +75,11 @@
       c = CLIMATE[W.biome][GT.season(day)],
       B = GT.BIOMES[W.biome];
     // The very first day is always fine, so nobody starts a career in a thunderstorm.
-    const kind = day === 0 ? 'sun' : draw(W, day, r),
+    let kind = day === 0 ? 'sun' : draw(W, day, r);
+    // Fine for the summer evening, and no rain on the Christmas snow, which starts to fall on the first of its days.
+    if (day % GT.YEAR === 12 && WET[kind]) kind = 'sun';
+    if (GT.whiteDay && GT.whiteDay(W, day)) kind = day % GT.YEAR === 24 ? 'snow' : WET[kind] ? 'cloud' : kind;
+    const
       long = { rain: r.range(4, 8), storm: r.range(2, 3.5), snow: r.range(6, 11) }[kind] || 0;
     const from = kind === 'storm' ? r.range(10, 15) : r.range(6, 13);
     p = {
@@ -83,7 +87,7 @@
       kind,
       from,
       to: { fog: r.range(9.5, 11.5), frost: r.range(9, 10.5) }[kind] || from + long,
-      temp: Math.round(c.temp + r.normal() * 2.2 + ({ sun: 2, rain: -2, storm: 1, frost: -3, snow: -2 }[kind] || 0)),
+      temp: Math.round((GT.whiteDay && GT.whiteDay(W, day) ? -1 : c.temp) + r.normal() * 2.2 + ({ sun: 2, rain: -2, storm: 1, frost: -3, snow: -2 }[kind] || 0)),
       wind: GT.clamp(B.wind * (c.blow || 1) * (0.55 + r() * 0.95) * ({ storm: 1.7, fog: 0.4, frost: 0.5, rain: 1.15 }[kind] || 1), 1, 30),
       dir: r() * Math.PI * 2,
       turn: r.range(-0.9, 0.9),

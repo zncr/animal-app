@@ -371,7 +371,7 @@
   function settle(dt) {
     const s = GT.sky && GT.sky.kind,
       now = GT.S.day + GT.S.tod / 24,
-      base = GT.W.biome === 'mountain' && GT.season() === 3 ? 2 : 0;
+      base = GT.seasonSnow(GT.W, GT.S.day, GT.S.tod);
     if (settledOn !== GT.W) snowUntil = -1;
     // Snow lies for most of a day after the last flake, thins to a white dusting, and is gone the day after.
     if (s === 'snow') snowUntil = now + 0.8;
@@ -405,13 +405,15 @@
       deepSnow = settled === 2;
     const wild = c => {
       let q = art.rgb(c);
-      if (season === 0) q = mix(q, '#a6dd55', dry ? 0.06 : 0.14);
+      if (season === 0) q = mix(q, '#a6dd55', dry ? 0.06 : 0.2);
+      if (season === 1 && !dry) q = mix(q, '#e0cf55', biome === 'park' ? 0.22 : 0.1);
       if (season === 2 && !dry) q = mix(q, '#d3a53f', biome === 'links' ? 0.2 : 0.3);
       if (season === 3 && !dry) q = mix(q, '#b9c4a0', 0.38);
       return settled ? mix(q, WHITE, deepSnow ? 0.95 : 0.56) : q;
     };
     const mown = c => {
         let q = art.rgb(c);
+        if (season === 1 && !dry) q = mix(q, '#d8d860', 0.08);
         if (season === 2) q = mix(q, '#cdb24a', 0.09);
         if (season === 3 && !dry) q = mix(q, '#c4d0a6', 0.2);
         return settled ? mix(q, WHITE, deepSnow ? 0.66 : 0.38) : q;
@@ -1091,7 +1093,7 @@
           oval(c, p[0] + q * 5 + 2.4, p[1] - 14, 1.2, 2.4, css(dull(art.rgb('#fff1bd'))), 0.4);
         }
       }
-      if (s < 2 && !pal.settled && r() < (k === DEEP ? 0.42 : 0.16) * (s === 0 ? 1.4 : 1) * (b === 'desert' ? 0.3 : 1)) {
+      if (s < 2 && !pal.settled && r() < (k === DEEP ? 0.42 : 0.16) * (s === 0 ? 1.9 : 0.8) * (b === 'desert' ? 0.3 : 1)) {
         const B = BLOOMS[b],
           col = css(dull(art.rgb(B[(hash(x >> 2, y >> 2, 5) * B.length) | 0]))),
           m = 2 + ((r() * 4) | 0),
@@ -2106,7 +2108,8 @@
   function lookAtSky(dt) {
     const S = GT.S,
       W = GT.W,
-      tod = S.tod,
+      late = GT.lateLight ? GT.lateLight() : 0,
+      tod = S.tod - late * clamp((S.tod - 16) / 3, 0, 1),
       k = GT.sky || {},
       near = 1 - Math.exp(-dt * 0.7),
       go = (key, v) => {
@@ -3859,7 +3862,7 @@
   function airborne(c, w, h, t) {
     const s = pal.season,
       b = pal.biome,
-      n = b === 'desert' || pal.settled ? 0 : s === 2 ? 22 : s === 0 && b === 'park' ? 9 : 0,
+      n = b === 'desert' || pal.settled ? 0 : s === 2 ? 22 : s === 0 ? (b === 'park' ? 18 : 8) : 0,
       cols = s === 2 ? ['#e8842c', '#d9a52f', '#c5532d', '#f0c04a'] : ['#ffb3d1', '#ffd6e6', '#ffffff'];
     for (let i = 0; i < n; i++) {
       const v = 22 + hash(i, 1, 51) * 26,

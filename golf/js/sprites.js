@@ -219,7 +219,8 @@
       R = (o.tall ? (birch ? 25 : 39) : birch ? 15 : cherry ? 21 : 24) * o.size,
       cy = -H + R * 0.92;
     if (o.season === 3 && !o.green) return bare(c, r, bark, H, R, birch, o);
-    const col = o.tint(r.pick(LEAF[kind][Math.min(2, o.season)]));
+    const bloom = o.season === 0 && !o.green && !birch && !cherry && v % 3 === 1; // one in three is out in blossom
+    const col = o.tint(bloom ? (v % 2 ? '#fbe3ee' : '#ffd0e0') : r.pick(LEAF[kind][Math.min(2, o.season)]));
     trunk(c, 0, (birch ? 5 : 7.5) * (o.tall ? 1.7 : 1), cy + R * 0.3, o.tint(bark), birch ? 1.5 : 0);
     if (birch) for (let i = 0; i < (o.tall ? 14 : 5); i++) line(c, [-2.4 + r() * 2, -5 - i * 6, 0.6 + r() * 1.6, -5 - i * 6], 1.3, '#4a4642');
     else line(c, [0.5, cy + R * 0.75, 5, cy + R * 0.3], 2.6, T(o.tint(bark), -0.2));
@@ -248,7 +249,7 @@
     if (!birch) puffs.push([-R * 0.2, cy - R * 0.22, R * 0.46]);
     crown(c, puffs, col, R, 0, cy);
     leaves(c, r, birch ? 12 : 18, -1, cy + (birch ? R * 0.3 : 0), R * 0.92, R * (birch ? 1.1 : 0.85), col);
-    if (cherry && o.season === 0)
+    if ((cherry && o.season === 0) || bloom)
       for (let i = 0; i < 14; i++) {
         const a = r() * TAU,
           d = Math.sqrt(r()) * R * 0.95;
@@ -518,7 +519,7 @@
     const opt = {
       biome: o.biome,
       season: o.season,
-      snow: o.biome === 'mountain' && (o.season === 3 || o.snow),
+      snow: o.snow || (o.biome === 'mountain' && o.season === 3),
       frost: cold,
       green: o.biome === 'desert',
       tall,

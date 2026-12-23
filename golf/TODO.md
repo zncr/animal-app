@@ -23,6 +23,8 @@ Tick things off here. Everything ticked is saved in the repository.
 - [x] Three tees on every hole, and flags that move each day
 - [x] Greens with slopes and steps
 - [x] Greenkeeping that runs itself: heights for every grass, types of grass, and greenkeepers who learn. Automatic, with no choices the player must make
+- [x] Seasons you can see, snow at Christmas and a summer evening
+- [ ] County map: towns that grow, competing courses, how far people come, advertising in a town
 
 ## Before calling it finished
 - [x] Run every test and walk through the game on phone and computer

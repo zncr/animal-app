@@ -152,6 +152,7 @@
   }
 
   const stars = n => `${GT.plural(n, 'star')}`;
+  const fly = sel => (GT.lookAtPlace ? btn('flyto', sel, 'Take me there', 'small') : '');
   function card(W, sel) {
     const C = GT.county(W),
       R = GT.rivals(W),
@@ -165,7 +166,7 @@
         on = GT.postersOn(W, k),
         gain = GT.posterGain(W, k),
         now = (C.last || C.week).n[k];
-      return `<div class="top1"><h3>${safe(t.name)}</h3><p>A ${GT.TOWN_SIZES[t.size].name} of ${count(t.people)} people, ${t.miles} miles away${t.road ? ' on the new road' : ''}.${up > 0.02 ? ` It has grown by ${Math.round(up * 100)}% since you opened.` : ''}</p>
+      return `<div class="top1"><div class="split"><h3>${safe(t.name)}</h3>${fly(sel)}</div><p>A ${GT.TOWN_SIZES[t.size].name} of ${count(t.people)} people, ${t.miles} miles away${t.road ? ' on the new road' : ''}.${up > 0.02 ? ` It has grown by ${Math.round(up * 100)}% since you opened.` : ''}</p>
         <p><b>${GT.plural(now, 'visitor')}</b> came from here ${C.last ? 'last week' : 'so far this week'}.</p>
         <p class="dim">Where its golfers like to play best: ${who.map(q => `${q.i ? safe(q.name) : '<b>you</b>'} ${Math.round(q.v * 100)}%`).join(', ')}.</p>
         ${on ? `<p class="up"><b>Your posters are up until ${GT.DAYS[GT.weekday(C.ads[k])]}.</b></p>` : `<div class="wrap">${btn('posters', k, `Put up posters for a week, ${m(GT.posterCost(W, k))}`, 'small main', why)}</div><p class="dim"><small>${why ? why : gain >= 0.5 ? `Brings about ${GT.plural(Math.max(1, Math.round(gain)), 'more visitor')} a day, if there are tee times for them.` : 'Hardly anybody comes from here yet, so posters would do little.'}</small></p>`}</div>`;
@@ -173,7 +174,7 @@
     if (sel && sel[0] === 'c' && C.clubs[k]) {
       const c = R.clubs[k],
         cheap = c.fee < W.fee;
-      return `<div class="top1"><h3>${safe(c.name)}</h3><p>${stars(c.stars)}, ${GT.plural(c.holes, 'hole')}, ${C.clubs[k].miles} miles away. A hole costs ${m(c.fee)}, and yours costs ${m(W.fee)}.</p><p class="dim">${W.stars < 2 ? 'They leave a new club alone until it has two stars.' : c.stars > W.stars && cheap ? 'Better known and cheaper, so some people go there instead.' : c.stars > W.stars ? 'They have more stars, so some people go there instead.' : cheap ? 'They are cheaper, so some people go there instead.' : 'You are ahead of them.'}${c.work ? ' They are building something.' : ''}</p>${GT.isOpen('rivals') ? `<div class="wrap">${btn('league', '', 'The league', 'small')}</div>` : ''}</div>`;
+      return `<div class="top1"><div class="split"><h3>${safe(c.name)}</h3>${fly(sel)}</div><p>${stars(c.stars)}, ${GT.plural(c.holes, 'hole')}, ${C.clubs[k].miles} miles away. A hole costs ${m(c.fee)}, and yours costs ${m(W.fee)}.</p><p class="dim">${W.stars < 2 ? 'They leave a new club alone until it has two stars.' : c.stars > W.stars && cheap ? 'Better known and cheaper, so some people go there instead.' : c.stars > W.stars ? 'They have more stars, so some people go there instead.' : cheap ? 'They are cheaper, so some people go there instead.' : 'You are ahead of them.'}${c.work ? ' They are building something.' : ''}</p>${GT.isOpen('rivals') ? `<div class="wrap">${btn('league', '', 'The league', 'small')}</div>` : ''}</div>`;
     }
     const q = GT.whereFrom(W, C.last || C.week);
     return `<p>${q.all ? `Half of your visitors ${C.last ? 'last week' : 'this week'} came from within <b>${Math.round(q.half)} miles</b>, inside the dotted line.` : 'Open a hole, and you will see here where people come from.'} Tap a town or a club to see more.</p>`;
@@ -185,7 +186,7 @@
     main() {
       const W = GT.W,
         sel = P.data.sel || '';
-      return `${map(W, sel)}${card(W, sel)}<p class="dim"><small>Towns grow by themselves, and faster near a well-known club. Distances are not drawn to scale.</small></p>`;
+      return `${map(W, sel)}${card(W, sel)}<p class="dim"><small>Towns grow by themselves, and faster near a well-known club. This map is not to scale. To see the real places, zoom out from your course and keep going.</small></p>`;
     },
     from() {
       const W = GT.W,
@@ -201,12 +202,21 @@
         <p class="dim">More stars and a better name bring people from further away. From three stars they come from all over the country.</p>`;
     },
   };
+  // Opened by a tap on the big map: go straight to what was tapped.
+  GT.on('panel', name => {
+    if (name === 'county' && P.data.sel) setTimeout(() => { const e = document.querySelector('#panel .top1'); if (e) e.scrollIntoView({ block: 'nearest' }); }, 60); // prettier-ignore
+  });
   A.place = v => {
     P.data.sel = P.data.sel === v ? '' : v;
     beep('tap');
     P.refresh();
     const e = document.querySelector('#panel .top1');
     if (P.data.sel && e) e.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  A.flyto = v => {
+    beep('tap');
+    if (GT.phone()) P.close();
+    GT.lookAtPlace(v);
   };
   A.posters = v => {
     const r = GT.putPosters(GT.W, +v);

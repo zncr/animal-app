@@ -185,6 +185,8 @@
         c.work = null;
         if (!quiet) {
           log(R, k + 1, q.holes ? `${c.name} has opened ${q.holes === 1 ? 'a new hole' : GT.plural(q.holes, 'new hole')}. That makes ${c.holes}.` : `${c.name} has finished ${q.what}.`);
+          // Tapping this shows the new hole, on the big map.
+          if (q.holes && GT.hasRegion && GT.hasRegion(W)) GT.tell(`${c.name} has opened ${q.holes === 1 ? 'a new hole' : GT.plural(q.holes, 'new hole')}. Tap to have a look.`, 'rival', { place: 'c' + k });
           if (c.stars > was) log(R, k + 1, `${c.name} has earned a star and now has ${c.stars}.`);
         }
       }

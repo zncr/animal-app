@@ -29,7 +29,7 @@ Tick things off here. Everything ticked is saved in the repository.
 - [x] Tournaments over 9 or 18 holes only; 8, 10, 12 or 14 minutes between tee times
 - [x] Happy visitors count double towards a star; goals that pay, sponsors, surprises to tap, earning while away
 - [x] Bigger land parcels at a lower price an acre
-- [ ] One huge map: towns and rival courses round your land that you can scroll to and watch grow
+- [x] One huge map: towns and rival courses round your land that you can scroll to and watch grow
 - [x] One message at a time; statistics page; list of greenkeeping jobs that did not get done
 - [x] Tidier menus: front page of buttons for the club, a way back everywhere, long pages folded
 

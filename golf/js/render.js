@@ -23,7 +23,14 @@
   const turnV = (x, y, r) => (r === 0 ? y : r === 1 ? x : r === 2 ? N - y : N - x);
   const backX = (u, v, r) => (r === 0 ? u : r === 1 ? v : r === 2 ? N - u : N - v);
   const backY = (u, v, r) => (r === 0 ? v : r === 1 ? N - u : r === 2 ? N - v : u);
-  const ground = (x, y) => (GT.W ? GT.heightAt(GT.W, x, y) : 0);
+  // Is there country round the land (region.js), or does it float by itself, as on the title page?
+  const wideOpen = () => !!GT.hasRegion && GT.hasRegion(GT.W);
+  const ground = (x, y) => (!GT.W ? 0 : (x < 0 || y < 0 || x > N || y > N) && wideOpen() ? GT.outHeight(GT.W, x, y) : GT.heightAt(GT.W, x, y));
+  // How far the camera may go, and how far out it may zoom.
+  const LOW = N / 2 - (GT.FAR || N / 2),
+    HIGH = N / 2 + (GT.FAR || N / 2);
+  const keep = v => (wideOpen() ? clamp(v, LOW, HIGH) : clamp(v, 0, N));
+  const leastZoom = () => (wideOpen() ? GT.FAR_ZOOM : GT.MIN_ZOOM);
   let seenX = NaN,
     seenY = NaN,
     seenW = null,
@@ -54,18 +61,21 @@
   };
   // Look along the line of sight from the nearest point it could touch to the furthest, and stop at the first ground.
   function groundUnder(wx, wy) {
-    const diff = wx / HX,
+    const open = wideOpen(),
+      diff = wx / HX,
       high = d => (d * HY - wy) / HZ;
     const at = d => {
       const u = (d + diff) / 2,
         v = (d - diff) / 2,
         x = backX(u, v, vw.r),
         y = backY(u, v, vw.r);
-      return x < 0 || y < 0 || x > N || y > N ? null : { x, y, gap: ground(x, y) - high(d) };
+      return !open && (x < 0 || y < 0 || x > N || y > N) ? null : { x, y, gap: ground(x, y) - high(d) };
     };
     let last = null,
       dLast = 0;
-    for (let d = Math.min(2 * N, (wy + TOP * HZ) / HY); d >= Math.max(0, wy / HY - 0.5); d -= 0.4) {
+    const most = (wy + TOP * HZ) / HY,
+      least = wy / HY - 0.5;
+    for (let d = open ? most : Math.min(2 * N, most); d >= (open ? least : Math.max(0, least)); d -= 0.4) {
       const p = at(d);
       if (!p) {
         last = null;
@@ -88,25 +98,29 @@
     }
     return last && last.gap > -0.25 ? last : null;
   }
-  GT.fromScreen = function (sx, sy) {
+  // The point of the map under a point of the screen, on the player's land or outside it.
+  GT.outAt = function (sx, sy) {
     aimCamera();
-    const p = groundUnder((sx - vw.w / 2) / vw.z + camX, (sy - vw.h / 2) / vw.z + camY);
-    return p ? { x: clamp(p.x, 0, N - 1e-4), y: clamp(p.y, 0, N - 1e-4) } : null;
+    return groundUnder((sx - vw.w / 2) / vw.z + camX, (sy - vw.h / 2) / vw.z + camY);
+  };
+  GT.fromScreen = function (sx, sy) {
+    const p = GT.outAt(sx, sy);
+    return p && p.x >= 0 && p.y >= 0 && p.x <= N && p.y <= N ? { x: clamp(p.x, 0, N - 1e-4), y: clamp(p.y, 0, N - 1e-4) } : null;
   };
   // Put the camera on world pixels (wx, wy), and name the place in the middle by the ground that is seen there.
   function centreOn(wx, wy) {
     const p = groundUnder(wx, wy);
     if (p) {
-      vw.x = clamp(p.x, 0, N);
-      vw.y = clamp(p.y, 0, N);
+      vw.x = keep(p.x);
+      vw.y = keep(p.y);
       vw.up = ((turnU(vw.x, vw.y, vw.r) + turnV(vw.x, vw.y, vw.r)) * HY - wy) / HZ;
       noted();
       return;
     }
     const s = (wy + vw.up * HZ) / HY,
       d = wx / HX;
-    vw.x = clamp(backX((s + d) / 2, (s - d) / 2, vw.r), 0, N);
-    vw.y = clamp(backY((s + d) / 2, (s - d) / 2, vw.r), 0, N);
+    vw.x = keep(backX((s + d) / 2, (s - d) / 2, vw.r));
+    vw.y = keep(backY((s + d) / 2, (s - d) / 2, vw.r));
     vw.up = ground(vw.x, vw.y);
     noted();
   }
@@ -121,6 +135,7 @@
   GT.extras = [];
   GT.extraBalls = [];
   GT.MIN_ZOOM = 0.35;
+  GT.FAR_ZOOM = 0.035; // with the country round the land
   GT.MAX_ZOOM = 2.5;
   GT.panBy = function (dx, dy) {
     glide = null;
@@ -129,7 +144,7 @@
   };
   GT.zoomBy = function (factor, sx, sy) {
     aimCamera();
-    const z = clamp(vw.z * factor, GT.MIN_ZOOM, GT.MAX_ZOOM);
+    const z = clamp(vw.z * factor, leastZoom(), GT.MAX_ZOOM);
     if (z === vw.z) return;
     if (glide) glide.z = null;
     const ox = sx === undefined ? 0 : sx - vw.w / 2,
@@ -145,9 +160,9 @@
     vw.up = ground(vw.x, vw.y);
   };
   GT.look = function (x, y, z, ms) {
-    x = clamp(x, 0, N);
-    y = clamp(y, 0, N);
-    z = z ? clamp(z, GT.MIN_ZOOM, GT.MAX_ZOOM) : vw.z;
+    x = keep(x);
+    y = keep(y);
+    z = z ? clamp(z, leastZoom(), GT.MAX_ZOOM) : vw.z;
     if (!ms || !moving()) {
       vw.x = x;
       vw.y = y;
@@ -202,6 +217,17 @@
     return cut;
   }
   GT.hiddenAt = (x, y) => hiddenBy(turnU(x, y, vw.r), turnV(x, y, vw.r), ground(x, y), vw.r);
+
+  GT.awayFromHome = () => wideOpen() && (vw.z < 0.28 || GT.outsideBy(vw.x, vw.y) > 10);
+  // Back to the player's own land, if the camera has left it.
+  GT.comeHome = function (ms) {
+    if (!GT.awayFromHome()) return false;
+    const h = GT.W.holes[0],
+      p = h ? h.line[h.line.length >> 1] : { x: GT.W.gate.x, y: N - 14 };
+    GT.follow = null;
+    GT.look(p.x, p.y, vw.w < 700 ? 0.5 : 0.7, ms);
+    return true;
+  };
 
   /* ==================== drawing starts here ==================== */
   const art = GT.art;
@@ -482,6 +508,13 @@
     const l = 0.35 + q / 98,
       c = slotCols[s];
     return (inks[id] = css(l < 1 ? mix(c, pal.dim(c), (1 - l) * 1.05) : mix(c, [255, 250, 178], (l - 1) * 0.95)));
+  }
+  // The same as numbers, for the country outside.
+  function shadeOf(c, L, dull) {
+    c = art.rgb(c);
+    if (dull) c = mix(mix(c, pal.haze, 0.46), '#7b8f86', 0.1);
+    L = clamp(L, 0.35, 1.65);
+    return L < 1 ? mix(c, pal.dim(c), (1 - L) * 1.05) : mix(c, [255, 250, 178], (L - 1) * 0.95);
   }
   // Water by its distance from the shore.
   function sea(dull, D) {
@@ -1638,8 +1671,8 @@
     if (!quick) reflect(c, W, X0, Y0, r, live, s);
     extras(CH * 2 - 3);
     extras(CH * 2 - 2);
-    if (edgeV) cliff(c, W, u0, u1, r, true);
-    if (edgeU) cliff(c, W, v0, v1, r, false);
+    if (edgeV && !wideOpen()) cliff(c, W, u0, u1, r, true);
+    if (edgeU && !wideOpen()) cliff(c, W, v0, v1, r, false);
     const key = r * 1000 + id,
       old = pieces.get(key);
     if (old) landPx -= old.px;
@@ -1928,10 +1961,10 @@
         const cv = d - cu,
           x = (cu - cv) * CH * HX,
           y = (cu + cv) * CH * HY;
-        if (x + CH * HX + PAD < camX - hw || x - CH * HX - PAD > camX + hw || y - TOP * HZ > camY + hh || y + CH * 2 * HY + 110 < camY - hh) continue;
+        if (!wide && (x + CH * HX + PAD < camX - hw || x - CH * HX - PAD > camX + hw || y - TOP * HZ > camY + hh || y + CH * 2 * HY + 110 < camY - hh)) continue;
         const id = inView(cu, cv, vw.r),
           p = pieces.get(vw.r * 1000 + id);
-        if (p) {
+        if (p && !wide) {
           if (p.oy > camY + hh || p.oy + p.h < camY - hh) {
             p.used = landClock;
             continue;
@@ -1943,7 +1976,7 @@
   function tendLand(W) {
     landClock++;
     onScreen(W);
-    const want = art.stepFor(Math.min(vw.z * vw.dpr, 4)),
+    const want = wide ? art.stepFor(FAR_SCALE()) : art.stepFor(Math.min(vw.z * vw.dpr, 4)),
       t0 = performance.now(),
       most = hurry > 0 ? 160 : 6;
     if (hurry > 0) hurry--;
@@ -1988,12 +2021,19 @@
       if (n.done) job = null;
       if (performance.now() - t0 > most) break;
     }
+    landWaits = !!job || seen.some(q => {
+      const p = pieces.get(vw.r * 1000 + q.id);
+      return !p || p.stale || p.style !== style || p.step < want;
+    });
     trim();
   }
+  let wide = false, // the player's land is small on the screen, so all of it is wanted
+    landWaits = true;
+  const FAR_SCALE = () => (vw.dpr > 1.4 ? 0.5 : 0.35); // of the one picture of it
   GT.landStats = () => ({
     pieces: pieces.size,
     mpx: landPx / 1e6,
-    waiting:
+    waiting: wide ? +(!far.img || far.W !== GT.W || far.r !== vw.r || far.rough) :
       seen.filter(q => {
         const p = pieces.get(vw.r * 1000 + q.id);
         return !p || p.stale || p.step < art.stepFor(Math.min(vw.z * vw.dpr, 4));
@@ -3927,7 +3967,7 @@
     }
   }
   function drawBadges(W) {
-    if (vw.z > 0.57) return;
+    if (vw.z > 0.57 || vw.z < 0.2) return;
     const c = ctx,
       L = env.club,
       a = clamp((0.57 - vw.z) * 12, 0, 1);
@@ -4091,6 +4131,99 @@
     return true;
   }
 
+  /* ---------- the player's land as one picture, for when it is small ---------- */
+  const far = { img: null, key: '', r: 0, W: null, at: 0, s: 1, x: -N * HX, y: -(TOP * HZ + 130) };
+  const LEAF = { park: ['#79b84a', '#5fa23f', '#d9822f', '#8a8f78'], links: ['#8fa650', '#83994a', '#b89a4c', '#8b8f70'], desert: ['#7a9a56', '#7a9a56', '#8a9450', '#7a9a56'], mountain: ['#4d8f54', '#43824c', '#5b8a4e', '#4c7a58'] };
+  // The land that is painted at the moment, a little each frame. The old picture is shown until the new one is done.
+  let farJob = null;
+  function* makeFar(J) {
+    const { W, r, s, first } = J,
+      c = J.img.getContext('2d'),
+      want = art.stepFor(s),
+      L = things;
+    c.setTransform(s, 0, 0, s, -far.x * s, -far.y * s);
+    // The drawing functions below draw on ctx, so it is lent to them for as long as f runs.
+    const lend = f => {
+      const was = [ctx, step, night];
+      ctx = c;
+      step = env.step = want;
+      bed.shade = Math.round(sky.shade * 40) / 40;
+      try {
+        f();
+      } finally {
+        [ctx, step, night] = was;
+        env.step = step;
+      }
+    };
+    for (let d = 0; d <= NC * 2 - 2; d++)
+      for (let cu = Math.max(0, d - NC + 1); cu <= Math.min(NC - 1, d); cu++) {
+        const id = inView(cu, d - cu, r),
+          p = pieces.get(r * 1000 + id);
+        // The first time a rough piece will do. It is made well for the next picture.
+        if (!p || (!first && (p.stale || p.style !== style))) {
+          if (first) J.rough = true;
+          for (const _ of build(W, r, id, want, first)) yield _;
+        } else if (p.stale || p.style !== style) J.rough = true;
+        lend(() => drawPiece(c, { id }));
+        yield;
+      }
+    lend(() => {
+      drawSpans(W);
+      drawGreens(W);
+    });
+    for (let k = 0; k < L.length; k += 40) {
+      yield;
+      lend(() => {
+        for (const q of L.slice(k, k + 40)) drawThing(q, false);
+      });
+    }
+  }
+  function tendFar(W) {
+    const mine = far.img && far.W === W && far.r === vw.r;
+    if (farJob && (farJob.W !== W || farJob.r !== vw.r || farJob.style !== style)) farJob = null;
+    if (!farJob) {
+      const old = clock - far.at;
+      if (wide ? mine && far.style === style && old < (far.rough ? 0.5 : far.key !== thingsKey ? 5 : 30) : mine || landWaits || vw.z > 0.9) return;
+      const s = FAR_SCALE();
+      farJob = { W, r: vw.r, s, style, key: thingsKey, first: !mine, rough: false, img: art.canvas(N * 2 * HX * s, (N * 2 * HY + 90 - far.y) * s) };
+      farJob.it = makeFar(farJob);
+    }
+    const t0 = performance.now(),
+      most = hurry > 0 ? 160 : !wide ? 3 : mine ? 5 : 12;
+    do {
+      if (farJob.it.next().done) {
+        const { img, r, s, key, rough } = farJob;
+        Object.assign(far, { img, r, s, key, rough, W, at: clock, style });
+        farJob = null;
+        return;
+      }
+    } while (performance.now() - t0 < most);
+  }
+  // What the country outside needs to know about this frame.
+  const outView = () => ({
+    camX,
+    camY,
+    z: vw.z,
+    dpr: vw.dpr,
+    w: vw.w,
+    h: vw.h,
+    r: vw.r,
+    pal,
+    key: palKey,
+    clock: moving() ? clock : 0,
+    dark: sky.dark,
+    hurry: hurry > 1,
+    ink: shadeOf,
+    leaf: k => (pal.settled === 2 ? '#dfe9ee' : LEAF[pal.biome][k === OBJ.PINE ? 1 : pal.season]),
+    tree: (o, v, st) => art.sprite(`t${o}.${v}.0${0}|${palKey}`, art.TREE_BOX[o], st, c => art.tree(c, o, v, { biome: pal.biome, season: pal.season, dull: false, snow: pal.settled > 0, haze: pal.haze })),
+    person: (c, look, yaw, pose, t, o) => put(art.personSprite(look, PX_TALL, spin(yaw), pose, t, { bag: true }, step), o[0], o[1], 1, 0),
+  });
+  // The town, club or land under a finger. 'me' is the player's own land while it is too small to touch anything on it.
+  GT.placeUnder = function (sx, sy) {
+    if (!wideOpen() || !GT.outland || vw.z > 1.2) return null;
+    if (vw.z < 0.3 && GT.fromScreen(sx, sy)) return 'me';
+    return GT.outland.at(sx, sy);
+  };
   /* ---------- one frame ---------- */
   // Everything in the club's colours is drawn afresh when they change.
   let clubKey = '';
@@ -4149,9 +4282,16 @@
     night = [];
     newColours();
     arrange(W);
-    tendLand(W);
-    tendShade();
-    if (!allLand()) backdrop();
+    const country = wideOpen() && GT.outland;
+    wide = !!country && vw.z < 0.3;
+    const small = wide && !GT.heat;
+    if (small) landClock++;
+    else {
+      tendLand(W);
+      tendShade();
+    }
+    if (country && !GT.heat) tendFar(W);
+    if (!country && !allLand()) backdrop();
     const k = vw.z * vw.dpr,
       c = ctx,
       tx = Math.round((vw.w * vw.dpr) / 2 - camX * k),
@@ -4160,6 +4300,33 @@
       page = () => c.setTransform(vw.dpr, 0, 0, vw.dpr, 0, 0);
     world();
     c.imageSmoothingEnabled = true;
+    const view = country && outView();
+    if (country) GT.outland.draw(c, view, W, allLand());
+    if (small) {
+      // Far out: the land is one picture, with a dot for everybody on it.
+      const q = far.img && far.W === W && far.r === vw.r ? far : farJob;
+      if (q) c.drawImage(q.img, far.x, far.y, q.img.width / q.s, q.img.height / q.s);
+      live = [];
+      bubbles = [];
+      if (vw.z > 0.1)
+        for (const g of GT.golfers || []) {
+          if (g.hidden || g.x === undefined) continue;
+          const q = place(g);
+          oval(c, q.x, q.y - 13, 8, 13, (g.look && g.look.shirt) || '#ffffff');
+          oval(c, q.x, q.y - 31, 6, 6, '#f1c9a5');
+        }
+      drawGhost(W);
+      page();
+      overlay();
+      weather();
+      GT.outland.top(c, view, W, true);
+      page();
+      drawBadges(W);
+      ghostLabels(W);
+      for (const f of (GT.hooks && GT.hooks.top) || []) f(c, vw);
+      page();
+      return;
+    }
     drawGround(k, tx, ty);
     world();
     seen.forEach((q, i) => {
@@ -4213,7 +4380,7 @@
     }
     drawTrails();
     drawEffects(dt);
-    cloudShadows();
+    if (vw.z >= 0.3) cloudShadows();
     page();
     overlay();
     if (sky.dark >= 0.05) {
@@ -4222,6 +4389,10 @@
       page();
     }
     weather();
+    if (country) {
+      GT.outland.top(c, view, W, vw.z < 0.3);
+      page();
+    }
     drawBadges(W);
     drawBubbles();
     ghostLabels(W);

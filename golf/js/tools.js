@@ -23,7 +23,7 @@
   const cash = r => { if (r.ok) beep('build'); else if (r.why) { beep('no'); say(r.why, true); } return r; };
 
   /* ---------- opening and closing ---------- */
-  T.open = function (tab) { if (GT.panels) GT.panels.close(true); T.on = true; T.tab = tab || T.tab; T.job = null; clear(); GT.emit('tray', true); draw(true); };
+  T.open = function (tab) { if (GT.panels) GT.panels.close(true); T.on = true; if (GT.comeHome) GT.comeHome(500); T.tab = tab || T.tab; T.job = null; clear(); GT.emit('tray', true); draw(true); };
   T.close = function () { if (!T.on && !T.job) return; T.on = false; T.job = null; clear(); GT.emit('tray', false); draw(true); };
   function clear() { hole = null; stroke = null; at = null; msg = null; plot = -1; GT.ghost = T.on && T.tab === 'land' ? { plots: true } : null; }
   // A one-off job started from a panel, such as moving a flag: {text, click(p) -> true when finished}.

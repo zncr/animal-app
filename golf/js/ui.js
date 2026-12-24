@@ -15,7 +15,7 @@
   function show(text, kind, at, news, go) {
     if (toast) { clearTimeout(toast.end); toast.b.remove(); }
     const b = document.createElement('button'), more = news ? GT.unread - 1 : 0; b.className = `toast ${kind || ''}`; b.innerHTML = `<span>${safe(text)}</span>${more > 0 ? `<i class="more" title="More in News">${more > 9 ? '9+' : '+' + more}</i>` : ''}`;
-    b.onclick = () => { close(); if (at) { GT.follow = null; GT.look(at.x, at.y, Math.max(1, GT.view.z), 600); } else if (go) P.open(go.split(':')[0], { tab: go.split(':')[1] }); else if (news) P.open('news'); };
+    b.onclick = () => { close(); if (at && at.place) GT.lookAtPlace(at.place); else if (at) { GT.follow = null; GT.look(at.x, at.y, Math.max(1, GT.view.z), 600); } else if (go) P.open(go.split(':')[0], { tab: go.split(':')[1] }); else if (news) P.open('news'); };
     const close = () => { if (!toast || toast.b !== b) return; clearTimeout(toast.end); toast = null; b.remove(); const n = wait; wait = null; if (n && performance.now() - n.since < STALE) news1(n.n); };
     toast = { b, mine: !news, end: setTimeout(close, news ? 6000 : 4500) }; $('toasts').append(b);
   }
@@ -130,7 +130,9 @@
   cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift); cv.addEventListener('contextmenu', e => e.preventDefault()); cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && T.wants() && !down.size) T.hover(null); });
   cv.addEventListener('wheel', e => { if (playing() && !GT.play.on) return; e.preventDefault(); GT.zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0014)), e.clientX, e.clientY); }, { passive: false });
   const BEASTS = { rabbit: 'A rabbit. It lives here and does not play.', deer: 'A deer, looking down its nose at your fairways.', duck: 'A duck. Owns the pond, as far as it is concerned.', squirrel: 'A squirrel, burying something it will never find.', gull: 'A gull with its eye on somebody’s sandwich.', sheep: 'A sheep. The original greenkeeper.', lizard: 'A lizard, enjoying the bunker more than anyone.', roadrunner: 'A roadrunner. Gone before you finish reading this.', hare: 'A hare. Like a rabbit, but with somewhere to be.', goat: 'A goat, standing somewhere it should not be able to.', marmot: 'A marmot. It whistles at bad shots.', gopher: 'The gopher. You have a feeling this is personal.', goose: 'A goose. Do not make eye contact.' };
-  function pick(x, y) { const q = GT.pickAt(x, y); if (!q) { if (GT.phone() && P.name) P.close(); return; } beep('tap'); if (q.golfer) { if (q.golfer.kind === 'you') return; P.open('golfer', { id: q.golfer.id, name: q.golfer.name }); } else if (q.build) P.open('building', { id: q.build.id }); else if (q.hole) P.open('hole', { id: q.hole.id }); else if (q.crew) P.open('club', { tab: q.crew.kind === 'pro' ? 'pros' : 'staff' }); else if (q.beast) GT.note(BEASTS[q.beast.kind] || 'An animal of some sort.'); }
+  function pick(x, y) {
+    const at = GT.placeUnder && GT.placeUnder(x, y); if (at) { beep('tap'); if (at === 'me') GT.comeHome(900); else P.open('county', { sel: at }); return; }
+    const q = GT.pickAt(x, y); if (!q) { if (GT.phone() && P.name) P.close(); return; } beep('tap'); if (q.golfer) { if (q.golfer.kind === 'you') return; P.open('golfer', { id: q.golfer.id, name: q.golfer.name }); } else if (q.build) P.open('building', { id: q.build.id }); else if (q.hole) P.open('hole', { id: q.hole.id }); else if (q.crew) P.open('club', { tab: q.crew.kind === 'pro' ? 'pros' : 'staff' }); else if (q.beast) GT.note(BEASTS[q.beast.kind] || 'An animal of some sort.'); }
 
   /* ---------- keys ---------- */
   const keys = new Set(), typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range';
@@ -145,7 +147,10 @@
     const F = mode === 'tool' && held && T.carrying(); if (!F) { held = null; return; } const rim = Math.min(56, (F.r - F.l) * 0.16), push = (v, lo, hi) => v < lo + rim ? Math.min(1, (lo + rim - v) / rim) : v > hi - rim ? -Math.min(1, (v - hi + rim) / rim) : 0;
     const x = push(held.clientX, F.l, F.r), y = push(held.clientY, F.t, F.b); if (!x && !y) return; GT.follow = null; GT.panBy(x * 520 * dt, y * 520 * dt); T.move(ground(held));
   }
-  const drive = dt => { follow(dt);  const v = 760 * dt; let x = 0, y = 0; if (keys.has('a') || keys.has('arrowleft')) x += v; if (keys.has('d') || keys.has('arrowright')) x -= v; if (keys.has('w') || keys.has('arrowup')) y += v; if (keys.has('s') || keys.has('arrowdown')) y -= v; if (x || y) { GT.follow = null; GT.panBy(x, y); } if (keys.has('+') || keys.has('=')) GT.zoomBy(1 + dt * 1.500, GT.view.w / 2, GT.view.h / 2); if (keys.has('-')) GT.zoomBy(1 - dt * 1.500, GT.view.w / 2, GT.view.h / 2); if (mode !== 'pan' && Math.hypot(glide.x, glide.y) > 0.02) { GT.panBy(glide.x * dt * 1000, glide.y * dt * 1000); const f = Math.exp(-dt * 5); glide.x *= f; glide.y *= f; } };
+  $('home').innerHTML = icon('house') + 'Back to your course'; $('home').onclick = () => { beep('tap'); GT.comeHome(900); };
+  // It stays above whoever is talking at the bottom of a phone.
+  const homing = () => { const on = GT.awayFromHome() && !(GT.phone() && P.name) && !T.on, b = $('home'); if (b.hidden === on) b.hidden = !on; if (!on) return; const q = GT.phone() && !$('coach').hidden ? $('coach').getBoundingClientRect() : null, up = q && q.height ? `${Math.round(innerHeight - q.top + 10)}px` : ''; if (b.style.bottom !== up) b.style.bottom = up; };
+  const drive = dt => { follow(dt); homing();  const v = 760 * dt; let x = 0, y = 0; if (keys.has('a') || keys.has('arrowleft')) x += v; if (keys.has('d') || keys.has('arrowright')) x -= v; if (keys.has('w') || keys.has('arrowup')) y += v; if (keys.has('s') || keys.has('arrowdown')) y -= v; if (x || y) { GT.follow = null; GT.panBy(x, y); } if (keys.has('+') || keys.has('=')) GT.zoomBy(1 + dt * 1.500, GT.view.w / 2, GT.view.h / 2); if (keys.has('-')) GT.zoomBy(1 - dt * 1.500, GT.view.w / 2, GT.view.h / 2); if (mode !== 'pan' && Math.hypot(glide.x, glide.y) > 0.02) { GT.panBy(glide.x * dt * 1000, glide.y * dt * 1000); const f = Math.exp(-dt * 5); glide.x *= f; glide.y *= f; } };
 
   /* ---------- starting and running ---------- */
   GT.on('play', d => { const on = d && d.on; $('hud').hidden = !!on || GT.menu.on; if (on) { P.close(); GT.guide.hide(); } });

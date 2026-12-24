@@ -284,6 +284,7 @@ button.need.do { width: 100%; border: 0; border-radius: 8px; background: none; t
 .deal { border: 2px solid var(--line); border-radius: var(--r); padding: 9px 11px; margin-top: 8px; display: grid; gap: 4px; } .deal button { justify-self: start; }
 .firm { display: inline-block; width: 13px; height: 13px; border-radius: 4px; margin-right: 7px; vertical-align: -1px; border: 1.5px solid var(--ink); }
 .foot.stack { flex-direction: column; align-items: stretch; }
+#home { position: absolute; left: 50%; bottom: calc(92px + var(--pb)); translate: -50% 0; white-space: nowrap; background: var(--sun); }
 #pin { position: fixed; left: 0; top: 0; width: 48px; height: 60px; margin: -64px 0 0 -24px; padding: 0; border: 0; background: none; box-shadow: none; display: block; }
 #pin[hidden] { display: none; }
 #pin span { position: absolute; left: 5px; top: 4px; width: 38px; height: 38px; display: grid; place-items: center; background: var(--sun); color: var(--ink); border: 3px solid var(--ink); border-radius: 50% 50% 50% 4px; rotate: -45deg; font: 800 22px/1 var(--head); animation: hop 1.1s ease-in-out infinite alternate; }

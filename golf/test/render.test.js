@@ -87,6 +87,7 @@ test('turning goes round in four steps and keeps the middle', () => {
 
 test('zooming keeps the place under the finger, and stays within its limits', () => {
   hills();
+  GT.S.demo = true; // land that floats by itself, as on the title page
   GT.settings = Object.assign({}, GT.settings, { motion: false });
   for (let r = 0; r < 4; r++) {
     look(48, 48, 1, r);
@@ -103,6 +104,7 @@ test('zooming keeps the place under the finger, and stays within its limits', ()
 
 test('dragging moves the land with the finger and never loses it', () => {
   hills();
+  GT.S.demo = true; // land that floats by itself, as on the title page
   for (let r = 0; r < 4; r++) {
     look(48, 48, 1, r);
     const W = GT.W;
@@ -129,4 +131,28 @@ test('a hill hides the ground behind it, and nothing is hidden on level land', (
   assert.ok(!(GT.hiddenAt(58, 58) > 0), 'in front of the hill');
   GT.view.r = 2;
   assert.ok(!(GT.hiddenAt(46.5, 46.5) > 0), 'seen from the other side');
+});
+
+test('with country round the land the camera goes past the edge, further out, and comes home', () => {
+  GT.newGame({ biome: 'park', seed: 7 });
+  const G = GT.region(GT.W), t = G.towns[3];
+  GT.settings = Object.assign({}, GT.settings, { motion: false });
+  for (let r = 0; r < 4; r++) {
+    look(48, 48, 1, r);
+    assert.ok(!GT.awayFromHome());
+    GT.look(t.x, t.y, 0.5, 0);
+    assert.ok(GT.awayFromHome());
+    assert.equal(GT.fromScreen(640, 400), null, 'nothing can be built there');
+    const p = GT.outAt(900, 250), q = GT.toScreen(p.x, p.y);
+    assert.ok(Math.hypot(q.x - 900, q.y - 250) < 4);
+    GT.panBy(50, 20);
+    const s = GT.toScreen(p.x, p.y);
+    assert.ok(Math.hypot(s.x - q.x - 50, s.y - q.y - 20) < 1);
+    for (let i = 0; i < 80; i++) GT.panBy(900, 700);
+    assert.ok(Math.abs(GT.view.x - 48) <= GT.FAR + 1 && Math.abs(GT.view.y - 48) <= GT.FAR + 1);
+    for (let i = 0; i < 20; i++) GT.zoomBy(0.5, 640, 400);
+    assert.equal(GT.view.z, GT.FAR_ZOOM);
+    assert.ok(GT.comeHome(0));
+    assert.ok(!GT.awayFromHome() && !GT.comeHome(0));
+  }
 });

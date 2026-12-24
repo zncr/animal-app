@@ -219,7 +219,7 @@
         } catch (e) {
           console.error(e);
         }
-        L.forEach((r, k) => r && out.push(person(`r${i}.${k}`, 'Rival owner', r, { done: r.done, rival: r })));
+        L.forEach((r, k) => r && out.push(person(`r${i}.${k}`, r.kind || 'Rival owner', r, { done: r.done, rival: r })));
       });
       if (out.length < 3) out.push(person('morag', 'Greenkeeper', MORAG));
     }

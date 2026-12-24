@@ -289,6 +289,7 @@
     const place = GT.placePull ? GT.placePull(W) : { by: 1 };
     add('place', place.by, `${place.near} is close by, so people find you easily.`, 'It is a long drive from most of the towns.', 0.02);
     if (posters.names.length) add('posters', posters.by, `Your posters in ${posters.names[0]}${posters.names.length > 1 ? ' and elsewhere' : ''} are working.`, '', 0.01);
+    if (GT.kidReasons) for (const q of GT.kidReasons(W)) add(q.key, q.by, q.up, '', q.least);
     if (GT.clientReasons) for (const q of GT.clientReasons(W)) { add(q.key, q.by, q.up, '', q.least); if (q.none) out.push({ key: q.key + '0', by: 0.999, up: '', down: q.none, weight: 0.03 }); }
     const near = GT.rivalPull && GT.rivalPull(W); // people compare the club with its neighbours (rivals.js)
     if (near) add('rivals', near.by, near.up, near.down, 0.01);

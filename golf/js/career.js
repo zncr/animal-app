@@ -326,7 +326,8 @@
   GT.careerCup = function (cup, points) {
     const C = career();
     if (!C.cups.some(q => q.id === cup.id)) C.cups.unshift(Object.assign({ at: Date.now(), club: GT.S.name, year: GT.year() }, cup));
-    if (points) C.won[cup.id] = Math.max(C.won[cup.id] || 0, points);
+    const key = cup.key || cup.id;
+    if (points && counts(GT.S)) C.won[key] = Math.max(C.won[key] || 0, points);
     kept = null;
     career();
     save();

@@ -43,7 +43,7 @@ Tick things off here. Everything ticked is saved in the repository.
 - [x] Tidier menus: front page of buttons for the club, a way back everywhere, long pages folded
 - [x] Selling a club: a price, part of the money and all the skills come along, and the old club becomes a rival
 - [x] Skill tree: easygoing, serious and business guests, new buildings and harder holes, spent by hand or by Morag
-- [ ] Golf academy: young golfers found at the club, trained, watched in tournaments, up to the World Golf Tour
+- [x] Golf academy: young golfers found at the club, trained, watched in tournaments, up to the World Golf Tour
 
 ## Before calling it finished
 - [x] Run every test and walk through the game on phone and computer

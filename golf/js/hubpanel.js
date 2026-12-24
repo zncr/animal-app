@@ -29,6 +29,11 @@
     if (GT.shopSpace(W)) page('shop', 'bag', 'Shop', `${m(Object.values(GT.shopOf(W).sold).reduce((a, v) => a + v.take, 0), 1)} this week`);
     if (GT.isOpen('members')) page('members', 'heart', 'Members', `${W.members.length} of ${GT.memberRoom(W)}`);
     page('house', 'house', 'Clubhouse', GT.companiesWhyNot(W) ? `Food and looks` : `${GT.companyShare(W)}% pick you`, W.soc && W.soc.ask && GT.isCompany(W.soc.ask));
+    if (open && GT.kidsOn()) {
+      const K = GT.kids(),
+        k = GT.leadOf();
+      page('kids', 'kid', 'Youngsters', !k ? 'Nobody yet' : K.ask ? 'A question' : K.ev <= S.day ? 'Playing today' : `${GT.kidShort(k)}, level ${Math.round(GT.kidLevel(k))}`, !!K.ask);
+    }
     if (S.mode === 'career' && !(S.chal && !S.chal.over)) {
       const K = GT.skillPoints();
       if (K.all) page('skills', 'skill', 'Skills', K.left ? GT.plural(K.left, 'point') : `${Object.values(GT.career().skills).reduce((a, v) => a + v, 0)} learned`, K.left > 1 && !GT.career().auto && GT.TREE.some(q => !GT.canLearn(q.key)));

@@ -244,8 +244,10 @@
     const out = [], L = F.long * size, B = F.wide * size, R = Math.hypot(L, B), c = Math.cos(ang), q = Math.sin(ang); for (let j = Math.floor(y - R); j <= y + R; j++) for (let i = Math.floor(x - R); i <= x + R; i++) { if (!GT.inside(i, j)) continue; const dx = i + 0.5 - x, dy = j + 0.5 - y, u = (dx * c + dy * q) / L, v = (-dx * q + dy * c) / B; if (F.wet ? F.wet(u, v) : Math.abs(F.at(u, v)) > 0.06) out.push(j * N + i); } return out;
   };
   // Pull the ground beside new water down or up to meet it, so that a pond on a hillside does not end in a cliff.
-  GT.gradeBanks = function (e, W, low, lvl) {
-    let ring = [...low]; const seen = new Set(low); for (let d = 1; d <= 5 && ring.length; d++) { const next = []; for (const k of ring) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = k % V + dx, y = (k / V | 0) + dy, j = y * V + x; if (x < 0 || y < 0 || x > N || y > N || seen.has(j)) continue; seen.add(j); next.push(j); let free = true; for (const [a, b] of [[x - 1, y - 1], [x, y - 1], [x - 1, y], [x, y]]) if (GT.inside(a, b) && (GT.whyNot(W, a, b) || W.s[b * N + a] === SURF.WATER || W.b[b * N + a])) free = false; if (free) e.high(j, GT.clamp(W.h[j], lvl - 0.3 * d, lvl + 0.32 * d)); } ring = next; }
+  // keep(square): ground that must stay as level as it is. Greens and tees, unless something else is given.
+  const flatGround = W => i => W.s[i] === SURF.GREEN || W.s[i] === SURF.TEE;
+  GT.gradeBanks = function (e, W, low, lvl, keep = flatGround(W)) {
+    let ring = [...low]; const seen = new Set(low); for (let d = 1; d <= 5 && ring.length; d++) { const next = []; for (const k of ring) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = k % V + dx, y = (k / V | 0) + dy, j = y * V + x; if (x < 0 || y < 0 || x > N || y > N || seen.has(j)) continue; seen.add(j); next.push(j); let free = true; for (const [a, b] of [[x - 1, y - 1], [x, y - 1], [x - 1, y], [x, y]]) if (GT.inside(a, b) && (GT.whyNot(W, a, b) || W.s[b * N + a] === SURF.WATER || W.b[b * N + a] || (keep && keep(b * N + a)))) free = false; if (free) e.high(j, GT.clamp(W.h[j], lvl - 0.3 * d, lvl + 0.32 * d)); } ring = next; }
   };
   // How high a landform ends up. Never so high for its width that the sides turn into cliffs.
   GT.formHigh = (F, size, steep) => Math.min(F.high * steep * Math.sqrt(size), Math.min(F.long, F.wide) * size * (F.key === 'plateau' ? 0.17 : F.key === 'waves' ? 0.09 : 0.36));

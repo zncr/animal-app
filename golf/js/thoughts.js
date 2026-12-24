@@ -32,6 +32,7 @@
   def('leftLine', 'clock', -5, 30, 'I gave up on {b}. The pies were nearly within reach.', 'Too long a line. I shall eat my scorecard.', 'I left the line at {b}. My stomach has not forgiven me.');
   def('lineLoo', 'toilet', -3, 10, 'There is a line for {b}. I am crossing everything.', 'Two people in front of me. I am counting to a thousand.', 'Whoever is in there has taken a newspaper.');
   def('leftLoo', 'toilet', -6, 30, 'I gave up on the line for {b}. Do not ask about the bush.', 'The line for {b} did not move. I did.');
+  def('sawStar', 'star', 3, 999, 'Was that {who}? It was. I waved. They nearly waved.', 'I am playing behind {who}. My mother will not believe it.', 'I have {who} on my scorecard, in ink.');
   def('staffNice', 'happy', 3, 60, '{who} said hello and asked about my swing. Nobody asks about my swing.', 'I like {who}. I would let {who} carry my bag.', '{who} waved. I waved back with a seven iron.');
   def('staffRude', 'cross', -3, 60, '{who} told me the car park was the best hole for me.', 'I said good morning to {who}. {who} asked what was good about it.', '{who} sighed at my divot. Loudly.');
   def('cheapFood', 'money', 2, 60, 'A cheap pie is a beautiful thing.', 'Lunch cost next to nothing. I had two.', 'At these prices I may live here.');

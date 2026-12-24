@@ -109,12 +109,24 @@
   function flood(e, W, plan) {
     const lvl = GT.waterLevel(W, plan.wet), corners = i => { const x = i % N, y = i / N | 0; return [y * V + x, y * V + x + 1, (y + 1) * V + x, (y + 1) * V + x + 1]; }, low = new Set([...plan.wet, ...plan.dug].flatMap(corners)), isle = plan.tiles.filter(t => !t.bad && t.s === SURF.GREEN).flatMap(t => corners(t.i));
     if (isle.some(k => low.has(k))) for (const k of isle) if (!low.has(k)) e.high(k, lvl + 0.1875); for (const k of low) e.high(k, lvl);
-    GT.gradeBanks(e, W, low, lvl);
+    const own = new Set(plan.tiles.map(t => t.i)); GT.gradeBanks(e, W, low, lvl, i => !own.has(i) && (W.s[i] === SURF.GREEN || W.s[i] === SURF.TEE)); // its own green goes down with the bank, other people’s stay as they are
+  }
+
+  // How much a bank just in front of a tee stands in the way of a drive, 0 if the ball gets over it. L: the line of the hole.
+  GT.bankAhead = function (W, tee, L) {
+    let need = 0; const z = GT.heightAt(W, tee.x, tee.y), q = L.find(p => GT.dist(p.x, p.y, tee.x, tee.y) > 5) || L[L.length - 1], D = GT.dist(q.x, q.y, tee.x, tee.y) || 1, ux = (q.x - tee.x) / D, uy = (q.y - tee.y) / D;
+    for (let d = 0.75; d < Math.min(7, D + 2); d += 0.5) for (const s of [-0.1, 0, 0.1]) { const x = tee.x + ux * d - uy * s * d, y = tee.y + uy * d + ux * s * d; if (GT.inside(x, y)) need = Math.max(need, GT.heightAt(W, x, y) - z - d * 0.13); }
+    return need > 0.02 ? need : 0;
+  };
+  // A tee levelled into a slope would look straight at a bank, so it is built up until a drive clears it.
+  function liftTee(e, W, plan) {
+    const up = GT.bankAhead(W, plan.tee, plan.line); if (!up) return; const vs = new Set(); for (const t of plan.tiles) if (t.s === SURF.TEE && !t.bad) { const x = t.i % N, y = t.i / N | 0; for (const k of [y * V + x, y * V + x + 1, (y + 1) * V + x, (y + 1) * V + x + 1]) vs.add(k); }
+    for (const k of vs) { const x = k % V, y = k / V | 0; if ([[x - 1, y - 1], [x, y - 1], [x - 1, y], [x, y]].every(([a, b]) => !GT.inside(a, b) || (W.s[b * N + a] !== SURF.WATER && !W.b[b * N + a]))) e.high(k, Math.min(12, W.h[k] + Math.min(up, 2.5))); }
   }
 
   // Lay a planned hole on the land, inside an edit. It costs nothing by itself, so it can also be tried out on a copy (plans.js).
   GT.layHole = function (e, W, plan) {
-    for (const i of plan.clear) e.obj(i, 0); gentle(e, W, plan.tiles, SURF.GREEN, 0.1); gentle(e, W, plan.tiles, SURF.TEE, 0); for (const t of plan.tiles) if (!t.bad) { e.surf(t.i, t.s); if (W.o[t.i] && t.s !== SURF.ROUGH) e.obj(t.i, 0); }
+    for (const i of plan.clear) e.obj(i, 0); gentle(e, W, plan.tiles, SURF.GREEN, 0.1); gentle(e, W, plan.tiles, SURF.TEE, 0); liftTee(e, W, plan); for (const t of plan.tiles) if (!t.bad) { e.surf(t.i, t.s); if (W.o[t.i] && t.s !== SURF.ROUGH) e.obj(t.i, 0); }
     if (plan.wet.length) flood(e, W, plan);
   };
   GT.addHole = function (plan, name) {
@@ -155,6 +167,7 @@
     const interest = GT.clamp(1.5 + f(seen.water) * 2.4 + f(seen.sand * 1.6) * 2.2 + f(seen.trees * 0.8) * 1.3 + Math.min(1.5, bend * 0.22) + Math.min(1.1, climb * 0.7) + Math.min(1, (hi - lo) * 0.2) + Math.min(0.9, high.size * 0.18) + (GT.SLOPES ? GT.SLOPES[GT.slopeOf(h)].fun : 0) + (GT.turfFun ? GT.turfFun(W) : 0), 0, 10);
     const pain = Math.max(0, avg[0] - h.par - 3.4) * 1.3 + Math.max(0, over - 1.9) * 1.2, fun = GT.clamp(interest * 0.55 + beauty * 0.45 + 0.6 - pain, 0, 10), notes = [], per = n => n / (ROUNDS * 2);
     if (water && per(water) > 0.9) notes.push(['bad', 'Water swallows about a ball a round. Give weaker golfers a dry way past it.']); else if (seen.water > 6 && water) notes.push(['good', 'The water makes people think twice.']);
+    if (GT.bankAhead(W, h.tee, L) > 0.35) notes.push(['bad', 'The bank in front of the tee stops the ball. Lower it, or raise the tee, under Hills.']);
     if (per(out) > 0.35) notes.push(['bad', 'Too many shots fly off your land. Move it in, or buy the plot next door.']);
     if (seen.sand === 0) notes.push(['tip', 'No bunkers anywhere. One by the green would make the approach matter.']); else if (per(sand) > 1.6) notes.push(['bad', 'It is more beach than golf hole. Take out a bunker or two.']);
     if (high.size) notes.push(L.length > 1 && GT.tallWay(W, h.tee.x, h.tee.y, L[Math.min(L.length - 1, Math.round(L.length * 0.2))].x, L[Math.min(L.length - 1, Math.round(L.length * 0.2))].y, 0) ? ['bad', 'A tall tree stands right in front of the tee. Nobody can hit over it.'] : ['good', 'The tall trees make people choose a side.']);

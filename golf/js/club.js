@@ -794,6 +794,10 @@
   GT.on('lesson', () => {
     if (GT.W) GT.W.stats.lessons = (GT.W.stats.lessons || 0) + 1;
   });
+  // What a ready-made course has already does not count as something achieved.
+  GT.skipGoals = W => {
+    for (const q of GOALS) if (q.have(W) >= q.need) GT.S.flags['goal.' + q.key] = 1;
+  };
   function checkGoals(W) {
     if (GT.free()) return;
     for (const q of GOALS)
@@ -947,7 +951,7 @@
   }
   GT.joinClub = join;
   function maybeJoin(W, g, mood) {
-    if (mood < 64 || W.members.length >= GT.memberRoom(W) || !g.name || g.pal || W.members.some(q => q.name === g.name)) return;
+    if (mood < 64 || W.members.length >= GT.memberRoom(W) || !g.name || g.pal || g.star || W.members.some(q => q.name === g.name)) return;
     const r = W.dues / GT.duesFair(W);
     const p = clamp((mood - 60) / 30, 0, 1) * 0.055 * (r < 1 ? 1 + (1 - r) * 0.8 : 1 / (1 + ((r - 1) / 0.35) ** 2));
     if (GT.R() < p) join(W, g);

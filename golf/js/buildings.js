@@ -1549,6 +1549,36 @@
       K.box([0.2, 1.3, 0], [1.8, 1.72, 0.08], '#d3a06c', {});
       K.box([0.34, 1.36, 0.08], [0.72, 1.5, 0.3], '#fff6e4', {});
     });
+  // A house by the course for somebody well known: two storeys, a terrace, a hedge, and a different front for each neighbour.
+  B.villa = lvl => {
+    const [wall, roof, trim] = [
+      ['#fff3dc', '#b9503f', '#0f7c78'],
+      ['#dcebf2', '#46607a', '#ff8f5a'],
+      ['#f6d9cf', '#5a7a52', '#7a2f8f'],
+    ][GT.clamp(lvl, 0, 2)];
+    return whole(3, 2, 3, K => {
+      const pair = both(eaves, row(2, 11, 15, -21), row(2, 11, 14, -50));
+      K.box([1.86, 0.34, 0], [2.86, 1.36, 0.92], wall, {
+        front: both(eaves, (c, L, H) => { rect(c, 5, -23, L - 10, 23, '#8a5f3a'); for (let k = 1; k < 4; k++) rect(c, 5, -23 + k * 6, L - 10, 1.2, '#6e4a2c'); }),
+        side: both(eaves, row(1, 11, 13, -22)),
+        back: both(eaves, row(1, 12, 13, -22)),
+      });
+      K.gable(1.86, 0.34, 2.86, 1.36, 0.92, 0.42, 'a', 0.1, roof, { wall });
+      K.box([0.24, 0.22, 0], [1.88, 1.42, 1.86], wall, {
+        front: both(eaves, (c, L, H) => {
+          door(c, L / 2 - 8, 16, 33, trim, { arch: 1 });
+          for (const x of [0.08, 0.72]) win(c, L * x, -25, 11, 16);
+          for (const x of [0.08, 0.4, 0.72]) win(c, L * x, -54, 11, 15);
+        }),
+        side: pair,
+        back: pair,
+      });
+      K.hip(0.24, 0.22, 1.88, 1.42, 1.86, 0.62, 0.16, roof);
+      K.box([1.4, 0.5, 2.1], [1.62, 0.72, 2.74], '#c98a6a', {});
+      K.box([0.24, 1.42, 0], [1.88, 1.74, 0.07], '#e4d6bb', {});
+      for (const a of [0.12, 2.0]) K.box([a, 1.78, 0], [a + 0.8, 1.92, 0.24], '#4f9a46', {});
+    });
+  };
   B.sprink = () =>
     whole(
       1,
@@ -3160,6 +3190,7 @@
     shed: [1.9, 2.3, 3.3],
     trolley: [1.7],
     cabin: [2.3],
+    villa: [3],
     academy: [2.2],
     tribune: [2.6],
     sims: [2.1],

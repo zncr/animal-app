@@ -22,6 +22,10 @@
     page('prices', 'tag', 'Prices', `${m(W.fee)} a hole`);
     page('staff', 'staff', 'Staff', crew ? people(crew) : 'Nobody yet', open && !W.staff.some(s => s.kind === 'green'));
     if (GT.isOpen('pros')) page('pros', 'pro', 'Pros', GT.pros(W).length ? people(GT.pros(W).length) : 'Nobody yet');
+    if (GT.famousOpen(W) || W.famous) {
+      const F = GT.famousList(W);
+      page('famous', 'star', 'Famous', F.ask ? 'Wants a house' : F.due ? (F.due.on ? 'Here now' : `Coming ${GT.DAYS[GT.weekday(F.due.day)]}`) : F.homes.length ? `${GT.plural(F.homes.length, 'neighbour')}` : 'Nobody yet', F.ask);
+    }
     if (GT.shopSpace(W)) page('shop', 'bag', 'Shop', `${m(Object.values(GT.shopOf(W).sold).reduce((a, v) => a + v.take, 0), 1)} this week`);
     if (GT.isOpen('members')) page('members', 'heart', 'Members', `${W.members.length} of ${GT.memberRoom(W)}`);
     page('house', 'house', 'Clubhouse', GT.companiesWhyNot(W) ? `Food and looks` : `${GT.companyShare(W)}% pick you`, W.soc && W.soc.ask && GT.isCompany(W.soc.ask));
@@ -43,7 +47,7 @@
       goals = GT.goals && !GT.free() ? GT.goals(W) : [],
       jobs = GT.perksOpen(W),
       waits = GT.jobsDone(W) || GT.perks(W).offers.length;
-    return `<p><b>${people(here)}</b> here now, and <b>${GT.commas(W.stats.visitors)}</b> ${W.stats.visitors === 1 ? 'visitor' : 'visitors'} so far.</p>
+    return `${P.chalCard ? P.chalCard() : ''}<p><b>${people(here)}</b> here now, and <b>${GT.commas(W.stats.visitors)}</b> ${W.stats.visitors === 1 ? 'visitor' : 'visitors'} so far.</p>
       <div class="tiles">${tiles(W)}</div>
       <div class="wrap">${jobs ? btn('clubtab', 'jobs', 'Goals and sponsors', waits ? 'small main' : 'small') : ''}${btn('clubtab', 'about', `Reputation ${Math.round(W.rep)}`, 'small')}${GT.openHoles(W).length ? btn('panel', 'board', 'Leaders', 'small') : ''}${btn('panel', 'book', 'Records', 'small')}${GT.siteOffers ? btn('panel', 'sites', 'Your courses', 'small') : ''}</div>
       <section><h3>${W.stars >= 5 ? 'Five stars. There is nowhere further up.' : `What the ${['', 'second', 'third', 'fourth', 'fifth'][W.stars]} star needs`}</h3>${need.length ? P.starRows(GT.starSteps(W)) : ''}${W.stars >= 5 ? `<p>${!GT.S.flags.won ? 'Next comes the major.' : !GT.S.flags.world ? 'What is left is the world championship. It is under Events.' : 'You have done everything there is to do, and you are still here. Morag is glad.'}</p>` : ''}</section>

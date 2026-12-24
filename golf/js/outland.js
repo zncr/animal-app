@@ -608,7 +608,7 @@
     }
     c.restore();
   }
-  const HOUSES = { club: ['#fff6e0', 1.6], shed: ['#c9d3c0', 1.1], range: ['#e9e2d2', 0.7], snack: ['#ffe9b8', 0.9], toilet: ['#e6eef2', 0.9], shop: ['#fdeccb', 1], cafe: ['#f7e3c0', 1.1], buggy: ['#dfe6ea', 1], school: ['#fff6e0', 1.1], academy: ['#fff6e0', 1.1], sims: ['#dfe6ea', 1.3], cabin: ['#c79a68', 0.8], trolley: ['#dfe6ea', 0.8], tribune: ['#cfd6dc', 1.5], crazy: ['#ffd9a8', 0.8] };
+  const HOUSES = { club: ['#fff6e0', 1.6], shed: ['#c9d3c0', 1.1], range: ['#e9e2d2', 0.7], snack: ['#ffe9b8', 0.9], toilet: ['#e6eef2', 0.9], shop: ['#fdeccb', 1], cafe: ['#f7e3c0', 1.1], buggy: ['#dfe6ea', 1], school: ['#fff6e0', 1.1], academy: ['#fff6e0', 1.1], sims: ['#dfe6ea', 1.3], villa: ['#fff3dc', 1.5], cabin: ['#c79a68', 0.8], trolley: ['#dfe6ea', 0.8], tribune: ['#cfd6dc', 1.5], crazy: ['#ffd9a8', 0.8] };
   // Everything that stands on a plot, handed to thing(x, y, draw).
   function plotThings(c, q, s, thing, tree) {
     if (!q.site) {

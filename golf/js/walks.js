@@ -59,7 +59,7 @@
         u.n = 0;
       }
   });
-  const IDLE = new Set(['shed', 'sprink', 'cabin', 'park', 'fount', 'statue']); // nobody stops at these
+  const IDLE = new Set(['shed', 'sprink', 'cabin', 'park', 'fount', 'statue', 'villa']); // nobody stops at these
   GT.countsUse = b => !IDLE.has(b.type) && !GT.BUILDS[b.type].mark;
   // {today, usual, all, share: of the people who come on a usual day, words}
   GT.usage = function (W, b) {

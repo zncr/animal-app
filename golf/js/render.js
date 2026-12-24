@@ -2917,6 +2917,7 @@
     };
     const talk = (g, q, h) => {
       if (g.say && q && q.cut < 30) bubbles.push({ x: q.x, y: q.y - h * big, kind: g.say.kind, g });
+      else if (g.star && q && q.cut < 30) bubbles.push({ x: q.x, y: q.y - h * big, kind: 'star', g }); // and the famous even more so
       else if (g.pal && q && q.cut < 30 && vw.z > 0.4) bubbles.push({ x: q.x, y: q.y - h * big, kind: 'pal', g }); // the regulars are easy to find
     };
     const person = g => {

@@ -27,7 +27,7 @@ test('a tip says where the next toilet or sprinkler should go, and stops when th
 
 test('longer gaps between tee times mean fewer golfers and shorter queues', () => {
   const one = (gap, seed) => { const W = start({ seed }); GT.R = GT.rng(seed); GT.ALL_OPEN = true; holes(6); W.stars = 3; W.rep = 70; W.fee = 6; GT.hire('green'); GT.setGap(W, gap); days(3); let n = 0; const w = { n: 0, s: 0 }; W.holes.forEach(h => (h.waits = { n: 0, s: 0 })); const v = W.stats.visitors; days(6); for (const h of W.holes) { w.n += h.waits.n; w.s += h.waits.s; } for (const d in W.sheet.days) { const t = W.sheet.days[d].filter(r => r.s !== 2).map(r => r.t).sort((a, b) => a - b); if (+d > GT.S.day + 1) for (let i = 1; i < t.length; i++) assert.ok(t[i] - t[i - 1] >= GT.GAPS[gap].gap / 8 - 0.02); } return { v: W.stats.visitors - v, w: w.s / w.n }; };
-  // One week on one course is a matter of luck, so this is the average of three.
-  const run = gap => { const L = [7, 1, 3].map(seed => one(gap, seed)), mean = k => L.reduce((t, q) => t + q[k], 0) / L.length; return { v: mean('v'), w: mean('w') }; };
+  // One week on one course is a matter of luck, so this is the average of six.
+  const run = gap => { const L = [7, 1, 3, 4, 5, 6].map(seed => one(gap, seed)), mean = k => L.reduce((t, q) => t + q[k], 0) / L.length; return { v: mean('v'), w: mean('w') }; };
   const a = run(0), b = run(1), c = run(2); console.log(JSON.stringify([a, b, c])); assert.ok(c.v < a.v, 'fewer'); assert.ok(b.w < a.w && c.w < a.w * 0.85, 'less waiting'); GT.setGap(GT.W, 99); assert.equal(GT.W.gap, 3);
 });

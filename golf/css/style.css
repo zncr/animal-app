@@ -299,3 +299,15 @@ button.need.do { width: 100%; border: 0; border-radius: 8px; background: none; t
 .says2 { display: grid; gap: 2px; font-size: 14.5px; } .says2 b { display: inline-block; width: 16px; } .list small.why { color: var(--bad); font-weight: 800; }
 .cross { background: var(--mist); border-radius: var(--r); padding: 12px 14px; } .cross .split { padding: 7px 0 0; } .cross .split b, .cross .split small { display: block; } .cross .split button { flex: none; max-width: 48%; } .whybar { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px; align-items: center; padding: 4px 0; } .whybar b { display: inline-block; width: 18px; }
 .says2 .nm { display: inline; width: auto; }
+
+/* medals and challenges */
+.medal { display: inline-block; flex: none; width: 15px; height: 15px; border-radius: 50%; vertical-align: -3px; margin-right: 5px; background: #fff; border: 2px dashed #9aa6ad; box-sizing: border-box; }
+.medal.big { width: 44px; height: 44px; margin: 0; border-width: 3px; }
+.medal.m1, .medal.m2, .medal.m3 { border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px #ffffff66; }
+.medal.big.m1, .medal.big.m2, .medal.big.m3 { border-width: 3px; box-shadow: inset 0 0 0 5px #ffffff55; }
+.medal.m1 { background: #d08a4e; } .medal.m2 { background: #c3ced6; } .medal.m3 { background: #ffd23f; }
+.medals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; } .medals span { display: grid; justify-items: center; gap: 2px; border: 2px solid var(--line); border-radius: var(--r); padding: 8px 4px; } .medals .medal { width: 26px; height: 26px; margin: 0; }
+.chals { display: grid; gap: 10px; margin-top: 10px; } .chals > div { display: flex; gap: 12px; align-items: flex-start; border: 2px solid var(--line); border-radius: var(--r); padding: 12px; } .chals p { margin: 3px 0; } .chals button { flex: none; align-self: center; }
+@media (min-width: 760px) { .chals { grid-template-columns: 1fr 1fr; } }
+.chalnow { border: 2px solid var(--sun); border-radius: var(--r); background: #fff9e0; padding: 10px 12px; } .chalnow .meter { display: block; margin: 7px 0 3px; }
+.ending { text-align: center; } .ending .medal.big { width: 84px; height: 84px; margin: 6px auto 10px; }

@@ -68,6 +68,7 @@
     const n = { 3: 0, 4: 0, 5: 0 };
     for (const h of W.holes) n[h.par]++;
     if (W.holes.length < 1) return [3, 4, 5];
+    if (GT.chalLive && GT.chalLive() && GT.chalLive().noLand) return [3, 4, 5]; // no more land to be had, so short ones
     return [3, 4, 5].sort((a, b) => n[a] / (a === 4 ? 2 : 1) - n[b] / (b === 4 ? 2 : 1) || (a === 4 ? -1 : 0));
   }
   let room = { key: '', spot: null };
@@ -80,12 +81,17 @@
       hut = W.builds.find(b => b.type === 'club'),
       from = last ? last.pin : hut ? { x: hut.x, y: hut.y } : { x: GT.N / 2, y: GT.N / 2 },
       others = W.holes.map(h => h.line.filter((_, i) => i % 3 === 0));
-    for (const [gap, par] of [5, 3.6].flatMap(g => parWanted(W).map(q => [g, q]))) {
+    // Each spot is played on paper first. One that is no fun is only shown if the next few are worse.
+    let spare = null, looks = 0;
+    // On land that can never grow every corner counts.
+    const tight = !!(GT.chalLive && GT.chalLive() && GT.chalLive().noLand),
+      grid = tight ? 2 : 5;
+    for (const [gap, par] of (tight ? [4, 3.2] : [5, 3.6]).flatMap(g => parWanted(W).map(q => [g, q]))) {
       const tries = [];
       WANTED[par].forEach((name, k) => {
         const S = GT.SHAPES.find(q => q.key === name);
-        for (let y = 6; y < GT.N - 5; y += 5)
-          for (let x = 6; x < GT.N - 5; x += 5) {
+        for (let y = 6; y < GT.N - 5; y += grid)
+          for (let x = 6; x < GT.N - 5; x += grid) {
             if (!GT.owned(W, x, y)) continue;
             for (let a = 0; a < 8; a++) {
               const ang = (a * Math.PI) / 4,
@@ -103,13 +109,13 @@
       tries.sort((a, b) => b.v - a.v);
       for (const t of tries.slice(0, 30)) {
         const plan = GT.planHole(W, GT.shapeHole(t.shape, t.x, t.y, t.ang, t.flip));
-        if (!plan.wrong.length) {
-          room.spot = Object.assign(t, { plan });
-          return room.spot;
-        }
+        if (plan.wrong.length) continue;
+        const fun = GT.tryHole ? GT.tryHole(W, plan, W.nextId).fun : 9;
+        if (!spare || fun > spare.fun) spare = { fun, spot: Object.assign(t, { plan }) };
+        if (fun >= 4.5 || ++looks >= 6) return (room.spot = spare.spot);
       }
     }
-    return null;
+    return (room.spot = spare && spare.spot);
   };
   // Profit on an ordinary day lately, without tournaments and gifts. The ledger leaves out building and borrowing by itself.
   function perDay() {
@@ -148,7 +154,8 @@
       threes = W.holes.filter(h => h.par === 3).length;
     if (W.holes.length >= GT.MAX_HOLES) return null;
     if (!spot) return buyLand(W, `${why} I can’t see room for one on the land you have.`);
-    if (spot.plan.par === 3 && threes >= 2 && threes >= W.holes.length / 2 && GT.landHave(W) < 18 + W.holes.length * 5) return buyLand(W, `${why} There is only room for another short one, and you have ${GT.plural(threes, 'of those')} already.`.replace(/of thoses?/, 'of those'));
+    const more = W.own.some((_, p) => GT.plotFree(W, p));
+    if (more && spot.plan.par === 3 && threes >= 2 && threes >= W.holes.length / 2 && GT.landHave(W) < 18 + W.holes.length * 5) return buyLand(W, `${why} There is only room for another short one, and you have ${GT.plural(threes, 'of those')} already.`.replace(/of thoses?/, 'of those'));
     return afford({
       key: 'hole',
       text,
@@ -508,6 +515,14 @@
         what = !H.food ? 'food' : !H.seat ? 'seat' : '',
         T = what && (what === 'food' ? GT.KITCHEN : GT.SEATING)[1];
       if (T) add(afford({ key: 'house', text: what === 'food' ? 'Put in a proper kitchen' : 'Furnish a dining room', save: what === 'food' ? 'Save up for a proper kitchen' : 'Save up for a dining room', why: `Companies pay well for a day out, but they want ${what === 'food' ? 'a good lunch' : 'somewhere to sit'} first. The other clubs offer one.`, cost: GT.costOf(T.cost), button: `Do it, ${m(GT.costOf(T.cost))}`, go: () => GT.improveHouse(GT.W, what) }), 44);
+    }
+    if (GT.chalSteps) GT.chalSteps(W, { buildHole, seeHole }, add);
+    const F = GT.famousList && W.famous ? GT.famousList(W) : null;
+    if (F && F.ask) add({ key: 'villa', text: `Find a spot for ${F.ask.name}`, why: `They want to live beside a fairway${F.ask.sum ? `, and pay ${m(F.ask.sum)} for the land and ${m(GT.villaRent(W))} a day after that` : ''}. A house takes a little off the views near it.`, button: 'Choose a spot', go: () => GT.placeVilla() }, 91);
+    if (F && F.due && !F.due.on && !F.due.now.ok) {
+      const [what, v] = F.due.how,
+        fix = { place: () => place(v), paint: () => paint(v), tab: () => tab(v, 'Have a look'), better: () => upgrade(W.builds.find(b => b.type === v)), plants: () => ({ button: 'Plant some', go: () => GT.tools.open('plants') }), grass: () => { const q = grass(W, ''); return q ? { button: q.button, cost: q.cost, go: q.go } : tab('staff', 'See who does what'); } }[what]();
+      add(afford(Object.assign({ key: 'famous', text: `Get ready for ${F.due.name}`, why: `They come on ${GT.DAYS[GT.weekday(F.due.day)]}. ${F.due.want}: ${lower(F.due.now.says)}${F.due.pay ? ` It is worth about ${m(F.due.pay)}, and perhaps a house.` : ''}` }, fix)), 64);
     }
     if (GT.regulars)
       for (const q of GT.regulars(W).filter(p => p.ask)) {

@@ -154,7 +154,7 @@
 
   /* ---------- starting and running ---------- */
   GT.on('play', d => { const on = d && d.on; $('hud').hidden = !!on || GT.menu.on; if (on) { P.close(); GT.guide.hide(); } });
-  GT.begin = function (fresh) { const W = GT.W; GT.setSpeed(1); starKey = -1; skyKey = ''; hud(); marks(); const c = W.builds[0] || { x: W.gate.x, y: 80 }; GT.look(c.x + 2, c.y - 6, GT.phone() ? 0.75 : 1, 0); if (fresh) save(); if (!fresh) GT.guide.resume(); };
+  GT.begin = function (fresh) { const W = GT.W; wait = null; if (toast) { clearTimeout(toast.end); toast.b.remove(); toast = null; } GT.setSpeed(1); starKey = -1; skyKey = ''; hud(); marks(); const c = W.builds[0] || { x: W.gate.x, y: 80 }; GT.look(c.x + 2, c.y - 6, GT.phone() ? 0.75 : 1, 0); if (fresh) save(); if (!fresh) GT.guide.resume(); };
   const size = () => GT.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2)); addEventListener('resize', () => { size(); T.draw(); });
   let last = 0, hudT = 0, panT = 0, bad = 0;
   function frame(now) {

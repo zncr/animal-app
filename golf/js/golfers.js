@@ -42,7 +42,7 @@
     const r = GT.R, pro = player(kind), base = Number.isFinite(p.mood) ? (p.mood + 60) / 2 : 55 + r() * 12;
     return {
       id: 'g' + ++lastPerson, name: p.name, kind, skill: p.skill, reach: p.reach || 1, look: p.look || GT.randomLook(r),
-      memberId: p.memberId || null, tees: p.tees, pal: p.pal || null, stay: p.stay || null, slept: !!p.slept, group: grp, slot: k,
+      memberId: p.memberId || null, tees: p.tees, pal: p.pal || null, star: p.star || null, stay: p.stay || null, slept: !!p.slept, group: grp, slot: k,
       hole: 0, holeId: null, card: [], strokes: 0, mood: pro ? 65 : base, need: { food: r() * 45, drink: r() * 45, toilet: r() * 40, rest: r() * 25 },
         spent: 0, thoughts: [], felt: {},
       state: 'walk', since: now, next: 'wait', x: 0, y: 0, face: -Math.PI / 2, pose: 'walk', t: 0, say: null, buggy: false, trolley: false, ball: null,
@@ -275,6 +275,7 @@
     const hours = dt * (GT.SHUT - GT.OPEN) / GT.DAY * (GT.pace || 1); for (const k in due) due[k] = Math.min(12, due[k] + Math.max(0, want[k] || 0) * hours);
     if (now < gateFree || people.length >= 170) return;
     const row = GT.nextBooked && GT.nextBooked(W); if (row) { booked(row, W); return; }
+    const star = GT.famousDue && GT.famousDue(W); if (star) { gateFree = now + 0.9; GT.spawnGroup({ kind: 'visitor', players: star.players, from: star.from }); return; }
     const pal = GT.regularDue && !(GT.closedOn && GT.closedOn(W, GT.S.day)) && GT.regularDue(W); if (pal) { gateFree = now + 0.9; GT.spawnGroup({ kind: 'visitor', players: pal.players }); return; }
     if (due.golf >= size && seconds(lastTeeTod()) > 24) {
       due.golf -= size; const n = size; size = party();
@@ -299,7 +300,7 @@
   }
   // The people of one line of the tee sheet (tees.js) come through the gate, in good time for their tee.
   function booked(row, W) {
-    let L; const S = row.z && GT.cabinGuests ? GT.cabinGuests(W, row) : null; if (S) L = S.players; else if (row.m) L = W.members.filter(m => row.m.includes(m.id)).map(asMember); else if (row.q && GT.societyPeople) L = GT.societyPeople(W, row); else { L = fresh(row.n); L[0].name = row.w; }
+    let L; const S = row.z && GT.cabinGuests ? GT.cabinGuests(W, row) : null, F = !S && GT.famousRow && GT.famousRow(W, row); if (S) L = S.players; else if (F) L = F; else if (row.m) L = W.members.filter(m => row.m.includes(m.id)).map(asMember); else if (row.q && GT.societyPeople) L = GT.societyPeople(W, row); else { L = fresh(row.n); L[0].name = row.w; }
     if (!L.length) return; if (row.m) for (const m of W.members) if (row.m.includes(m.id)) m.last = GT.S.day;
     gateFree = now + 0.6; GT.spawnGroup({ kind: row.m ? 'member' : 'visitor', players: L, row, from: S && S.from, bed: S && S.bed });
   }

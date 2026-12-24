@@ -78,7 +78,7 @@ test('the way on foot keeps dry and prefers paths', () => {
 
 test('land is cut into fields of all sizes, each sold whole, and the farmer keeps to them', () => {
   for (const biome of ['park', 'links', 'desert', 'mountain']) for (const seed of [1, 7, 40]) {
-    const W = fresh(biome, seed), L = GT.fields(W), size = L.map(f => f.length); assert.equal(size.reduce((a, v) => a + v, 0), 120); assert.ok(new Set(size).size >= 5, size.join()); assert.ok(Math.max(...size) <= 14 && size.filter(v => v === 1).length <= 1, size.join());
+    const W = fresh(biome, seed), L = GT.fields(W), size = L.map(f => f.length); assert.equal(size.reduce((a, v) => a + v, 0), 120); assert.ok(new Set(size).size >= 4, size.join()); assert.ok(Math.max(...size) <= 26 && size.filter(v => v < 7).length <= 1, size.join()); assert.ok(L.length <= 14, 'big fields, not scraps');
     for (const f of L) { const seen = new Set([f[0]]), q = [f[0]]; while (q.length) { const p = q.pop(); for (const b of [p % 12 ? p - 1 : -1, p % 12 < 11 ? p + 1 : -1, p - 12, p + 12]) if (f.includes(b) && !seen.has(b)) { seen.add(b); q.push(b); } } assert.equal(seen.size, f.length, 'a field in two halves'); }
     GT.drawLots(W); assert.deepEqual(GT.fields(W), L, 'the same land is always cut up the same way');
   }
@@ -86,6 +86,11 @@ test('land is cut into fields of all sizes, each sold whole, and the farmer keep
   const o = JSON.parse(JSON.stringify(GT.pack())), S = GT.unpack(o); assert.deepEqual([...S.sites[0].own], [...W.own]); assert.deepEqual(GT.fields(S.sites[0]), GT.fields(W));
   // A game from before there were fields: whole blocks are owned, and what is left is cut up.
   delete o.sites[0].pieces; delete o.sites[0].lot; const Z = GT.unpack(o).sites[0]; assert.ok(GT.landHave(Z) >= GT.landHave(W)); assert.equal(GT.fields(Z).reduce((a, q) => a + q.length, 0) + GT.landHave(Z), 144); o.sites[0].lot = [1, 'x']; assert.equal(GT.unpack(o).sites[0].lot.length, 144);
+});
+
+test('a game from before the fields were made bigger has them drawn again, and keeps its land', () => {
+  const W = fresh(), own = [...W.own], o = JSON.parse(JSON.stringify(GT.pack())), k = o.sites[0]; delete k.lots; k.lot = own.map((v, p) => (v ? 0 : p + 1)); // every piece by itself
+  const Z = GT.unpack(o).sites[0]; assert.deepEqual([...Z.own], own); assert.ok(GT.fields(Z).filter(f => f.length < 5).length <= 1); assert.equal(Z.lots, 2);
 });
 
 test('a new hole never digs up the tee or the green of another', () => {

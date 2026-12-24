@@ -23,7 +23,7 @@
   /* ---------- the club ---------- */
   const V = {};
   V.club = {
-    title: () => GT.S.name, hub: true, tabs: () => [['main', 'Club'], ['about', 'Reputation'], ['tees', 'Tee times'], ['money', 'Money'], ['prices', 'Prices'], ['staff', 'Staff'], ['house', 'Clubhouse'], ['stats', 'Statistics'], ...(GT.isOpen('pros') ? [['pros', 'Pros']] : []), ...(GT.shopSpace(GT.W) ? [['shop', 'Shop']] : []), ...(GT.isOpen('members') ? [['members', 'Members']] : [])],
+    title: () => GT.S.name, hub: true, tabs: () => [['main', 'Club'], ['about', 'Reputation'], ['tees', 'Tee times'], ['money', 'Money'], ['prices', 'Prices'], ['staff', 'Staff'], ['house', 'Clubhouse'], ['stats', 'Statistics'], ['jobs', 'Goals and sponsors'], ...(GT.isOpen('pros') ? [['pros', 'Pros']] : []), ...(GT.shopSpace(GT.W) ? [['shop', 'Shop']] : []), ...(GT.isOpen('members') ? [['members', 'Members']] : [])],
     /* The tee sheet: a week of green fees, one day of it in full, and what the week should bring. The bars are also how a day is chosen. */
     tees() {
       const W = GT.W, S = GT.S; if (!GT.openHoles(W).length) return '<p class="lead">Open a hole and people will start to book tee times.</p>';

@@ -44,6 +44,7 @@
   const kitchen = W => W.builds.find(b => b.type === 'club' && b.lvl > 0) || W.builds.find(b => b.type === 'cafe') || null;
   GT.societyLunch = kitchen;
   const sumOf = q => Math.round(q.n * (q.f * q.k + q.lunch)) + (q.hire || 0);
+  GT.COMPANIES = WHO.filter(q => q.corp);
   GT.isCompany = q => !!WHO[q.who].corp;
   // A company that has not been lately. One that was happy may well come back.
   GT.pickCompany = W => {
@@ -97,7 +98,7 @@
         if (Q.corp) B.ask.hire = GT.roomHire(W);
         B.ask.sum = sumOf(B.ask);
         B.last = S.day;
-        GT.tell(`${big(Q.name)} would like to bring ${B.ask.n} people on ${GT.DAYS[GT.weekday(day)]}${Q.corp ? ` for a company day worth ${m(B.ask.sum)}` : ''}. They need an answer by tomorrow evening.`, 'ask', null, 'club');
+        GT.tell(`${big(Q.name)} would like to bring ${B.ask.n} people on ${GT.DAYS[GT.weekday(day)]}${Q.corp ? ` for a company day worth ${m(B.ask.sum)}` : ''}. They need an answer by tomorrow evening.`, 'ask', null, 'club:tees');
         GT.emit('society', B.ask);
         return B.ask;
       }

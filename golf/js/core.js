@@ -217,7 +217,7 @@
 
   /* ---------- money ---------- */
   // Every sum goes through here, so the accounts always add up. cat is one of GT.CATS.
-  GT.CATS = { fees: 'Green fees', member: 'Memberships', food: 'Food and drink', stay: 'Cabins', shop: 'Shop', practice: 'Practice and family', party: 'Weddings, charity and room hire', buggy: 'Buggies and trolleys', event: 'Tournaments', prize: 'Your winnings', wages: 'Wages', keep: 'Upkeep', build: 'Building', land: 'Land', loan: 'Loan', ads: 'Advertising', other: 'Other' };
+  GT.CATS = { fees: 'Green fees', member: 'Memberships', food: 'Food and drink', stay: 'Cabins', shop: 'Shop', practice: 'Practice and family', party: 'Weddings, charity and room hire', buggy: 'Buggies and trolleys', event: 'Tournaments', prize: 'Your winnings', perks: 'Goals and sponsors', wages: 'Wages', keep: 'Upkeep', build: 'Building', land: 'Land', loan: 'Loan', ads: 'Advertising', other: 'Other' };
   GT.free = () => GT.S.mode === 'sandbox';
   GT.can = cost => GT.free() || GT.S.money >= cost;
   GT.earn = function (sum, cat) { GT.S.today[cat] = (GT.S.today[cat] || 0) + sum; if (!GT.free()) GT.S.money += sum; };

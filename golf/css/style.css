@@ -278,3 +278,15 @@ button.need.do { width: 100%; border: 0; border-radius: 8px; background: none; t
 .sbars.one i { opacity: .38; } .sbars.one .on i { opacity: 1; } .sbars .on { background: #fff3c4; border-radius: 5px 5px 0 0; } .sbars em { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--soft); opacity: .75; pointer-events: none; } .sbars u { position: absolute; left: 0; right: 0; border-top: 1.5px solid var(--ink); pointer-events: none; }
 .sdays { display: flex; } .sdays span { flex: 1; text-align: center; } .sends { display: flex; justify-content: space-between; } .sdays, .sends { color: var(--soft); font: 700 12px/1.3 var(--text); }
 .undone { background: var(--mist); border-radius: var(--r); padding: 10px 12px; } .undone .need > b { min-width: 24px; text-align: center; font: 800 18px/1.2 var(--head); } .undone .need { padding: 4px 0; }
+
+/* Goals, sponsors and surprises. */
+.job { align-items: flex-start; } .job .meter { display: block; margin: 5px 0 2px; } .job.done { background: #fff6cf; } .job .pay { display: grid; gap: 5px; justify-items: end; flex: none; }
+.deal { border: 2px solid var(--line); border-radius: var(--r); padding: 9px 11px; margin-top: 8px; display: grid; gap: 4px; } .deal button { justify-self: start; }
+.firm { display: inline-block; width: 13px; height: 13px; border-radius: 4px; margin-right: 7px; vertical-align: -1px; border: 1.5px solid var(--ink); }
+.foot.stack { flex-direction: column; align-items: stretch; }
+#pin { position: fixed; left: 0; top: 0; width: 48px; height: 60px; margin: -64px 0 0 -24px; padding: 0; border: 0; background: none; box-shadow: none; display: block; }
+#pin[hidden] { display: none; }
+#pin span { position: absolute; left: 5px; top: 4px; width: 38px; height: 38px; display: grid; place-items: center; background: var(--sun); color: var(--ink); border: 3px solid var(--ink); border-radius: 50% 50% 50% 4px; rotate: -45deg; font: 800 22px/1 var(--head); animation: hop 1.1s ease-in-out infinite alternate; }
+#pin i { font-style: normal; rotate: 45deg; }
+@keyframes hop { to { translate: 0 -7px; } }
+@media (prefers-reduced-motion: reduce) { #pin span { animation: none; } }

@@ -9,7 +9,7 @@
   'use strict';
   const GT = globalThis.GT,
     KEEP = 56;
-  const zero = () => ({ n: 0, v: 0, spent: 0, wait: 0, first: 0, played: 0, holes: 0, mood: 0, hired: 0, gone: 0 });
+  const zero = () => ({ n: 0, v: 0, spent: 0, wait: 0, first: 0, played: 0, holes: 0, mood: 0, happy: 0, hired: 0, gone: 0 });
   const today = W => W.tally || (W.tally = zero());
 
   GT.on('leave', ({ g }) => {
@@ -19,6 +19,7 @@
     const t = today(W);
     t.n++;
     t.mood += g.mood;
+    if (GT.isHappy(g.mood)) t.happy++;
     if (g.kind === 'visitor') {
       t.v++;
       t.spent += Math.max(0, g.spent || 0);
@@ -130,7 +131,7 @@
     for (const q of Array.isArray(o) ? o.slice(-KEEP) : []) {
       if (!q || typeof q !== 'object' || !Number.isInteger(q.day)) continue;
       const row = { left: {} };
-      for (const k of ['n', 'v', 'spent', 'wait', 'first', 'played', 'holes', 'mood', 'hired', 'gone', 'day', 'crew', 'keepers', 'wages', 'grass', 'take', 'cost', 'net']) row[k] = num(q[k]);
+      for (const k of ['n', 'v', 'spent', 'wait', 'first', 'played', 'holes', 'mood', 'happy', 'hired', 'gone', 'day', 'crew', 'keepers', 'wages', 'grass', 'take', 'cost', 'net']) row[k] = num(q[k]);
       if (q.left && typeof q.left === 'object') for (const k of ['hole', 'sand', 'fairway', 'worn', 'sick', 'mess']) if (num(q.left[k]) > 0) row.left[k] = num(q.left[k]);
       out.push(row);
     }

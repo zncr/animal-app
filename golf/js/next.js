@@ -115,7 +115,7 @@
   function perDay() {
     const L = GT.S.ledger.slice(-3);
     if (!L.length) return 0;
-    const ONCE = ['event', 'prize', 'other'];
+    const ONCE = ['event', 'prize', 'other', 'perks'];
     return L.reduce((a, d) => a + d.net - ONCE.reduce((s, k) => s + (d.cats[k] || 0), 0), 0) / L.length;
   }
   // What to keep back for wages and upkeep: two days of it before a big purchase, half a day before a small one.
@@ -398,12 +398,13 @@
       return Object.assign({ key: 'rep', text: `Reach a reputation of ${q.need}`, have: q.have, need: q.need, why: cure ? `${why} ${cure.why}` : why }, cure ? { button: cure.saving ? 'How to do it' : cure.button, cost: cure.saving ? 0 : cure.cost, go: cure.saving ? () => GT.askMorag('moans') : cure.go } : { button: 'What do they think?', go: () => GT.askMorag('moans') });
     },
     visitors(W, q) {
-      const n = Math.round(W.usual || 0),
+      const joy = W.stats.visitors ? (W.stats.happy || 0) / W.stats.visitors : 0,
+        n = Math.round((W.usual || 0) * (1 + joy)),
         left = q.need - q.have,
         ad = GT.ADS[W.ads + 1],
         paid = (GT.S.ledger[GT.S.ledger.length - 1] || { cats: {} }).cats.ads || 0, // the last change has had a day to work
         cheap = ad && perDay() > ad.cost * 3 && Math.abs(paid + GT.ADS[W.ads].cost) < 1;
-      return Object.assign({ key: 'visitors', text: `Welcome ${GT.commas(q.need)} visitors`, have: q.have, need: q.need, why: `${nextStar(W)} needs ${GT.commas(q.need)} in all. ${n > 4 ? `At about ${n} a day that takes ${GT.plural(Math.ceil(left / n), 'more day')}.` : ''} ${cheap ? 'You can afford some advertising, which brings more.' : 'More holes and a better name bring more.'}` }, cheap ? tab('prices', 'See the advertising') : { button: 'Why don’t more come?', go: () => GT.askMorag('people') });
+      return Object.assign({ key: 'visitors', text: `Welcome ${GT.commas(q.need)} visitors`, have: q.have, need: q.need, why: `${nextStar(W)} needs ${GT.commas(q.need)} in all, and happy ones count twice. ${n > 4 ? `At about ${n} a day that takes ${GT.plural(Math.ceil(left / n), 'more day')}.` : ''} ${cheap ? 'You can afford some advertising, which brings more.' : 'More holes and a better name bring more.'}` }, cheap ? tab('prices', 'See the advertising') : { button: 'Why don’t more come?', go: () => GT.askMorag('people') });
     },
   };
   function tournament(W, E, why) {
@@ -476,6 +477,15 @@
       const o = GT.societyOffer(W, W.soc.ask);
       add(Object.assign({ key: 'society', text: `Answer ${GT.societyName(W.soc.ask)}`, why: `${o.text} That is ${m(o.sum)}. ${W.soc.ask.by <= S.day ? 'They need to know by this evening.' : 'They need to know by tomorrow evening.'}` }, tab('tees', 'See the offer')), 91);
     }
+    if (GT.jobsDone(W)) {
+      const L = GT.jobs(W).filter(q => q.done),
+        sum = L.reduce((a, q) => a + q.pay, 0);
+      add({ key: 'job', text: `Collect ${m(sum)}`, why: `${L.map(q => q.text).join('. ')}: done.`, button: 'Collect it', go: () => GT.collectJobs(GT.W) }, 93);
+    }
+    if (GT.perks(W).offers.length) {
+      const L = GT.perks(W).offers;
+      add(Object.assign({ key: 'sponsor', text: 'Choose a sponsor', why: `They pay at once to put their name on a hole for a week: ${m(L[0].pay)} from ${L[0].who}, or ${m(L[1].pay)} from ${L[1].who}, who ask for more.` }, tab('jobs', 'See what they want')), 91);
+    }
     if (W.fete && W.fete.ask) {
       const o = GT.partyOffer(W, W.fete.ask);
       add({ key: 'party', text: W.fete.ask.kind === 'charity' ? 'Answer about a charity day' : 'Answer about a wedding', why: `${o.title}. ${o.text}`, button: 'See what they want', go: () => GT.panels.open('events', { tab: 'fetes' }) }, 90);
@@ -511,7 +521,7 @@
     }
     if (GT.worldShown) add(world(W), 78);
     if (W.stars >= 5 && !S.flags.won) add(tournament(W, GT.EVENTS.find(e => e.key === 'major'), 'It is the only thing left to do.'), 80);
-    if (!GT.free()) for (const q of GT.goals(W)) add({ key: 'goal.' + q.key, text: q.text, why: `${q.show} It is worth ${m(q.gift)}.`, have: q.have, need: q.need, cash: /\$|£|€/.test(q.text), button: 'See the goals', go: () => GT.panels.open('club', { tab: 'main' }) }, 12);
+    if (!GT.free()) for (const q of GT.goals(W)) add({ key: 'goal.' + q.key, text: q.text, why: `${q.show} It is worth ${m(q.gift)}.`, have: q.have, need: q.need, cash: /\$|£|€/.test(q.text), button: 'See the goals', go: () => GT.panels.open('club', { tab: 'jobs' }) }, 12);
     out.sort((a, b) => b.w - a.w);
     // What was at the top a moment ago stays there until something else matters a good deal more, or it is done.
     const at = out.findIndex(q => q.key === S.flags.next);

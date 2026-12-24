@@ -15,7 +15,7 @@
   function show(text, kind, at, news, go) {
     if (toast) { clearTimeout(toast.end); toast.b.remove(); }
     const b = document.createElement('button'), more = news ? GT.unread - 1 : 0; b.className = `toast ${kind || ''}`; b.innerHTML = `<span>${safe(text)}</span>${more > 0 ? `<i class="more" title="More in News">${more > 9 ? '9+' : '+' + more}</i>` : ''}`;
-    b.onclick = () => { close(); if (at) { GT.follow = null; GT.look(at.x, at.y, Math.max(1, GT.view.z), 600); } else if (go) P.open(go, { tab: go === 'club' ? 'tees' : 'fetes' }); else if (news) P.open('news'); };
+    b.onclick = () => { close(); if (at) { GT.follow = null; GT.look(at.x, at.y, Math.max(1, GT.view.z), 600); } else if (go) P.open(go.split(':')[0], { tab: go.split(':')[1] }); else if (news) P.open('news'); };
     const close = () => { if (!toast || toast.b !== b) return; clearTimeout(toast.end); toast = null; b.remove(); const n = wait; wait = null; if (n && performance.now() - n.since < STALE) news1(n.n); };
     toast = { b, mine: !news, end: setTimeout(close, news ? 6000 : 4500) }; $('toasts').append(b);
   }

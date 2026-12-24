@@ -2699,8 +2699,9 @@
   }
   function drawTeeSign(q) {
     if (q.cut > 18) return;
+    const firm = GT.sponsorOf(GT.W, q.hole);
     const e = art.sprite(
-      `s${q.n}|${env.club.a}${env.club.b}${env.club.badge}${q.hole.open && !q.hole.wrong ? 1 : 0}|${pal.settled ? 1 : 0}`,
+      `s${q.n}|${firm ? firm.col : ''}|${env.club.a}${env.club.b}${env.club.badge}${q.hole.open && !q.hole.wrong ? 1 : 0}|${pal.settled ? 1 : 0}`,
       [-16, -34, 18, 5],
       step,
       c => {
@@ -2734,6 +2735,17 @@
           c.translate(-5.6, -21.8);
           GT.drawBadge(c, env.club, 10);
           c.restore();
+        }
+        // A sponsor's board hangs under the number.
+        if (firm) {
+          art.round(c, -11.4, -12.6, 23, 9, 2);
+          c.fillStyle = '#1c2b33';
+          c.fill();
+          art.round(c, -10.8, -12.4, 21.6, 8, 1.6);
+          c.fillStyle = css(firm.col);
+          c.fill();
+          line(c, [-7.4, -9.6, 7.4, -9.6], 1.8, '#ffffff');
+          line(c, [-5, -7, 5, -7], 1.1, 'rgba(255,255,255,.8)');
         }
         if (pal.settled) oval(c, 0, -29.6, 12, 2, '#ffffff');
       },

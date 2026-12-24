@@ -278,19 +278,23 @@
   /* ---------- plots ---------- */
   // The land that is not yours is cut into fields of all sizes. W.lot says which field each piece belongs to, and 0 means none:
   // land the club had when the fields were drawn up. The same land is always cut up the same way.
-  const SIZES = [[2, 2], [2, 2], [3, 2], [2, 3], [3, 2], [2, 3], [3, 3], [2, 1], [1, 2], [3, 1], [1, 3], [4, 2], [2, 4], [4, 3], [3, 4]];
+  const SIZES = [[3, 3], [3, 3], [4, 2], [2, 4], [4, 3], [3, 4], [4, 3], [3, 4], [3, 2], [2, 3], [4, 4], [5, 3], [3, 5]];
+  const LEAST = 7, MOST = 20; // pieces in a field: smaller ones join a neighbour, unless that makes one too big
   GT.drawLots = function (W) {
     const r = GT.rng((W.seed || 1) * 977 + 5), M = PLOTS * PLOTS, lot = new Array(M).fill(0), order = [...Array(M).keys()], free = (x, y) => x >= 0 && y >= 0 && x < PLOTS && y < PLOTS && !W.own[y * PLOTS + x] && !lot[y * PLOTS + x]; let n = 0;
     for (let i = M - 1; i > 0; i--) { const j = r.int(0, i); [order[i], order[j]] = [order[j], order[i]]; }
-    for (const p of order) {
+    for (const pass of [12, 8, 1]) for (const p of order) { // the big ones first, and what fits between them after
       const x = p % PLOTS, y = p / PLOTS | 0; if (!free(x, y)) continue;
-      const fits = SIZES.filter(([w, d]) => { for (let b = 0; b < d; b++) for (let a = 0; a < w; a++) if (!free(x + a, y + b)) return false; return true; }), [w, d] = fits.length ? fits[r.int(0, fits.length - 1)] : [1, 1];
+      const fits = SIZES.filter(([w, d]) => { for (let b = 0; b < d; b++) for (let a = 0; a < w; a++) if (!free(x + a, y + b)) return false; return true; }), top = fits.reduce((a, [w, d]) => Math.max(a, w * d), 0), big = fits.filter(([w, d]) => w * d >= top * 0.6), [w, d] = big.length ? big[r.int(0, big.length - 1)] : [1, 1]; if (w * d < pass) continue;
       n++; for (let b = 0; b < d; b++) for (let a = 0; a < w; a++) lot[(y + b) * PLOTS + x + a] = n;
     }
-    // A single piece left over joins the smallest field beside it, which is how some fields get a corner.
+    // Scraps left over join the smallest field beside them, which is how some fields get a corner.
     const size = k => lot.reduce((a, v) => a + (v === k ? 1 : 0), 0);
-    for (let p = 0; p < M; p++) if (lot[p] && size(lot[p]) === 1) { const L = beside(p).map(q => lot[q]).filter(Boolean).sort((a, b) => size(a) - size(b)); if (L.length) lot[p] = L[0]; }
-    W.lot = lot; return lot;
+    for (let p = 0; p < M; p++) {
+      const k = lot[p], n = k ? size(k) : LEAST; if (n >= LEAST) continue; const mine = [...lot.keys()].filter(q => lot[q] === k), L = [...new Set(mine.flatMap(beside).map(q => lot[q]))].filter(v => v && v !== k && size(v) + n <= MOST).sort((a, b) => size(a) - size(b));
+      if (L.length) for (const q of mine) lot[q] = L[0];
+    }
+    W.lot = lot; W.lots = 2; return lot;
   };
   const beside = p => { const x = p % PLOTS, y = p / PLOTS | 0, L = []; if (x > 0) L.push(p - 1); if (x < PLOTS - 1) L.push(p + 1); if (y > 0) L.push(p - PLOTS); if (y < PLOTS - 1) L.push(p + PLOTS); return L; };
   // All the pieces that are sold together with piece p.
@@ -303,7 +307,7 @@
   // The first fields are cheap. The more land you have, the more the farmer asks, and big fields cost a little less an acre.
   GT.plotPrice = function (W, p) {
     if (W.own[p]) return 0; const L = GT.field(W, p); let sea = 0; for (const q of L) for (let j = 0; j < PLOT; j++) for (let i = 0; i < PLOT; i++) if (W.s[((q / PLOTS | 0) * PLOT + j) * N + q % PLOTS * PLOT + i] === SURF.WATER) sea++;
-    const more = Math.max(0, GT.landHave(W) - GT.START_LAND) / 4, each = 600 + more * 35 + more * more * 0.6, bulk = 1.06 - L.length * 0.015;
+    const more = Math.max(0, GT.landHave(W) - GT.START_LAND) / 4, each = 600 + more * 35 + more * more * 0.6, bulk = Math.max(0.5, 1.02 - L.length * 0.035);
     return GT.costOf(Math.max(100, Math.round(L.length * each * bulk * GT.BIOMES[W.biome].land * (1 - sea / (L.length * PLOT * PLOT) * 0.6) / 100) * 100));
   };
   GT.plotFree = (W, p) => !W.own[p] && GT.field(W, p).some(q => beside(q).some(b => W.own[b]));

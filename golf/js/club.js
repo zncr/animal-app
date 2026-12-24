@@ -616,6 +616,7 @@
       stayed = (g.card && g.card.length) || g.spent > 0;
     if (stayed) {
       W.stats.visitors++;
+      if (GT.isHappy(mood)) W.stats.happy = (W.stats.happy || 0) + 1;
       if (g.card && g.card.length) W.stats.rounds++;
       t.n++;
       t.mood += mood;
@@ -653,7 +654,7 @@
       ev = N.event && GT.EVENTS && GT.EVENTS.find(e => e.key === N.event);
     add('holes', `${N.holes} holes open. You have ${holes}.`, holes, N.holes);
     add('rep', `A reputation of ${N.rep}. Yours is ${Math.floor(W.rep)}.`, Math.floor(W.rep), N.rep);
-    add('visitors', `${count(N.visitors)} visitors in all. So far ${count(W.stats.visitors)}.`, W.stats.visitors, N.visitors);
+    add('visitors', `${count(N.visitors)} visitors in all, and happy ones count twice. So far ${count(GT.starVisitors(W))}.`, GT.starVisitors(W), N.visitors);
     add('club', `${['', 'A proper clubhouse instead of the shed.', 'The clubhouse made into a pavilion.', 'A grand clubhouse.'][N.club]}`, club, N.club);
     add('grass', `Grass in ${N.grass}% condition. Yours is ${holes ? g : 0}%.`, holes ? g : 0, N.grass);
     if (N.marks)
@@ -709,7 +710,7 @@
   const G = (key, text, need, gift, who, have) => ({ key, text, need, gift, who, have, star: 0, show: null });
   const side = (star, goal, show) => Object.assign(goal, { star, show });
   // What customers have paid today. Money from the bank, from gifts or from selling things does not count.
-  const NOT_TAKINGS = { loan: 1, other: 1, build: 1, land: 1 };
+  const NOT_TAKINGS = { loan: 1, other: 1, perks: 1, build: 1, land: 1 };
   const takings = () => Object.entries(GT.S.today).reduce((a, [k, v]) => a + (NOT_TAKINGS[k] ? 0 : Math.max(0, v)), 0);
   const stat = key => W => W.stats[key] || 0;
   const handicap = () => (GT.handicap ? GT.handicap() : 99);
@@ -1090,7 +1091,8 @@
     S.ledger.push({ day, cats, net, money: Math.round(S.money), visitors: t.n, mood, rep: Math.round(W.rep * 10) / 10 });
     if (S.ledger.length > 56) S.ledger.shift();
     if (GT.closeStats) GT.closeStats(W, day, cats, net);
-    W.log.push({ day, net: Math.round(net - (cats.away || 0) - (cats.event || 0) - (cats.prize || 0) - (cats.other || 0)), visitors: t.n });
+    if (GT.closePerks) GT.closePerks(W);
+    W.log.push({ day, net: Math.round(net - (cats.away || 0) - (cats.event || 0) - (cats.prize || 0) - (cats.other || 0) - (cats.perks || 0)), visitors: t.n });
     if (W.log.length > 14) W.log.shift();
     W.usual = W.usual === undefined ? t.n : GT.lerp(W.usual, t.n, 0.15);
     W.stats.days++;

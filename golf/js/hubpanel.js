@@ -39,12 +39,15 @@
     const W = GT.W,
       need = W.stars < 5 && GT.starList ? GT.starList(W) : [],
       here = GT.golfers ? GT.golfers.length : 0,
-      goals = GT.goals && !GT.free() ? GT.goals(W) : [];
+      goals = GT.goals && !GT.free() ? GT.goals(W) : [],
+      jobs = GT.perksOpen(W),
+      waits = GT.jobsDone(W) || GT.perks(W).offers.length;
     return `<p><b>${people(here)}</b> here now, and <b>${GT.commas(W.stats.visitors)}</b> ${W.stats.visitors === 1 ? 'visitor' : 'visitors'} so far.</p>
       <div class="tiles">${tiles(W)}</div>
-      <div class="wrap">${btn('clubtab', 'about', `Reputation ${Math.round(W.rep)}`, 'small')}${GT.openHoles(W).length ? btn('panel', 'board', 'Leaders', 'small') : ''}${btn('panel', 'book', 'Records', 'small')}${GT.siteOffers ? btn('panel', 'sites', 'Your courses', 'small') : ''}</div>
+      <div class="wrap">${jobs ? btn('clubtab', 'jobs', 'Goals and sponsors', waits ? 'small main' : 'small') : ''}${btn('clubtab', 'about', `Reputation ${Math.round(W.rep)}`, 'small')}${GT.openHoles(W).length ? btn('panel', 'board', 'Leaders', 'small') : ''}${btn('panel', 'book', 'Records', 'small')}${GT.siteOffers ? btn('panel', 'sites', 'Your courses', 'small') : ''}</div>
       <section><h3>${W.stars >= 5 ? 'Five stars. There is nowhere further up.' : `What the ${['', 'second', 'third', 'fourth', 'fifth'][W.stars]} star needs`}</h3>${need.length ? P.starRows(GT.starSteps(W)) : ''}${W.stars >= 5 ? `<p>${!GT.S.flags.won ? 'Next comes the major.' : !GT.S.flags.world ? 'What is left is the world championship. It is under Events.' : 'You have done everything there is to do, and you are still here. Morag is glad.'}</p>` : ''}</section>
-      ${goals.length ? `<section><h3>Goals</h3><div class="list">${goals.map(q => `<div><span class="grow"><b>${safe(q.text)}</b><span class="meter" style="display:block;margin-top:5px"><i style="background:var(--teal);width:${GT.clamp((q.have / q.need) * 100, 0, 100).toFixed(0)}%"></i></span></span><b class="num up">${m(q.gift)}</b></div>`).join('')}</div></section>` : ''}`;
+      ${jobs && GT.jobs(W).length ? `<section><h3>Goals that pay</h3><div class="list">${P.jobRows(W, true)}</div></section>` : ''}
+      ${goals.length ? `<section><h3>${jobs ? 'Milestones' : 'Goals'}</h3><div class="list">${goals.map(q => `<div><span class="grow"><b>${safe(q.text)}</b><span class="meter" style="display:block;margin-top:5px"><i style="background:var(--teal);width:${GT.clamp((q.have / q.need) * 100, 0, 100).toFixed(0)}%"></i></span></span><b class="num up">${m(q.gift)}</b></div>`).join('')}</div></section>` : ''}`;
   };
   V.club.about = function () {
     const W = GT.W,

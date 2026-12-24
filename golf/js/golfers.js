@@ -537,25 +537,108 @@
     const q = GT.handy(W, b); if (!q) return ''; const L = GT.openHoles(W), last = q.after && L[L.length - 1] === W.holes[q.after - 1], where = !q.after ? 'on the way to the first tee' : last ? `after hole ${q.after}, on the way home` : `after hole ${q.after}`;
     return q.off < 6 ? `Handy: people pass it ${where}.` : q.off < 16 ? `It is ${GT.far(q.off, 10)} out of the way ${where}. ${GT.BUILDS[b.type].need.includes('food') ? 'Hungry people will come.' : 'People who need it will come.'}` : `It is ${GT.far(q.off, 10)} out of the way at best. Few people will walk that far.`;
   };
+  /* ---------- lines at the counters ---------- */
+  // How many people each counter looks after at once, for each level of the building.
+  const HATCH = { snack: [1, 3], toilet: [2], cafe: [4], club: [2, 4, 7, 10] };
+  GT.hatches = b => { const L = HATCH[b.type]; return L ? L[Math.min(b.lvl || 0, L.length - 1)] : 0; };
+  // Weddings, lunches and a drink on the terrace are waited on at the table, so they take no place in the line.
+  const counter = s => !!HATCH[s.use] && !s.bar && !s.party && !s.long && !s.bill;
+  const inLine = b => people.filter(g => g.state === 'line' && g.counter === b).sort((p, q) => p.lineAt - q.lineAt || p.slot - q.slot);
+  const atHatch = b => people.filter(g => g.state === 'use' && g.counter === b && g.spot && g.spot.b === b);
+  const coming = b => people.filter(g => g.state === 'walk' && g.next === 'line' && g.counter === b).length;
+  // Seconds a newcomer would stand in line, with n people arriving together.
+  const lineTime = (b, n) => Math.max(0, inLine(b).length + coming(b) + atHatch(b).length + (n || 1) - GT.hatches(b)) / GT.hatches(b) * (TIME[b.type] || 2);
+  // {n: people standing in line now, mins: the wait they face}, for the building's card.
+  GT.lineAt = b => ({ n: inLine(b).length, mins: Math.round(lineTime(b) * MINS()) });
+  const MINS = () => (GT.SHUT - GT.OPEN) * 60 / GT.DAY;
+  // Today's waits in line at a building: {n: people served, secs: waited in all, gone: how many gave up}. Yesterday's are kept as well.
+  const tally = b => b.line && b.line.day === GT.S.day ? b.line : (b.line = { day: GT.S.day, n: 0, secs: 0, gone: 0, was: b.line && b.line.n ? { n: b.line.n, secs: b.line.secs, gone: b.line.gone } : b.line && b.line.was || null });
+  GT.goodLine = o => {
+    const ok = v => typeof v === 'number' && isFinite(v) && v >= 0, one = q => q && ok(q.n) && ok(q.secs) && ok(q.gone) ? { n: q.n, secs: q.secs, gone: q.gone } : null, q = one(o);
+    return q && ok(o.day) ? Object.assign({ day: o.day }, q, { was: one(o.was) }) : undefined;
+  };
+  GT.lineTold = b => { const q = b.line && b.line.day === GT.S.day && b.line.n > 5 ? b.line : b.line && (b.line.day === GT.S.day ? b.line.was : b.line); return q && q.n ? { mins: Math.round(q.secs / q.n * MINS()), gone: q.gone } : null; };
+  // Would this person buy or use anything there? The others stand to one side and wait.
+  const wants = (g, b) => { const N = GT.BUILDS[b.type].need, v = g.need; return (N.includes('food') && v.food > 28) || (N.includes('drink') && v.drink > 25) || (N.includes('toilet') && v.toilet > 25) || (N.includes('rest') && v.rest > 45); };
+  const shuns = (g, b) => !!g.shun && g.shun.b === b && g.shun.till > now;
+  // How long somebody puts up with a line, by how badly they want what is at the end of it.
+  const bears = v => 5 + Math.max(0, v - 25) * 0.2;
+  // The line runs straight out from the middle of the counter, and doubles back when it gets long.
+  function linePos(W, b, i) {
+    const p = GT.door(b), [ox, oy] = OUT[b.rot % 4], cap = GT.hatches(b), rows = Math.ceil(Math.min(cap, 16) / 4), k = i % 14, a = 0.55 + (rows - 1) * 0.5 + (k < 7 ? k : 13 - k) * 0.42, u = (k < 7 ? 0 : 0.5) + Math.floor(i / 14);
+    return free(W, p.x + ox * a - oy * u, p.y + oy * a + ox * u, 3) || p;
+  }
+  function hatchPos(W, b, i) {
+    const p = GT.door(b), [ox, oy] = OUT[b.rot % 4], wide = Math.min(4, GT.hatches(b)), u = (i % 4 - (wide - 1) / 2) * 0.46, r = Math.floor(i / 4) * 0.5, q = free(W, p.x + ox * r - oy * u, p.y + oy * r + ox * u, 3) || { x: p.x, y: p.y };
+    q.face = Math.atan2(-oy, -ox); q.b = b; q.slot = i; return q;
+  }
+  function joinLine(g, b, W) { g.counter = b; g.spot = null; const p = linePos(W, b, inLine(b).length + coming(b)); go(g, p.x, p.y, 'line', { paths: true }); }
+  // One step of somebody at a counter: walking up, standing in line, being served. True when they are done, 'lost' when there is no way there.
+  function counterStep(g, s, dt, W) {
+    const b = s.b;
+    if (g.state === 'walk') { const r = walk(g, dt, W); if (r === 1) { set(g, 'line'); g.lineAt = now; g.lineNo = -1; } else if (r === -1 || now - g.since > 60) return 'lost'; return false; }
+    if (g.state === 'use') { using(g, s, dt, W); if (now < g.until) return false; endUse(g, s, W); g.goal = g.path = null; return true; }
+    if (g.state !== 'line') return true;
+    const L = inLine(b), i = L.indexOf(g), busy = atHatch(b), t = now - g.lineAt, loo = b.type === 'toilet', v = Math.max(...(GT.BUILDS[b.type].need || []).map(k => g.need[k] || 0));
+    if (!i && busy.length < GT.hatches(b)) {
+      const used = new Set(busy.map(q => q.spot.slot)); let k = 0; while (used.has(k)) k++;
+      const q = tally(b); q.n++; q.secs += t; g.spot = hatchPos(W, b, k); go(g, g.spot.x, g.spot.y, null); g.served = false; beginUse(g, s, W); return false;
+    }
+    if (g.lineNo !== i) { g.lineNo = i; g.lineSpot = linePos(W, b, i); }
+    if (shuffle(g, g.lineSpot.x, g.lineSpot.y, dt, W, 3)) { pose(g, 'stand'); const p = i ? L[i - 1] : GT.door(b); faceTo(g, p.x, p.y, dt); }
+    if (t > 5) feel(g, loo ? 'lineLoo' : 'lineFood', undefined, { b: 'the ' + GT.buildName(b).toLowerCase() });
+    if (t > bears(v) + 6) { feel(g, loo ? 'leftLoo' : 'leftLine', undefined, { b: 'the ' + GT.buildName(b).toLowerCase() }); tally(b).gone++; g.shun = { b, till: now + 45 }; return true; }
+    return false;
+  }
+  /* Somebody who wants something and passes a place that has it nips in, without the rest of the group: on the way to their ball,
+   * or while they stand waiting at a tee. g.nip is the stop they are making. */
+  function mayNip(g, grp, W) {
+    if (g.nip || now < (g.nipAt || 0) || grp.hurried) return; const v = g.need, play = grp.state === 'play';
+    if (play ? !(grp.phase === 'through' && g.state === 'walk' && !g.fly && grp.turn !== g) : !(grp.state === 'queue' && g.state === 'wait' && (grp.rank > 0 || grp.wait > 1))) return;
+    if (v.food < 36 && v.drink < 36 && v.toilet < 50) return; const to = g.goal || g; let best = null, bd = play ? 6 : 14;
+    for (const b of W.builds) {
+      if (!HATCH[b.type] || shuns(g, b)) continue; const N = GT.BUILDS[b.type].need, hungry = !(g.refused > now) && ((N.includes('food') && v.food > 36) || (N.includes('drink') && v.drink > 36));
+      if (!hungry && !(N.includes('toilet') && v.toilet > 50)) continue;
+      const p = GT.door(b), a = GT.dist(g.x, g.y, p.x, p.y), d = a + GT.dist(p.x, p.y, to.x, to.y) - (g.goal ? GT.dist(g.x, g.y, to.x, to.y) : 0);
+      if (a < 9 && d < bd && lineTime(b) < 3) { bd = d; best = b; }
+    }
+    if (best) { g.nip = { b: best, use: best.type, then: 'tee' }; g.nipAt = now + 18; joinLine(g, best, W); }
+  }
+  function nipStep(g, grp, dt, W) {
+    if (!W.builds.includes(g.nip.b)) { feel(g, 'shopGone'); g.ball = null; } else if (!counterStep(g, g.nip, dt, W)) return;
+    g.nip = null; g.goal = g.path = null; const h = grp.h;
+    if (grp.state === 'play' && h) { if (g.done) aside(g, grp, h, W); else toBall(g, h, W); }
+    else if (h) { const p = teeSpot(W, h, Math.max(0, grp.rank), g.slot); go(g, p.x, p.y, 'wait'); } else set(g, 'wait');
+  }
+
   // The most pressing want in the group, and a place that meets it without much of a detour.
   function needStop(grp, W, to) {
     let best = null, most = 0;
     for (const k of WANT) {
       let who = null, v = 0; for (const g of grp.players) { const q = g.need[k] - (k === 'rest' ? 10 : 0); if (q > v && !((k === 'food' || k === 'drink') && g.refused > now)) { v = q; who = g; } }
-      const far = GT.wouldGo(k, v); if (!who || !far || (!grp.at && v < 38)) continue;       // nobody stops for a pie before they have hit a ball, unless they came hungry
+      let put = null; const far = GT.wouldGo(k, v); if (!who || !far || (!grp.at && v < 38)) continue;       // nobody stops for a pie before they have hit a ball, unless they came hungry
       for (const b of W.builds) {
-        const T = GT.BUILDS[b.type]; if (!T.need || !T.need.includes(k)) continue;
-        const p = GT.door(b), d = GT.dist(who.x, who.y, p.x, p.y) + GT.dist(p.x, p.y, to.x, to.y) - GT.dist(who.x, who.y, to.x, to.y), score = v + (far - d) * 0.8 + (b.type === 'club' ? 0 : 14);
-        if (d < far && score > most) { most = score; best = b; }
+        const T = GT.BUILDS[b.type]; if (!T.need || !T.need.includes(k) || shuns(who, b)) continue;
+        const p = GT.door(b), d = GT.dist(who.x, who.y, p.x, p.y) + GT.dist(p.x, p.y, to.x, to.y) - GT.dist(who.x, who.y, to.x, to.y), line = HATCH[b.type] ? lineTime(b, grp.players.filter(g => wants(g, b)).length || 1) : 0, score = v + (far - d) * 0.8 + (b.type === 'club' ? 0 : 14) - line * 3;
+        if (d >= far) continue; if (line > bears(v)) { put = b; continue; }
+        if (score > most) { most = score; best = b; }
       }
+      if (put && !best && v > 45) feel(who, put.type === 'toilet' ? 'lineLoo' : 'lineFood', undefined, { b: 'the ' + GT.buildName(put).toLowerCase() });
     }
     return best && { b: best, use: best.type, then: 'tee' };
   }
   // stop: {b: building, use, then: 'tee' or 'home', long: they came for this and nothing else}.
   function goStop(grp, W, stop) {
     grp.stop = stop; grp.state = 'stop'; grp.since = now; const b = stop.b; if (stop.use === 'shop') grp.shopped = true;
-    grp.players.forEach(g => {
-      g.holeId = null; const p = place(W, b, stop.use, freeSlot(b, g)); g.spot = p; go(g, p.x, p.y, 'use', { paths: true, into: p.into });
+    const line = counter(stop), some = line && grp.players.some(g => wants(g, b));
+    grp.players.forEach((g, n) => {
+      g.holeId = null; g.nip = null; g.counter = null;
+      if (line && (!some || wants(g, b))) return joinLine(g, b, W);
+      if (line) {                                       // not hungry: wait by the corner for the others
+        const [ox, oy] = OUT[b.rot % 4], q = GT.door(b), u = (GT.BUILDS[b.type].w / 2 + 0.6 + n * 0.42) * (b.id % 2 ? 1 : -1), a = free(W, q.x + ox * 0.5 - oy * u, q.y + oy * 0.5 + ox * u, 3) || q; g.spot = null;
+        return go(g, a.x, a.y, 'used', { paths: true });
+      }
+      const p = place(W, b, stop.use, freeSlot(b, g)); g.spot = p; go(g, p.x, p.y, 'use', { paths: true, into: p.into });
     });
     return true;
   }
@@ -700,10 +783,14 @@
   function stopStep(grp, dt, W) {
     const s = grp.stop, L = grp.players; let busy = 0;
     if (!W.builds.includes(s.b)) { for (const g of L) { g.ball = null; g.into = null; feel(g, 'shopGone'); } return endStop(grp, W); }
+    const line = counter(s);
     for (const g of L) {
+      if (line && g.state !== 'used' && !(g.state === 'walk' && g.next === 'used')) {
+        const r = counterStep(g, s, dt, W); if (!r) busy++; else if (r === 'lost') return endStop(grp, W); else set(g, 'used'); continue;
+      }
       if (g.state === 'walk') {
         busy++; const r = walk(g, dt, W);
-        if (r === 1) { g.served = false; beginUse(g, s, W); } else if (r === -1 || now - g.since > 60) {
+        if (r === 1 && line) set(g, 'used'); else if (r === 1) { g.served = false; beginUse(g, s, W); } else if (r === -1 || now - g.since > 60) {
           if (s.long) feel(g, 'noWay', undefined, { hole: 'the ' + GT.buildName(s.b).toLowerCase() }); return endStop(grp, W);
         }
       }
@@ -741,6 +828,7 @@
     const a = GT.teeAim(h, t), c = Math.cos(a), s = Math.sin(a), side = [-1.2, 1.2, -1.7, 1.7][g.slot % 4]; return free(W, t.x - c * 0.5 - s * side, t.y - s * 0.5 + c * side, 3) || t;
   }
   function toTee(grp, h, W) {
+    for (const g of grp.players) g.nip = null;
     grp.state = 'totee'; grp.since = now; grp.h = h; grp.rank = 0; grp.queued = 0;
     grp.players.forEach((g, k) => {
       g.hole = grp.at; g.holeId = h.id; g.ball = null; g.fly = null; g.trod = 0; g.paved = 0; g.strokes = 0; const p = teeSpot(W, h, 0, k);
@@ -760,6 +848,7 @@
     }
     let here = 0;
     for (const g of L) {
+      if (g.nip) { nipStep(g, grp, dt, W); here++; continue; }
       if (g.state === 'walk') {
         const r = walk(g, dt, W); if (r === 1) set(g, g.next);
         else if (r === -1) {
@@ -777,7 +866,7 @@
       else if (now - grp.since > 75) skip(grp, W); return;
     }
     const rank = rankOf(grp);
-    if (rank !== grp.rank) { grp.rank = rank; L.forEach((g, k) => { if (g.state !== 'sit') { const p = teeSpot(W, h, rank, k); go(g, p.x, p.y, 'wait'); } }); }
+    if (rank !== grp.rank) { grp.rank = rank; L.forEach((g, k) => { if (g.state !== 'sit' && !g.nip) { const p = teeSpot(W, h, rank, k); go(g, p.x, p.y, 'wait'); } }); }
     if (now < grp.queued - 1) return; if (!rank && clearTee(grp, h, W)) return startHole(grp, h, W); const w = Math.max(0, now - grp.queued); linger(grp, dt); grp.wait = w; if (w > 2) benches(grp, h, W);
     if (w > 6 && now - grp.moaned > 5 && !pro(grp)) {
       grp.moaned = now;
@@ -835,7 +924,7 @@
     return false;
   }
   function clearTee(grp, h, W) {
-    if (!grp.players.some(q => q.state === 'wait' || q.state === 'sit')) return false; grp.teed = now; let reach = 0;
+    if (grp.players.some(q => q.nip) || !grp.players.some(q => q.state === 'wait' || q.state === 'sit')) return false; grp.teed = now; let reach = 0;
     for (const q of grp.players) reach = Math.max(reach, q.reach);
     if (h.par === 3) {
       for (const q of groups) if (q !== grp && q.h === h && q.state === 'play' && q.players.some(p => !p.done && !p.tap)) return false; return true;
@@ -867,7 +956,7 @@
   function playStep(grp, dt, W) {
     const h = grp.h, L = grp.players;
     if (!W.holes.includes(h) || GT.surfAt(W, h.pin.x, h.pin.y) !== SURF.GREEN || (grp.phase === 'tee' && h.wrong)) {
-      for (const g of L) { g.ball = null; g.fly = null; if (g.pose !== 'walk') pose(g, 'stand'); feel(g, 'holeGone'); set(g, 'wait'); } return skip(grp, W);
+      for (const g of L) { g.ball = null; g.fly = null; g.nip = null; if (g.pose !== 'walk') pose(g, 'stand'); feel(g, 'holeGone'); set(g, 'wait'); } return skip(grp, W);
     }
     for (const g of L) act(g, grp, h, dt, W); if (now > grp.limit) for (const g of L) if (!g.done) holeOut(g, grp, h, W, true);
     if (grp.phase === 'tee') {
@@ -917,7 +1006,7 @@
     else if (f && (grp.pressed || (f.putt ? (f.n / 30 - f.t) / FLOW < 0.8 : f.t > 0.15))) grp.turn = null;
   }
   function act(g, grp, h, dt, W) {
-    if (g.fly) flight(g, grp, h, dt, W); if (grp.turn === g) release(g, grp);
+    if (g.fly) flight(g, grp, h, dt, W); if (grp.turn === g) release(g, grp); if (g.nip) return nipStep(g, grp, dt, W);
     switch (g.state) {
       case 'walk': { const r = walk(g, dt, W); if (r === 1) set(g, g.next); else if (r === -1 || now - g.since > 60) stranded(g, grp, h, W); break; }
       case 'wait': case 'done': if (g.aside) { if (shuffle(g, g.aside.x, g.aside.y, dt, W)) g.aside = null; } else idle(g, grp, dt, h); break;
@@ -1011,7 +1100,7 @@
     g.at = { x: g.x, y: g.y }; g.ball = null; set(g, 'wait');
   }
   function holeOut(g, grp, h, W, up) {
-    if (g.done) return; if (up) g.strokes = Math.max(g.strokes, h.par + 3); const n = Math.min(g.strokes, h.par + 5), to = n - h.par; g.strokes = n;
+    if (g.done) return; g.nip = null; if (up) g.strokes = Math.max(g.strokes, h.par + 3); const n = Math.min(g.strokes, h.par + 5), to = n - h.par; g.strokes = n;
     g.done = true; g.ball = null; g.fly = null; if (grp.turn === g) { grp.turn = null; } g.card.push({ id: h.id, par: h.par, n });
     const c = { id: h.id, name: h.name, par: h.par, n }; if (!g.best || to < g.best.n - g.best.par) g.best = c;
     if (!g.worst || to > g.worst.n - g.worst.par) g.worst = c;
@@ -1049,7 +1138,8 @@
     const v = g.need, hot = 1 + Math.max(0, warmth() - 21) * 0.06, tired = g.pose === 'walk' ? 1.5 : 0.7;
     v.food = Math.min(100, v.food + 0.29); v.drink = Math.min(100, v.drink + 0.36 * hot); v.toilet = Math.min(100, v.toilet + 0.31);
     v.rest = Math.min(100, v.rest + 0.24 * tired * (g.buggy ? 0.35 : g.trolley ? 0.6 : 1));
-    if (g.group.state !== 'home' && g.group.state !== 'arrive') feels.needs(g);
+    if (g.group.state !== 'home' && g.group.state !== 'arrive') feels.needs(g, (g.nip || (g.group.state === 'stop' && (g.state === 'line' || g.state === 'use' || g.next === 'line'))) && g.counter ? GT.BUILDS[g.counter.type].need : null);
+    if (g.group.state === 'play' || g.group.state === 'queue') mayNip(g, g.group, GT.W);
   }
   // Who has to get a move on: groups with a marshal beside them, and groups with another one waiting behind them, who do not stand about watching each other putt.
   function pace() {

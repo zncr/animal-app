@@ -232,8 +232,9 @@
     if (!GT.can(K.wage)) return 'You cannot pay another wage.';
     return null;
   };
-  GT.hire = function (kind) {
-    const why = GT.hireWhyNot(kind);
+  // who: one of GT.applicants. Without it somebody nobody knows anything about turns up.
+  GT.hire = function (kind, who) {
+    const why = GT.hireWhyNot(kind) || (who && !GT.can(who.wage) ? 'You cannot pay another wage.' : null);
     if (why) return { ok: false, why };
     const W = GT.W,
       p = GT.newPerson ? GT.newPerson(GT.R) : {},
@@ -249,6 +250,10 @@
       first: 'any',
       since: GT.S.day,
     };
+    if (who) {
+      Object.assign(s, { name: who.name, look: uniform(kind, who.look), skill: who.skill, wage: who.wage, good: who.good, bad: who.bad });
+      GT.applicantTaken(W, who.key);
+    }
     W.staff.push(s);
     GT.crew.push(walkOn(W, s));
     GT.emit('hired', s);
@@ -293,8 +298,8 @@
     for (const W of GT.S.sites)
       for (const s of W.staff) {
         if (s.kind === 'pro') continue;
-        s.skill = Math.min(0.98, Math.round((s.skill + 0.025 * (1.1 - s.skill)) * 1000) / 1000);
-        const fair = GT.STAFF[s.kind].wage * (0.9 + Math.max(0, s.skill - 0.45) * 0.8) * (0.9 + W.stars * 0.1);
+        s.skill = Math.min(0.98, Math.round((s.skill + 0.025 * GT.trait(s, 'learn') * (1.1 - s.skill)) * 1000) / 1000);
+        const fair = GT.STAFF[s.kind].wage * (0.9 + Math.max(0, s.skill - 0.45) * 0.8) * (0.9 + W.stars * 0.1) * GT.trait(s, 'wage');
         if (fair > s.wage) s.wage = Math.min(Math.round(fair), s.wage + 4);
       }
   });
@@ -347,7 +352,7 @@
     const p = c.path[0];
     if (!p) return true;
     const d = GT.dist(c.x, c.y, p.x, p.y),
-      v = speed * GT.walkSpeed(GT.surfAt(W, c.x, c.y)) * dt;
+      v = speed * GT.trait(c.staff, 'walk') * GT.walkSpeed(GT.surfAt(W, c.x, c.y)) * dt;
     if (d > 0.01) c.face = Math.atan2(p.y - c.y, p.x - c.x);
     if (d <= v) {
       c.x = p.x;
@@ -400,6 +405,7 @@
   const holeAt = (W, x, y) => (GT.inside(x, y) ? W.holes[T.near[GT.at(x, y)]] : undefined);
 
   function nearestMess(W, c) {
+    if (GT.isScared(c.staff)) return null;
     let q = null,
       near = 1e9;
     for (const m of W.mess || []) {
@@ -647,7 +653,7 @@
   function mend(W, c, dt) {
     const s = c.staff,
       here = WORK[GT.surfAt(W, c.x, c.y)] || 'fairway',
-      power = ((17 + 18 * s.skill) * (shedNear(W, c.x, c.y) ? 1.3 : 1) * GT.turfWork(W) * GT.knack(s, here) * dt) / JOB,
+      power = ((17 + 18 * s.skill) * (shedNear(W, c.x, c.y) ? 1.3 : 1) * GT.turfWork(W) * GT.knack(s, here) * GT.trait(s, 'work') * GT.trait(s, here === 'sand' ? 'sand' : 'grass') * dt) / JOB,
       mown = power * FASTER[GT.mowers(W)],
       top = best(s);
     GT.practise(s, here, dt);
@@ -697,7 +703,7 @@
     }
     if (c.ride && GT.surfAt(W, c.x, c.y) === SURF.SAND) c.ride = 0;
     pose(c, 'work');
-    c.left -= dt;
+    c.left -= dt * GT.trait(c.staff, 'work') * (c.job.kind === 'rake' ? GT.trait(c.staff, 'sand') : 1);
     mend(W, c, dt);
     if (c.left <= 0) finish(W, c);
   }
@@ -822,7 +828,7 @@
   GT.hurry = function (group) {
     const p = group.players && group.players[0];
     if (!p) return 1;
-    for (const c of GT.crew) if (c.kind === 'marshal' && c.pose !== 'sit' && GT.dist(c.x, c.y, p.x, p.y) < SEEN) return 1.2 + c.staff.skill * 0.25;
+    for (const c of GT.crew) if (c.kind === 'marshal' && c.pose !== 'sit' && GT.dist(c.x, c.y, p.x, p.y) < SEEN) return 1 + (0.2 + c.staff.skill * 0.25) * GT.trait(c.staff, 'hurry');
     return 1;
   };
   function marshal(dt, W, c) {
@@ -841,7 +847,7 @@
       c.rest -= dt;
       return;
     }
-    const goose = (GT.beasts || [])
+    const goose = (GT.isScared(c.staff) ? [] : GT.beasts || [])
       .filter(b => b.kind === 'goose' && b.pose !== 'fly' && zoneAt(W, c, b.x, b.y))
       .sort((a, b) => GT.dist(a.x, a.y, c.x, c.y) - GT.dist(b.x, b.y, c.x, c.y))[0];
     if (goose && GT.scare && send(W, c, goose.x, goose.y)) {
@@ -922,7 +928,7 @@
     c.rest = GT.R.range(1.5, 4);
   }
   function sell(W, c, g) {
-    const sum = DRINK * W.food * (0.8 + c.staff.skill * 0.6);
+    const sum = DRINK * W.food * (0.8 + c.staff.skill * 0.6) * GT.trait(c.staff, 'sale');
     if (GT.R() < clamp((W.food - 1.3) * 0.7, 0, 0.8)) return;
     GT.earn(sum, 'food');
     g.spent = (g.spent || 0) + sum;
@@ -995,7 +1001,7 @@
     const off = GT.S.tod < UP || GT.S.tod > DOWN;
     for (const c of GT.crew) {
       c.t += dt;
-      if (!off) {
+      if (!off && !(GT.startsAt(c.staff) > GT.S.tod)) {
         (DO[c.kind] || pro)(dt, W, c);
         continue;
       }
@@ -1015,7 +1021,7 @@
   }
   // How many holes the greenkeepers can keep in good order, for anyone who wants to know before the grass tells them.
   GT.greenPower = W =>
-    (W.staff.filter(s => s.kind === 'green').reduce((a, s) => a + 2.6 + s.skill * 3, 0) * GT.turfWork(W) * [1, 1.25, 1.5][GT.mowers(W)]) / HARD[W.biome];
+    (W.staff.filter(s => s.kind === 'green').reduce((a, s) => a + (2.6 + s.skill * 3) * GT.traitPower(s), 0) * GT.turfWork(W) * [1, 1.25, 1.5][GT.mowers(W)]) / HARD[W.biome];
 
   let fresh = 0;
   GT.systems.push({

@@ -28,6 +28,8 @@
 
   GT.county = function (W) {
     if (W.county) return W.county;
+    const kin = GT.kinCounty && GT.kinCounty(W); // a second course in the same country (lands.js)
+    if (kin) return (W.county = kin);
     const r = GT.rng(GT.hash(`${W.id}.${W.seed}.county`)),
       names = NAMES.slice(),
       first = r() * 6.28,

@@ -144,6 +144,13 @@
       names.push({ x, y, text: p.c.name, small: true, down: 13, up: 26 });
       taken.push([x - 9, y - 18, x + 10, y + 4]);
     }
+    for (const p of GT.plots ? GT.plots(W) : []) {
+      const [x, y] = spot(W, GT.plotWay(p)),
+        on = sel === p.key;
+      things.push([y, `<g data-act="place" data-v="${p.key}" role="button" tabindex="0" aria-label="${safe(p.site ? p.site.name : p.lot.name + ', for sale')}"><circle cx="${f(x)}" cy="${f(y)}" r="20" fill="transparent"/>${on ? blob(x, y, 19, 13, '#ffd23f', 'opacity=".75"') : ''}${p.site ? `${blob(x, y + 1, 14, 7, '#3f8a45')}${blob(x - 2, y, 8, 3.6, '#c5f088')}<path d="M${f(x)} ${f(y)}v-20" stroke="${INK}" stroke-width="2"/><path d="M${f(x)} ${f(y - 20)}l13 4-13 5z" fill="${GT.clubLook().a}" stroke="${INK}" stroke-width="1"/>` : `<path d="M${f(x - 9)} ${f(y)}v-16M${f(x + 9)} ${f(y)}v-16" stroke="#7d5a3c" stroke-width="2.4"/><rect x="${f(x - 13)}" y="${f(y - 19)}" width="26" height="11" rx="2" fill="#ff5a4f" stroke="${INK}" stroke-width="1"/><text x="${f(x)}" y="${f(y - 11)}" text-anchor="middle" style="font:800 6.6px Grandstander,sans-serif;fill:#fffaf0">SALE</text>`}</g>`]);
+      if (p.site) names.push({ x, y, text: p.site.name, small: true, down: 14, up: 27 });
+      taken.push([x - 13, y - 19, x + 13, y + 3]);
+    }
     things.push([Y0, `<g data-act="place" data-v="" role="button" tabindex="0" aria-label="${safe(W.name)}">${blob(X0, Y0 + 2, 22, 11, '#3f8a45')}${blob(X0 - 3, Y0 + 1, 12, 5.5, '#c5f088')}${house(X0 + 13, Y0 + 3, 5.5, '#fff6e0', '#0f7c78')}<path d="M${X0 - 3} ${Y0}v-30" stroke="${INK}" stroke-width="2.6"/><path d="M${X0 - 3} ${Y0 - 30}l19 6.500l-19 7z" fill="#ff5a4f" stroke="${INK}" stroke-width="1.800"/></g>`]);
     taken.push([X0 - 20, Y0 - 30, X0 + 22, Y0 + 10]);
     names.unshift({ x: X0, y: Y0, text: 'You', down: 19, up: 38 });
@@ -171,13 +178,30 @@
         <p class="dim">Where its golfers like to play best: ${who.map(q => `${q.i ? safe(q.name) : '<b>you</b>'} ${Math.round(q.v * 100)}%`).join(', ')}.</p>
         ${on ? `<p class="up"><b>Your posters are up until ${GT.DAYS[GT.weekday(C.ads[k])]}.</b></p>` : `<div class="wrap">${btn('posters', k, `Put up posters for a week, ${m(GT.posterCost(W, k))}`, 'small main', why)}</div><p class="dim"><small>${why ? why : gain >= 0.5 ? `Brings about ${GT.plural(Math.max(1, Math.round(gain)), 'more visitor')} a day, if there are tee times for them.` : 'Hardly anybody comes from here yet, so posters would do little.'}</small></p>`}</div>`;
     }
+    if (sel && sel[0] === 'p') {
+      const p = GT.plotFor(W, sel);
+      if (!p) return '';
+      if (p.site) {
+        const s = p.site,
+          i = GT.S.sites.indexOf(s);
+        return `<div class="top1"><div class="split"><h3>${safe(s.name)}</h3>${fly(sel)}</div><p>Your course: ${stars(s.stars)}, ${GT.plural(s.holes.length, 'hole')}. ${s.away && s.away.net ? `It makes about ${m(s.away.net)} a day while you are here.` : s.holes.length ? 'It earns nothing while you are here.' : 'It is still a field with a shed.'}</p><div class="wrap">${btn('gosite', i, 'Go there', 'small main')}</div><p class="dim"><small>A manager runs the course you are not at, and keeps a fifth of what it makes.</small></p></div>`;
+      }
+      const q = p.lot,
+        why = GT.lotWhyNot(W, q),
+        t = C.towns[q.town],
+        by = Math.round((q.by - 1) * 100);
+      return `<div class="top1"><div class="split"><h3>${safe(q.name)}</h3>${fly(sel)}</div><p>Land for sale by ${safe(t.name)}, a ${GT.TOWN_SIZES[t.size].name} of ${count(t.people)} people. ${safe(q.line)}</p>
+        <p><b>${by > 2 ? `About ${by}% more visitors` : by < -2 ? `About ${-by}% fewer visitors` : 'As many visitors'}</b> than ${by > 2 || by < -2 ? '' : 'at '}your first course${by > 2 || by < -2 ? ' would get' : ''}, because of who lives nearby.</p>
+        <div class="wrap">${btn('buylot', q.k, `Open a second course, ${m(GT.lotPrice(W, q))}`.replace('a second', GT.S.sites.length > 1 ? 'another' : 'a second'), 'main', why)}</div>${why ? `<p class="dim"><small>${why}</small></p>` : ''}
+        <p class="dim"><small>You start again with a shed and a field, but the money is shared. A manager runs the course you are not at, and keeps a fifth.</small></p></div>`;
+    }
     if (sel && sel[0] === 'c' && C.clubs[k]) {
       const c = R.clubs[k],
         cheap = c.fee < W.fee;
       return `<div class="top1"><div class="split"><h3>${safe(c.name)}</h3>${fly(sel)}</div><p>${stars(c.stars)}, ${GT.plural(c.holes, 'hole')}, ${C.clubs[k].miles} miles away. A hole costs ${m(c.fee)}, and yours costs ${m(W.fee)}.</p><p class="dim">${W.stars < 2 ? 'They leave a new club alone until it has two stars.' : c.stars > W.stars && cheap ? 'Better known and cheaper, so some people go there instead.' : c.stars > W.stars ? 'They have more stars, so some people go there instead.' : cheap ? 'They are cheaper, so some people go there instead.' : 'You are ahead of them.'}${c.work ? ' They are building something.' : ''}</p>${GT.isOpen('rivals') ? `<div class="wrap">${btn('league', '', 'The league', 'small')}</div>` : ''}</div>`;
     }
     const q = GT.whereFrom(W, C.last || C.week);
-    return `<p>${q.all ? `Half of your visitors ${C.last ? 'last week' : 'this week'} came from within <b>${Math.round(q.half)} miles</b>, inside the dotted line.` : 'Open a hole, and you will see here where people come from.'} Tap a town or a club to see more.</p>`;
+    return `<p>${q.all ? `Half of your visitors ${C.last ? 'last week' : 'this week'} came from within <b>${Math.round(q.half)} miles</b>, inside the dotted line.` : 'Open a hole, and you will see here where people come from.'} Tap a town, a club or land for sale to see more.</p>`;
   }
   V.county = {
     up: 'club',
@@ -217,6 +241,40 @@
     beep('tap');
     if (GT.phone()) P.close();
     GT.lookAtPlace(v);
+  };
+  // The big map and the card of a place at once, or only the card on a phone, with its own button to fly there.
+  A.seeplot = v => {
+    P.open('county', { sel: v });
+    if (!GT.phone()) GT.lookAtPlace(v);
+  };
+  // After buying, or from the page about a course: look at it, or go there.
+  A.buylot = v => {
+    const W = GT.W,
+      q = GT.lots(W)[+v];
+    GT.ask(`Buy ${q.name}?`, `${m(GT.lotPrice(W, q))} for a shed and a field by ${GT.county(GT.rootOf(W)).towns[q.town].name}. You can go back and forth between your courses, and see one from the other.`, 'Buy it', () => {
+      const r = GT.buyLot(W, q.k);
+      if (!r.ok) return oops(r.why);
+      beep('star');
+      P.refresh();
+      setTimeout(() => GT.ask(`${q.name} is yours`, `Do you want to go there now and build the first hole? A manager will look after ${W.name}. You can come back at any time.`, 'Go there', () => A.gosite(r.i)), 60);
+    });
+  };
+  // To another course. In the same country one flies over from the one to the other.
+  A.gosite = v => {
+    const from = GT.nearOf(GT.W) || { x: 0, y: 0 },
+      home = GT.rootOf(GT.W),
+      { x, y, z } = GT.view,
+      r = GT.goSite(+v);
+    P.close();
+    if (!r.ok) return oops(r.why);
+    const W = GT.W;
+    if (GT.rootOf(W) !== home) return;
+    const to = GT.nearOf(W) || { x: 0, y: 0 };
+    GT.follow = null;
+    GT.look(x + from.x - to.x, y + from.y - to.y, Math.min(z, 0.16), 0);
+    const h = W.holes[0],
+      p = h ? h.line[h.line.length >> 1] : { x: W.gate.x, y: W.gate.y - 14 };
+    GT.look(p.x, p.y, GT.view.w < 700 ? 0.5 : 0.7, 2200);
   };
   A.posters = v => {
     const r = GT.putPosters(GT.W, +v);

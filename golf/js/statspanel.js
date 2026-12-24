@@ -82,7 +82,6 @@
   P.undone = function (W) {
     const U = GT.undone(W),
       no = GT.hireWhyNot('green'),
-      wage = GT.STAFF.green.wage,
       where = q => (q.holes.length ? ` on ${q.holes.length === 1 ? 'hole' : 'holes'} ${q.holes.slice(0, 6).join(', ')}${q.holes.length > 6 ? ` and ${q.holes.length - 6} more` : ''}` : '');
     const past = U.last && !U.late ? Object.entries(U.last.left).filter(([k]) => k === 'hole' || k === 'sand') : [],
       NAME = { hole: 'Greens not mown yesterday', sand: 'Bunkers not raked yesterday' };
@@ -91,6 +90,6 @@
     const rows = past.map(([k, n]) => line(NAME[k], n, often(U.week.filter(d => d.left[k]).length))).concat(U.list.map(q => line(q.name, q.n, [where(q).trim().replace(/^on h/, 'H'), often(q.days)].filter(Boolean).join('. '))));
     return `<section class="undone"><h3>${rows.length ? 'Not getting done' : 'Everything is getting done'}</h3>${rows.join('')}
       <p class="${U.more ? 'warn' : 'dim'}">${rows.length || U.more ? U.says : 'The greenkeepers have been round every hole.'}</p>
-      ${U.more ? btn('hire', 'green', `Hire a greenkeeper, ${m(wage)} a day`, 'small main', no) : ''}</section>`;
+      ${U.more ? btn('hire', 'green', 'Find a greenkeeper', 'small main', no) : ''}</section>`;
   };
 })();

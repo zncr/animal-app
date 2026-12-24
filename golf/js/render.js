@@ -29,7 +29,9 @@
   // How far the camera may go, and how far out it may zoom.
   const LOW = N / 2 - (GT.FAR || N / 2),
     HIGH = N / 2 + (GT.FAR || N / 2);
-  const keep = v => (wideOpen() ? clamp(v, LOW, HIGH) : clamp(v, 0, N));
+  // From a second course (lands.js) the same country lies further to one side.
+  const aside = key => (GT.nearOf && GT.nearOf(GT.W) ? GT.nearOf(GT.W)[key] : 0);
+  const keep = (v, key) => (wideOpen() ? clamp(v, LOW - aside(key), HIGH - aside(key)) : clamp(v, 0, N));
   const leastZoom = () => (wideOpen() ? GT.FAR_ZOOM : GT.MIN_ZOOM);
   let seenX = NaN,
     seenY = NaN,
@@ -111,16 +113,16 @@
   function centreOn(wx, wy) {
     const p = groundUnder(wx, wy);
     if (p) {
-      vw.x = keep(p.x);
-      vw.y = keep(p.y);
+      vw.x = keep(p.x, 'x');
+      vw.y = keep(p.y, 'y');
       vw.up = ((turnU(vw.x, vw.y, vw.r) + turnV(vw.x, vw.y, vw.r)) * HY - wy) / HZ;
       noted();
       return;
     }
     const s = (wy + vw.up * HZ) / HY,
       d = wx / HX;
-    vw.x = keep(backX((s + d) / 2, (s - d) / 2, vw.r));
-    vw.y = keep(backY((s + d) / 2, (s - d) / 2, vw.r));
+    vw.x = keep(backX((s + d) / 2, (s - d) / 2, vw.r), 'x');
+    vw.y = keep(backY((s + d) / 2, (s - d) / 2, vw.r), 'y');
     vw.up = ground(vw.x, vw.y);
     noted();
   }
@@ -160,8 +162,8 @@
     vw.up = ground(vw.x, vw.y);
   };
   GT.look = function (x, y, z, ms) {
-    x = keep(x);
-    y = keep(y);
+    x = keep(x, 'x');
+    y = keep(y, 'y');
     z = z ? clamp(z, leastZoom(), GT.MAX_ZOOM) : vw.z;
     if (!ms || !moving()) {
       vw.x = x;

@@ -286,6 +286,8 @@
     const towns = GT.townPull ? GT.townPull(W) : { by: 1 },
       posters = GT.posterPull ? GT.posterPull(W) : { by: 1, names: [] };
     add('towns', towns.by, `${towns.name} is growing, and so is the number of golfers.`, '', 0.03);
+    const place = GT.placePull ? GT.placePull(W) : { by: 1 };
+    add('place', place.by, `${place.near} is close by, so people find you easily.`, 'It is a long drive from most of the towns.', 0.02);
     if (posters.names.length) add('posters', posters.by, `Your posters in ${posters.names[0]}${posters.names.length > 1 ? ' and elsewhere' : ''} are working.`, '', 0.01);
     const near = GT.rivalPull && GT.rivalPull(W); // people compare the club with its neighbours (rivals.js)
     if (near) add('rivals', near.by, near.up, near.down, 0.01);
@@ -493,6 +495,7 @@
     'A night in a cabin': 'slept',
     'Lunch with their society': 'lunch',
     'Teeing off on time': 'onTime',
+    'Friendly staff': 'staffNice',
     'The crazy golf': 'crazy',
     'The driving range': 'rangeFun bays',
     'The junior academy': 'juniorFun',
@@ -507,6 +510,7 @@
   const MOANED = {
     'Holes with nothing to look at': 'ugly',
     'Dull holes': 'dull',
+    'Grumpy staff': 'staffRude',
     'Holes that are too hard for them': 'tooHard',
     'Holes that are too easy': 'tooEasy',
     'Worn out grass': 'turfBad turfAwful',
@@ -526,6 +530,8 @@
     'Waiting for the group in front': 'wait waitLong waitedOut slowAhead',
     'Being turned away because the course was full': 'full',
     'Coming when no hole was open': 'noHoles',
+    'Long lines for food and drink': 'lineFood leftLine',
+    'Long lines for the toilets': 'lineLoo leftLoo',
     'Being hungry with nowhere to eat': 'peckish starving',
     'Being thirsty with nothing to drink': 'thirsty parched',
     'Needing a toilet and not finding one': 'needLoo desperate',
@@ -567,6 +573,9 @@
 
   // True, but nothing the player can do much about, so these come lower down the list.
   const LUCK = new Set(['The weather', 'The sunshine', 'Playing well', 'Playing badly']);
+  GT.reasonOf = key => word[key] || null;
+  GT.isLuck = title => LUCK.has(title);
+  GT.isReason = title => title in LOVED || title in MOANED;
   const weekOf = W => W.week || (W.week = { n: 0, mood: 0, up: {}, down: {} }),
     dayOf = W => W.now || (W.now = { n: 0, mood: 0, off: 0 });
   function noteCauses(W) {
@@ -699,7 +708,7 @@
       which = { 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth and last' }[W.stars];
     GT.tell(`The ${which} star for ${W.name}.${got.length ? ` You can now have: ${list(got)}.` : ''}`, 'good');
     if (W.stars === 2) GT.tell('People who enjoy a visit may now ask to become members.', 'info');
-    if (W.stars === 3 && GT.S.sites.length === 1) GT.tell('Estate agents have started ringing. You can buy a second course.', 'info');
+    if (W.stars === 3 && GT.S.sites.length === 1 && !GT.lots) GT.tell('Estate agents have started ringing. You can buy a second course.', 'info');
     if (W.stars === 5) GT.tell('Only one thing is left to do: host the major, and host it well.', 'info');
     GT.emit('star', { W, stars: W.stars });
   }

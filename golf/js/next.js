@@ -43,7 +43,7 @@
     },
   });
   const upgrade = b => ({ button: 'Have a look', cost: GT.buildCost(b.type, (b.lvl || 0) + 1), go: () => GT.panels.open('building', { id: b.id }) });
-  const hire = kind => ({ button: `Hire one, ${m(GT.STAFF[kind].wage)} a day`, go: () => GT.hire(kind) });
+  const hire = kind => ({ button: GT.chooseHire ? 'See who wants the job' : `Hire one, ${m(GT.STAFF[kind].wage)} a day`, go: () => (GT.chooseHire ? GT.chooseHire(kind) : GT.hire(kind)) });
 
   // What one of the regulars has asked for (regulars.js), as a step.
   function favour(W, q) {
@@ -256,11 +256,14 @@
     const by = has(W, type) ? ` after hole ${number(W, q.h)}` : '';
     return afford(Object.assign({ key, text: text + by, save: text.replace(/^(Build|Put out)/, 'Save up for'), why: `${why(n)}${by ? ` There is nothing near the way for ${GT.plural(q.n, 'hole')} in a row there.` : ''}` }, beside(W, type, q.h)));
   };
+  // The counter where people have waited longest in line.
+  const longest = (W, want) => W.builds.filter(b => GT.hatches(b) && GT.BUILDS[b.type].need.includes(want)).map(b => ({ b, t: GT.lineTold(b) })).filter(q => q.t).sort((p, q) => q.t.mins - p.t.mins).map(q => q.b)[0] || null;
   const CURES = {
     'Holes with nothing to look at': (W, n) => {
       const h = least(W, q => q.rate.beauty);
       return h && Object.assign({ key: 'pretty', text: `Make hole ${number(W, h)} prettier`, why: `People said ${times(n)} that there was nothing to look at. Trees, flowers and water near a hole all help, and hole ${number(W, h)} needs them most.` }, { button: 'Plant something', go: () => (GT.tools.open('plants'), look(h)) });
     },
+    'Grumpy staff': (W, n) => Object.assign({ key: 'rude', text: 'Have a word with the staff', why: `Somebody was rude to a visitor ${times(n)}. You could let them go, or give them holes where fewer people play.` }, tab('staff', 'See the staff')),
     'Dull holes': (W, n) => betterHole(W, least(W, q => (q.rate.interest === undefined ? 9 : q.rate.interest)), `People called the holes dull ${times(n)}.`),
     'Holes that are too hard for them': (W, n) => betterHole(W, least(W, q => -q.rate.tough), `People found the holes too hard ${times(n)}.`),
     'Holes that are too easy': (W, n) => betterHole(W, least(W, q => q.rate.tough), `People found the holes too easy ${times(n)}.`),
@@ -279,6 +282,12 @@
     },
     'Waiting for the group in front': (W, n) => queues(W, `People grumbled about waiting ${times(n)}.${slowest(W)}`),
     'Being turned away because the course was full': (W, n) => buildHole(W, `The course was full, and people were turned away ${times(n)}.`),
+    'Long lines for food and drink': (W, n) => {
+      const why = `People stood in a long line for food ${times(n)}, or gave up.`, b = longest(W, 'food');
+      if (b && b.type === 'snack' && !GT.canUpgrade(W, b)) return afford(Object.assign({ key: 'hatch', text: 'Make the snack bar bigger', why: `${why} It serves three people at once instead of one.` }, upgrade(b)));
+      return afford(Object.assign({ key: 'snack2', text: 'Build another snack bar', save: 'Save up for another snack bar', why: `${why} A second one shares them out. Put it a few holes away from the first.` }, place('snack')));
+    },
+    'Long lines for the toilets': (W, n) => afford(Object.assign({ key: 'loo2', text: 'Build more toilets', save: 'Save up for more toilets', why: `People stood in a long line for the toilets ${times(n)}, or gave up.` }, place('toilet'))),
     'Being hungry with nowhere to eat': needs('snack', 'Build a snack bar', n => `People were hungry with nowhere to eat ${times(n)}.`, 'snack'),
     'Being thirsty with nothing to drink': needs('snack', 'Build a snack bar', n => `People were thirsty with nothing to drink ${times(n)}.`, 'snack'),
     'Needing a toilet and not finding one': needs('toilet', 'Build toilets', n => `People needed a toilet and could not find one ${times(n)}.`, 'toilet'),
@@ -302,6 +311,7 @@
     crowd = W => `${GT.openHoles(W).length}.${hands(W, 'marshal')}.${W.gap || 0}`;
   const DONE = {
     'Holes with nothing to look at': green,
+    'Grumpy staff': W => W.staff.filter(s => s.bad === 'grumpy').map(s => `${s.id}${s.zone}`).join(),
     'Dull holes': shaped,
     'Holes that are too hard for them': shaped,
     'Holes that are too easy': shaped,
@@ -317,6 +327,8 @@
     'No free bay at the driving range': W => built(W, 'range'),
     'Waiting for the group in front': crowd,
     'Being turned away because the course was full': crowd,
+    'Long lines for food and drink': W => built(W, 'snack', 'cafe', 'club'),
+    'Long lines for the toilets': W => built(W, 'toilet', 'cafe', 'club'),
     'Being hungry with nowhere to eat': W => built(W, 'snack', 'cafe', 'club'),
     'Being thirsty with nothing to drink': W => built(W, 'snack', 'cafe', 'club', 'fount'),
     'Needing a toilet and not finding one': W => built(W, 'toilet', 'cafe', 'club'),
@@ -520,6 +532,11 @@
       add(s, s.waiting ? 44 : slow ? 38 - far * 8 : s.saving ? 58 - clamp(s.cost / Math.max(1, S.money + 1), 0, 20) * 0.4 : 74 - (s.cost ? clamp(s.cost / Math.max(1, GT.free() ? 1e9 : S.money), 0, 1) * 8 : 4));
     }
     if (GT.worldShown) add(world(W), 78);
+    // Another course, once the first runs by itself: nine holes and three stars.
+    if (GT.nextLot && !GT.free() && S.sites.length === 1 && W.stars >= 3 && n >= 9) {
+      const q = GT.nextLot(W);
+      if (q) add(afford({ key: 'second', text: 'Open a second course', save: 'Save up for a second course', why: `There is land for sale near ${GT.county(W).towns[q.town].name}. This course goes on earning with a manager, and you can see both on the big map.`, cost: GT.lotPrice(W, q), button: 'Show me the land', go: () => GT.panels.open('county', { sel: 'p' + q.k }) }), n >= 18 ? 72 : 48);
+    }
     if (W.stars >= 5 && !S.flags.won) add(tournament(W, GT.EVENTS.find(e => e.key === 'major'), 'It is the only thing left to do.'), 80);
     if (!GT.free()) for (const q of GT.goals(W)) add({ key: 'goal.' + q.key, text: q.text, why: `${q.show} It is worth ${m(q.gift)}.`, have: q.have, need: q.need, cash: /\$|£|€/.test(q.text), button: 'See the goals', go: () => GT.panels.open('club', { tab: 'jobs' }) }, 12);
     out.sort((a, b) => b.w - a.w);

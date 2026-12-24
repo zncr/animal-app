@@ -101,9 +101,10 @@
   // The neighbours of a course. They have been there all along, so in a club that has been going for a while they are further on.
   GT.rivals = function (W) {
     if (W.rivals) return W.rivals;
-    const S = GT.S,
+    const kin = GT.kinRivals && GT.kinRivals(W), // a second course in the same country has the same neighbours (lands.js)
+      S = GT.S,
       R = (W.rivals = {
-        clubs: makeClubs(W),
+        clubs: kin || makeClubs(W),
         you: { happy: 0, today: 0, per: 0, mp: null, pts: 0, stat: null },
         prev: null,
         last: null,
@@ -120,6 +121,10 @@
         log: [],
       }),
       weeks = clamp(Math.floor((S.day - (W.made || 0)) / GT.WEEK), 0, 80);
+    if (kin) {
+      newDay(W, R);
+      return R;
+    }
     for (const c of R.clubs) {
       c.holes = Math.floor(at('holes', c.lvl));
       c.stars = starsAt(c.lvl);

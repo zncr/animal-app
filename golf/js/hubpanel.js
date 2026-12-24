@@ -16,6 +16,7 @@
       take = Object.values(S.today).reduce((a, v) => a + v, 0),
       add = (icon, name, says, act, v, dot) => L.push(`<button data-act="${act}" data-v="${v}">${GT.icon(icon)}<b>${name}</b><small>${safe(says)}</small>${dot ? `<i class="dot" role="img" aria-label="Something is waiting here"></i>` : ''}</button>`),
       page = (key, icon, name, says, dot) => add(icon, name, says, 'clubtab', key, dot);
+    page('holes', 'flag', 'Holes', W.holes.length ? `${GT.plural(W.holes.length, 'hole')}, side by side` : 'None yet');
     page('tees', 'clock', 'Tee times', W.soc && W.soc.ask ? (GT.isCompany(W.soc.ask) ? 'A company asks' : 'A society asks') : open ? `${GT.weekPlan(W).groups} booked` : 'None yet', W.soc && W.soc.ask);
     page('money', 'coins', 'Money', `${take < 0 ? '−' : '+'}${m(Math.abs(take), 1)} today`);
     page('prices', 'tag', 'Prices', `${m(W.fee)} a hole`);

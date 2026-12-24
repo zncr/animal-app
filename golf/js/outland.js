@@ -32,6 +32,8 @@
     W = null,
     G = null,
     rivals = null,
+    plots = [], // land for sale, and the player's other courses here
+    drives = [], // the ways to those
     look = {}; // how each place looks now
   const X = (x, y) => (turnU(x, y, V.r) - turnV(x, y, V.r)) * HX,
     Y = (x, y, h) => (turnU(x, y, V.r) + turnV(x, y, V.r)) * HY - h * HZ,
@@ -61,7 +63,9 @@
     SHARE = { park: 0.62, links: 0.3, desert: 0.12, mountain: 0.34 };
   const corner = (i, j) => [i * FIELD + (h2(i, j, 5) - 0.5) * 13, j * FIELD + (h2(i, j, 6) - 0.5) * 13];
   const nowR = t => Math.sqrt((GT.townHouses(t.town.people) * 11) / Math.PI) + 3;
-  const inPlace = (x, y, m) => G.towns.some(t => Math.hypot(t.x - x, t.y - y) < t.R + m) || G.clubs.some(c => Math.hypot(c.x - x, c.y - y) < c.R + m);
+  // Is a point on a plot of land that is for sale, or on another course of the player's own (lands.js)?
+  const onPlot = (x, y, m) => plots.some(p => x > p.x - m && y > p.y - m && x < p.x + N + m && y < p.y + N + m);
+  const inPlace = (x, y, m) => onPlot(x, y, m) || G.towns.some(t => Math.hypot(t.x - x, t.y - y) < t.R + m) || G.clubs.some(c => Math.hypot(c.x - x, c.y - y) < c.R + m);
   const lakeAt = (x, y, m) => G.lakes.some(q => ((q.x - x) / (q.a + m)) ** 2 + ((q.y - y) / (q.b + m)) ** 2 < 1);
   let fields = new Map();
   function fieldAt(i, j) {
@@ -116,10 +120,10 @@
     return L(L(h2(i, j, 21), h2(i + 1, j, 21), s(a)), L(h2(i, j + 1, 21), h2(i + 1, j + 1, 21), s(a)), s(b));
   };
   let ways = null; // squares near a road, two by two
-  const WAY = 340;
+  const WAY = 560;
   function markWays() {
     ways = new Uint8Array(WAY * WAY);
-    for (const L of G.roads)
+    for (const L of [...G.roads, ...drives])
       for (let k = 1; k < L.length; k++) {
         const a = L[k - 1],
           b = L[k],
@@ -150,7 +154,7 @@
     for (let k = 0; k < n; k++) {
       const x = (i + h2(i, j, 31 + k)) * PATCH,
         y = (j + h2(i, j, 41 + k)) * PATCH;
-      if (GT.outsideBy(x, y) < 3 || onWay(x, y) || GT.atSea(G.sea, x, y) > -5 || lakeAt(x, y, 2)) continue;
+      if (GT.outsideBy(x, y) < 3 || onWay(x, y) || GT.atSea(G.sea, x, y) > -5 || lakeAt(x, y, 2) || onPlot(x, y, 1)) continue;
       if (G.clubs.some(c => Math.hypot(c.x - x, c.y - y) < c.R + 1) || G.towns.some(t => Math.hypot(t.x - x, t.y - y) < nowR(t)) || inField(x, y)) continue;
       const K = KINDS[W.biome];
       L.push([x, y, K[(h2(i, j, 51 + k) * K.length) | 0], (h2(i, j, 61 + k) * art.VARIANTS) | 0, 0.9 + h2(i, j, 71 + k) * 0.35]);
@@ -489,6 +493,174 @@
       disc(c, h.tee.x, h.tee.y, 1.05, 1.05, 0, css(p.tee));
     }
   }
+  /* ---------- the player's other courses, and land for sale ---------- */
+  const middle = { x: MID, y: MID };
+  const about = new WeakMap(); // site -> {rev, layers, holes}
+  // The outline of all squares that `is` picks, with the corners cut off, as one shape in the squares of that course.
+  function outline(is) {
+    const S = new Path2D(),
+      on = (i, j) => (i < 0 || j < 0 || i >= N || j >= N ? 0 : is[j * N + i]);
+    for (let j = -1; j < N; j++) {
+      let from = null; // whole squares in a row are drawn as one
+      for (let i = -1; i <= N; i++) {
+        const a = on(i, j),
+          b = on(i + 1, j),
+          d = on(i + 1, j + 1),
+          e = on(i, j + 1),
+          x = i + 0.5,
+          y = j + 0.5,
+          full = a && b && d && e;
+        if (full && from === null) from = x;
+        if (!full && from !== null) {
+          S.rect(from, y - 0.01, x - from + 0.01, 1.02);
+          from = null;
+        }
+        if (full || !(a || b || d || e)) continue;
+        const L = [];
+        if (a) L.push([x, y]);
+        if (a !== b) L.push([x + 0.5, y]);
+        if (b) L.push([x + 1, y]);
+        if (b !== d) L.push([x + 1, y + 0.5]);
+        if (d) L.push([x + 1, y + 1]);
+        if (d !== e) L.push([x + 0.5, y + 1]);
+        if (e) L.push([x, y + 1]);
+        if (e !== a) L.push([x, y + 0.5]);
+        L.forEach((p, k) => S[k ? 'lineTo' : 'moveTo'](p[0], p[1]));
+        S.closePath();
+      }
+    }
+    return S;
+  }
+  function survey(s) {
+    let A = about.get(s);
+    if (A && A.rev === s.rev) return A;
+    const F = GT.SURF,
+      any = (...L) => outline(Uint8Array.from(s.s, v => (L.includes(v) ? 1 : 0))),
+      grown = (...L) => {
+        // One square wider all round, for collars and beaches.
+        const M = new Uint8Array(N * N);
+        for (let i = 0; i < N * N; i++) if (L.includes(s.s[i])) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (GT.inside((i % N) + a, ((i / N) | 0) + b)) M[i + b * N + a] = 1; // prettier-ignore
+        return outline(M);
+      };
+    A = {
+      rev: s.rev,
+      layers: [
+        [any(F.DEEP), p => p.deep],
+        [any(F.BARE), p => p.bare],
+        [any(F.FLOWERS), () => '#e58fb0'],
+        [any(F.FAIRWAY, F.TEE, F.GREEN), p => p.fair[0]],
+        [any(F.PATH, F.FLOOR), p => p.path],
+        [grown(F.WATER), p => p.shore],
+        [any(F.WATER), p => p.water[1]],
+        [any(F.SAND), p => p.sand],
+        [grown(F.GREEN), p => p.collar],
+        [any(F.GREEN), p => p.green[0]],
+        [any(F.TEE), p => p.tee],
+      ],
+      // Seven points along each hole, for the people who walk round it.
+      holes: s.holes
+        .filter(h => h.open && !h.wrong && h.line && h.line.length > 1)
+        .map(h => {
+          const len = h.line.reduce((a, p, k) => (k ? a + Math.hypot(p.x - h.line[k - 1].x, p.y - h.line[k - 1].y) : 0), 0),
+            L = [];
+          for (let k = 0; k < 7; k++) {
+            let d = (len * k) / 6,
+              i = 1;
+            for (; i < h.line.length - 1; i++) {
+              const e = Math.hypot(h.line[i].x - h.line[i - 1].x, h.line[i].y - h.line[i - 1].y);
+              if (d <= e) break;
+              d -= e;
+            }
+            const a = h.line[i - 1],
+              b = h.line[i],
+              t = Math.min(1, d / (Math.hypot(b.x - a.x, b.y - a.y) || 1));
+            L.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+          }
+          return { line: L, pin: h.pin };
+        }),
+    };
+    about.set(s, A);
+    return A;
+  }
+  const move = (q, p) => ({ x: q.x + p.x, y: q.y + p.y });
+  function plotGround(c, q) {
+    const p = V.pal;
+    c.save();
+    c.translate(q.x, q.y);
+    if (q.site) {
+      c.fillStyle = css(land());
+      c.fillRect(0, 0, N, N);
+      for (const [S, col] of survey(q.site).layers) {
+        c.fillStyle = css(col(p));
+        c.fill(S);
+      }
+    } else {
+      // Mown once for the visitors, in broad stripes, with a rope round it.
+      c.fillStyle = css(mix(land(), p.fair[1], 0.55));
+      c.fillRect(0, 0, N, N);
+      c.fillStyle = css(mix(land(), p.fair[0], 0.7));
+      for (let k = 0; k < N; k += 12) c.fillRect(k, 0, 6, N);
+      c.strokeStyle = '#fffaf0';
+      c.lineWidth = 0.9;
+      c.setLineDash([3, 2]);
+      c.strokeRect(0.5, 0.5, N - 1, N - 1);
+      c.setLineDash([]);
+    }
+    c.restore();
+  }
+  const HOUSES = { club: ['#fff6e0', 1.6], shed: ['#c9d3c0', 1.1], range: ['#e9e2d2', 0.7], snack: ['#ffe9b8', 0.9], toilet: ['#e6eef2', 0.9], shop: ['#fdeccb', 1], cafe: ['#f7e3c0', 1.1], buggy: ['#dfe6ea', 1], school: ['#fff6e0', 1.1], academy: ['#fff6e0', 1.1], sims: ['#dfe6ea', 1.3], cabin: ['#c79a68', 0.8], trolley: ['#dfe6ea', 0.8], tribune: ['#cfd6dc', 1.5], crazy: ['#ffd9a8', 0.8] };
+  // Everything that stands on a plot, handed to thing(x, y, draw).
+  function plotThings(c, q, s, thing, tree) {
+    if (!q.site) {
+      const m = move(middle, q),
+        k = s < 0.08 ? 2.6 : s < 0.2 ? 1.8 : 1.2;
+      thing(m.x, m.y, () => {
+        const [x, y] = P(m.x, m.y),
+          w = 74 * k,
+          h = 44 * k,
+          up = 44 * k;
+        oval(c, x + 8 * k, y + 2, w * 0.9, 9 * k, 'rgba(24,40,50,.22)');
+        c.fillStyle = '#7d5a3c';
+        c.fillRect(x - w * 0.72, y - up - h, 7 * k, up + h);
+        c.fillRect(x + w * 0.72 - 7 * k, y - up - h, 7 * k, up + h);
+        c.fillStyle = '#26222f';
+        c.fillRect(x - w - 3 * k, y - up - h - 3 * k, w * 2 + 6 * k, h + 6 * k);
+        c.fillStyle = '#ff5a4f';
+        c.fillRect(x - w, y - up - h, w * 2, h);
+        c.fillStyle = '#fffaf0';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = `800 ${29 * k}px Grandstander, "Trebuchet MS", sans-serif`;
+        c.fillText('FOR SALE', x, y - up - h / 2 + 2 * k, w * 1.86);
+      });
+      return;
+    }
+    const me = GT.clubLook(),
+      A = survey(q.site);
+    for (const b of q.site.builds) {
+      const [w, d] = GT.footprint(b),
+        x = q.x + b.x,
+        y = q.y + b.y;
+      if (b.type === 'club') {
+        thing(x + w / 2, y + d / 2, () => clubhouse(c, { x: x + w / 2, y: y + d / 2 }, { stars: Math.max(1, q.site.stars), a: me.a, b: me.b }));
+        continue;
+      }
+      const H = HOUSES[b.type];
+      if (!H) continue;
+      // The range is mostly grass: only its bays have a roof.
+      const D = b.type === 'range' ? 3 : d;
+      thing(x + w / 2, y + D / 2, () => roof(box(c, x + 0.12, y + 0.12, x + w - 0.12, y + D - 0.12, 0, H[1], H[0], css(tone(H[0], -0.16)), null), H[1], 0.55, snowy(b.type === 'shed' ? '#6f93a0' : me.a), css(tone(H[0], -0.1))));
+    }
+    for (const h of A.holes) {
+      const p = move(h.pin, q);
+      thing(p.x, p.y, () => {
+        const a = P(p.x, p.y);
+        flag(c, a[0], a[1], s < 0.2 ? 74 : 56, me.a, '', s < 0.1 ? 2.6 : s < 0.2 ? 1.7 : 1);
+      });
+    }
+    const o = q.site.o;
+    for (let i = 0; i < N * N; i++) if (o[i]) tree([q.x + (i % N) + 0.5, q.y + ((i / N) | 0) + 0.5, o[i], (h2(i, 3, 97) * art.VARIANTS) | 0, o[i] === OBJ.BUSH || o[i] === OBJ.REEDS || o[i] === OBJ.ROCK || o[i] === OBJ.SCRUB ? 0.7 : 1]);
+  }
   function seaside(c) {
     if (!G.sea) return;
     const S = G.sea,
@@ -712,7 +884,7 @@
     upright(c, T);
     const road = css(weathered('#8f949d', 0.35)),
       kerb = css(weathered('#efe6cf', 0.3));
-    const near = G.roads.map(stepped).filter(L => L.some((q, k) => k % 6 === 0 && seen(q.x, q.y, 420)));
+    const near = [...G.roads, ...drives].map(stepped).filter(L => L.some((q, k) => k % 6 === 0 && seen(q.x, q.y, 420)));
     for (const L of near) ribbon(c, L, 1.35, kerb);
     for (const L of near) ribbon(c, L, 1.05, road);
     if (s > 0.15) {
@@ -737,9 +909,15 @@
       T.on.push([key, look[key]]);
       links(c, q, who);
     }
+    const shown = plots.filter(q => seen(q.x + MID, q.y + MID, N * 34, 200));
+    for (const q of shown) {
+      T.on.push([q.key, look[q.key]]);
+      plotGround(c, q);
+    }
     upright(c, T);
     yield;
     // Everything that stands up, from the back to the front.
+    for (const q of shown) plotThings(c, q, s, thing, tree);
     for (const q of G.clubs) {
       if (!T.on.some(o => o[0] === 'c' + q.i)) continue;
       const who = rivals.clubs[q.i];
@@ -829,6 +1007,7 @@
     look = {};
     for (const t of G.towns) look['t' + t.i] = GT.placeLook(W, 't' + t.i);
     for (const c of G.clubs) look['c' + c.i] = GT.placeLook(W, 'c' + c.i);
+    for (const p of plots) look[p.key] = GT.placeLook(W, p.key);
   }
   const old = T => T.stale || T.style !== V.key || T.on.some(([k, v]) => look[k] !== v);
   const idOf = (lv, i, j) => `${V.r}|${lv}|${i}|${j}`;
@@ -836,9 +1015,13 @@
   function start(v, w) {
     V = v;
     const G2 = GT.region(w);
-    if (w !== W || G2 !== G) {
+    // A plot that has been bought gets a drive, and the trees along it go.
+    if (w !== W || G2 !== G || GT.S.sites.length !== owned) {
       W = w;
       G = G2;
+      owned = GT.S.sites.length;
+      plots = GT.plots ? GT.plots(W) : [];
+      drives = GT.drives ? GT.drives(W) : [];
       rivals = GT.rivals(W);
       newWorld();
       fresh();
@@ -855,13 +1038,14 @@
         const k = edgeKey();
         if (k !== seenKey) {
           seenKey = k;
-          for (const L of G.roads) fine.delete(L);
+          for (const L of [...G.roads, ...drives]) fine.delete(L);
           for (const T of tiles.values()) if (T.rim) T.stale = true;
         }
       }
     }
   }
-  let heights = -1;
+  let heights = -1,
+    owned = 0;
   function edgeKey() {
     let a = 0;
     for (let k = 0; k <= N; k += 3) for (const [x, y] of [[k, 0], [k, N], [0, k], [N, k]]) a = (a * 31 + Math.round(GT.heightAt(W, x, y) * 8)) | 0; // prettier-ignore
@@ -948,7 +1132,7 @@
     if (k < 0.1) return;
     const late = GT.S.tod < 6.5 || GT.S.tod > 21,
       L = [];
-    G.roads.forEach((road, i) => {
+    [...G.roads, ...drives].forEach((road, i) => {
       const F = stepped(road);
       if (F.length < 12) return;
       const n = late ? 1 : Math.max(1, Math.round(F.length / 34));
@@ -974,8 +1158,12 @@
     L.sort((a, b) => a.d - b.d);
     for (const q of L) car(c, q, k);
     if (late || k < 0.16) return;
-    for (const g of G.clubs) {
-      const who = rivals.clubs[g.i],
+    const mine = plots.filter(p => p.site).map((p, i) => {
+      const L = survey(p.site).holes;
+      return { i: 20 + i, x: p.x + MID, y: p.y + MID, R: 60, n: L.length, holes: L.map(h => ({ line: h.line.map(q => move(q, p)) })) };
+    });
+    for (const g of [...G.clubs, ...mine]) {
+      const who = g.n === undefined ? rivals.clubs[g.i] : { holes: g.n },
         m = P(g.x, g.y);
       if (m[0] < x0 - g.R * 46 || m[0] > x1 + g.R * 46 || m[1] < y0 - g.R * 24 || m[1] > y1 + g.R * 24) continue;
       g.holes.slice(0, who.holes).forEach((h, i) => {
@@ -1057,6 +1245,7 @@
       };
       for (const t of G.towns) spot(t.x, t.y, nowR(t) + 3, 0.55);
       for (const g of G.clubs) spot(g.door.x, g.door.y, 9, 0.5);
+      for (const p of plots) if (p.site) spot(p.x + p.site.gate.x, p.y + p.site.gate.y - 6, 11, 0.5);
       c.restore();
     }
     if (V.z > 0.7) return;
@@ -1107,13 +1296,19 @@
       }
     };
     if (home) name(MID, MID, 420, W.name, `${GT.plural(W.stars, 'star')}, ${GT.plural(GT.openHoles(W).length, 'hole')}`, null, 'me', true);
+    for (const p of plots) if (p.site) name(p.x + MID, p.y + MID, 300, p.site.name, `Yours, ${GT.plural(p.site.stars, 'star')}, ${GT.plural(p.site.holes.length, 'hole')}`, null, p.key, true);
+    const sale = () => {
+      for (const p of plots) if (!p.site) name(p.x + MID, p.y + MID, V.z < 0.08 ? 240 : 170, p.lot.name, GT.free() || GT.S.sites.some(s => s.stars > 2) ? `For sale, ${GT.money(GT.lotPrice(W, p.lot))}` : 'For sale', null, p.key);
+    };
+    if (GT.S.sites.some(s => s.stars > 2)) sale();
     for (const g of G.clubs) {
       const who = rivals.clubs[g.i];
       name(g.door.x, g.door.y, 130, who.name, `${GT.plural(who.stars, 'star')}, ${GT.plural(who.holes, 'hole')}${who.work ? ', building' : ''}`, who, 'c' + g.i);
     }
     for (const t of G.towns.slice().sort((a, b) => b.town.people - a.town.people)) name(t.x, t.y, t.town.size === 3 ? 330 : 150, t.town.name, V.z > 0.05 ? `${GT.commas(t.town.people)} people` : '', null, 't' + t.i);
+    if (!GT.S.sites.some(s => s.stars > 2)) sale();
   }
-  // The place under a finger: 't0' to 't5', 'c0' to 'c3', 'me' or null.
+  // The place under a finger: 't0' to 't5', 'c0' to 'c3', 'p0' to 'p2' or 'pr' (lands.js), 'me' or null.
   function at(sx, sy) {
     if (!G || !V) return null;
     for (const q of hits) if (sx > q.x - 4 && sx < q.x + q.w + 4 && sy > q.y - 4 && sy < q.y + q.h + 8) return q.key;
@@ -1121,12 +1316,15 @@
     if (!p || GT.inside(p.x, p.y)) return null;
     for (const g of G.clubs) if (Math.hypot(g.x - p.x, g.y - p.y) < g.R) return 'c' + g.i;
     for (const t of G.towns) if (Math.hypot(t.x - p.x, t.y - p.y) < nowR(t) + 2) return 't' + t.i;
-    return null;
+    const q = plots.find(q => p.x > q.x && p.y > q.y && p.x < q.x + N && p.y < q.y + N);
+    return q ? q.key : null;
   }
   GT.outland = { draw, top, at, stats: () => ({ tiles: tiles.size, waiting }) };
   // Fly to a town or a club.
   GT.lookAtPlace = function (key) {
-    const Q = GT.region(GT.W)[key[0] === 't' ? 'towns' : 'clubs'][+key.slice(1)];
+    const p = key[0] === 'p' && GT.plotFor(GT.W, key),
+      Q = p ? { x: p.x + MID, y: p.y + MID, R: 56 } : GT.region(GT.W)[key[0] === 't' ? 'towns' : 'clubs'][+key.slice(1)];
+    if (!Q) return;
     GT.follow = null;
     GT.look(Q.x, Q.y, clamp(GT.view.w / (Math.max(18, Q.R) * 2 * 50), 0.1, 0.42), 1400);
   };

@@ -37,8 +37,9 @@
   }
 
   // start: which plots the club begins with, as {x, y} of the back left one of the six. Left out, it is by the front edge.
+  // inland: links with dunes but without the sea.
   // The land itself is the same wherever the club starts, apart from a clearing round the shed.
-  GT.makeSite = function (biome, seed, name, start) {
+  GT.makeSite = function (biome, seed, name, start, inland) {
     const B = GT.BIOMES[biome], r = GT.rng(seed * 7919 + GT.hash(biome)), nz = noise(r.int(1, 1e9)), nz2 = noise(r.int(1, 1e9)), nz3 = noise(r.int(1, 1e9));
     const W = {
       id: Math.floor(r() * 1e9).toString(36), name: name || B.name, biome, seed, made: GT.S ? GT.S.day : 0,
@@ -57,7 +58,7 @@
     for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) {
       const k = y * V + x, e = side > 0 ? N - x : x; let h;
       if (biome === 'park') h = 0.6 + nz(x, y, 34, 3) * 3.2;
-      else if (biome === 'links') { const dune = Math.abs(nz(x, y, 15, 3) - 0.5) * 2; h = 0.9 + nz(x, y, 40, 2) * 1.1 + (1 - dune) ** 2 * 1.3; const sea = Math.min(y - 4 - nz2(x, 0, 18, 2) * 12, e - 2 - nz2(0, y, 20, 2) * 9); h = sea < 0 ? 0 : Math.min(h, sea < 2 ? 0.5 + sea * 0.6 : 9); }
+      else if (biome === 'links') { const dune = Math.abs(nz(x, y, 15, 3) - 0.5) * 2; h = 0.9 + nz(x, y, 40, 2) * 1.1 + (1 - dune) ** 2 * 1.3; const sea = Math.min(y - 4 - nz2(x, 0, 18, 2) * 12, e - 2 - nz2(0, y, 20, 2) * 9); if (!inland) h = sea < 0 ? 0 : Math.min(h, sea < 2 ? 0.5 + sea * 0.6 : 9); }
       else if (biome === 'desert') { const m = nz(x, y, 30, 3); h = 0.8 + nz(x, y, 22, 3) * 1.4 + GT.clamp((m - 0.58) * 14, 0, 1) * 1.5; }
       else h = 0.8 + nz(x, y, 28, 4) * 4.4 + GT.clamp(1 - y / 70, 0, 1) * 3.4;
       const c = home(x, y); h = GT.lerp(h, 1.4, Math.min(1, c * 1.7));

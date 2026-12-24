@@ -28,6 +28,12 @@
     'I have eaten a very small, very expensive pie.', 'I am keeping the wrapper as an investment.');
   def('noFood', 'money', -5, 60, 'I looked at the price of a sandwich and decided I was not hungry.', 'I am hungry, but not that hungry.',
     'I put the pie back. We both know why.');
+  def('lineFood', 'clock', -2, 12, 'The queue at {b} is longer than the fourth hole.', 'Somebody at the front is asking what is in the sausage rolls.', 'I joined this line as a young golfer.');
+  def('leftLine', 'clock', -5, 30, 'I gave up on {b}. The pies were nearly within reach.', 'Too long a line. I shall eat my scorecard.', 'I left the line at {b}. My stomach has not forgiven me.');
+  def('lineLoo', 'toilet', -3, 10, 'There is a line for {b}. I am crossing everything.', 'Two people in front of me. I am counting to a thousand.', 'Whoever is in there has taken a newspaper.');
+  def('leftLoo', 'toilet', -6, 30, 'I gave up on the line for {b}. Do not ask about the bush.', 'The line for {b} did not move. I did.');
+  def('staffNice', 'happy', 3, 60, '{who} said hello and asked about my swing. Nobody asks about my swing.', 'I like {who}. I would let {who} carry my bag.', '{who} waved. I waved back with a seven iron.');
+  def('staffRude', 'cross', -3, 60, '{who} told me the car park was the best hole for me.', 'I said good morning to {who}. {who} asked what was good about it.', '{who} sighed at my divot. Loudly.');
   def('cheapFood', 'money', 2, 60, 'A cheap pie is a beautiful thing.', 'Lunch cost next to nothing. I had two.', 'At these prices I may live here.');
 
   // Arriving, and not getting in
@@ -318,6 +324,7 @@
     g.mood = GT.clamp(g.mood + by, 0, 100);
     let k = GT.R.int(0, t.lines.length - 1); if (k === t.last && t.lines.length > 1) k = (k + 1) % t.lines.length; t.last = k;
     const th = { t: fill(t.lines[k], vars), kind: t.kind, tod: GT.S.tod, key, d: by }; g.thoughts.unshift(th);
+    if (GT.felt) GT.felt(g, key, by, th.t);
     if (g.thoughts.length > 12) g.thoughts.length = 12;
     if (Math.abs(by) >= 2.5 || GT.R() < 0.45) GT.say(g, t.kind);
     if (!here) return th;       // the club is judged by its guests
@@ -404,8 +411,8 @@
   };
   // Wants that have been left too long.
   const WANTS = [['toilet', 'needLoo', 'desperate'], ['drink', 'thirsty', 'parched'], ['food', 'peckish', 'starving'], ['rest', 'tired', 'worn']];
-  feels.needs = function (g) {
-    for (const [k, mild, bad] of WANTS) { const v = g.need[k]; if (v > 88) { if (GT.feel(g, bad)) return; } else if (v > 68) { if (GT.feel(g, mild)) return; } }
+  feels.needs = function (g, soon) {
+    for (const [k, mild, bad] of WANTS) { if (soon && soon.includes(k)) continue; const v = g.need[k]; if (v > 88) { if (GT.feel(g, bad)) return; } else if (v > 68) { if (GT.feel(g, mild)) return; } }
   };
   // Something was bought or used.
   const EASED = { food: 'fed', drink: 'watered', toilet: 'relieved', rest: 'rested' };

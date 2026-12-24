@@ -221,6 +221,11 @@
   GT.region = function (W) {
     const old = kept.get(W);
     if (old) return old;
+    const kin = GT.kinRegion && GT.kinRegion(W); // a second course sees the country of the first (lands.js)
+    if (kin) {
+      kept.set(W, kin);
+      return kin;
+    }
     const C = GT.county(W),
       r = GT.rng(GT.hash(`${W.seed}.${W.id}.region`)),
       sea = coast(W),
@@ -280,6 +285,10 @@
   };
   // What a passer-by would notice has changed: houses in a town; holes, stars and work at a club.
   GT.placeLook = function (W, key) {
+    if (key[0] === 'p') {
+      const p = GT.plotFor(W, key);
+      return p && p.site ? `${p.site.rev}|${p.site.holes.length}|${p.site.stars}` : 'sale';
+    }
     const G = GT.region(W),
       i = +key.slice(1);
     if (key[0] === 't') return `${GT.townHouses(G.towns[i].town.people)}|${G.towns[i].town.size}`;

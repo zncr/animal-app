@@ -31,6 +31,11 @@ Tick things off here. Everything ticked is saved in the repository.
 - [x] Bigger land parcels at a lower price an acre
 - [x] One huge map: towns and rival courses round your land that you can scroll to and watch grow
 - [x] One message at a time; statistics page; list of greenkeeping jobs that did not get done
+- [x] Real lines at snack bars and toilets, a double snack bar, and hungry golfers who step aside instead of walking past
+- [x] A list of holes to scroll and sort: rating, grass, waiting, and what people like or dislike
+- [x] The reason each unhappy visitor is unhappy, with a button to put it right
+- [x] Staff who are good at one thing and bad at another, and three to choose from each week
+- [x] A second course on the same big map, with both visible from above
 - [x] Tidier menus: front page of buttons for the club, a way back everywhere, long pages folded
 
 ## Before calling it finished

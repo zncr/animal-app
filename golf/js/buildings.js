@@ -1214,7 +1214,7 @@
   };
 
   /* ---------- small places ---------- */
-  B.snack = () =>
+  B.snack = lvl =>
     whole(2, 1, 2.4, K => {
       const skirt = (c, L) => {
         for (let i = 0; i < L; i += 9) rect(c, i, 0, 4.5, 13, '#ff6f61');
@@ -1241,7 +1241,9 @@
         },
       });
       K.awning(0.14, 1.86, 0.72, 1.14, 0.94, 0.27, A(), B2());
-      K.toy(1, 0.42, 1.16, 0.5, 0.75, 1, 0, t => {
+      // The double one has a counter at each end and two sausage rolls on the roof.
+      if (lvl) for (const a of [0.02, 1.68]) K.box([a, 0.3, 0], [a + 0.3, 0.98, 0.62], '#ff6f61', { top: '#fffaf0', front: (c, L, H) => rect(c, 0, -H + 3, L, 3, '#fffaf0') });
+      for (const roll of lvl ? [0.52, 1.48] : [1]) K.toy(roll, 0.42, 1.16, 0.5, 0.75, 1, 0, t => {
         t.rod([-0.42, 0, 0.2], [0.42, 0, 0.2], 0.4, '#e2a04f');
         t.rod([-0.56, 0, 0.36], [0.56, 0, 0.36], 0.24, '#d2472f', { bias: 0.2 });
         for (let i = 0; i < 7; i++)
@@ -3152,7 +3154,7 @@
   };
   const TALL = {
     club: [2.6, 2.8, 4.9, 6],
-    snack: [1.9],
+    snack: [1.9, 1.9],
     toilet: [1.75],
     bench: [0.6],
     shed: [1.9, 2.3, 3.3],

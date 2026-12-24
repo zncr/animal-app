@@ -379,6 +379,7 @@
     const L = S.ledger.slice(-5).map(d => d.net - ['event', 'prize', 'other', 'perks', 'party'].reduce((a, k) => a + Math.max(0, (d.cats || {})[k] || 0), 0));
     return L.length < 3 ? 0 : L.sort((a, b) => a - b)[L.length >> 1];
   }
+  GT.usualDay = ordinary;
   // {sum, hours, full: true when the club could not have made more}, or null.
   GT.awayPay = function (S, ms) {
     if (!S || S.demo || S.mode === 'sandbox' || S.flags.broke || !(ms > AWAY.min * 60000)) return null;

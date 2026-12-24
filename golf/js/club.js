@@ -289,6 +289,7 @@
     const place = GT.placePull ? GT.placePull(W) : { by: 1 };
     add('place', place.by, `${place.near} is close by, so people find you easily.`, 'It is a long drive from most of the towns.', 0.02);
     if (posters.names.length) add('posters', posters.by, `Your posters in ${posters.names[0]}${posters.names.length > 1 ? ' and elsewhere' : ''} are working.`, '', 0.01);
+    if (GT.clientReasons) for (const q of GT.clientReasons(W)) { add(q.key, q.by, q.up, '', q.least); if (q.none) out.push({ key: q.key + '0', by: 0.999, up: '', down: q.none, weight: 0.03 }); }
     const near = GT.rivalPull && GT.rivalPull(W); // people compare the club with its neighbours (rivals.js)
     if (near) add('rivals', near.by, near.up, near.down, 0.01);
     if (S.day < 3 && !W.made) add('new', 1.3, 'The neighbours are curious about the new place.', '');
@@ -338,7 +339,7 @@
       fun = (0.7 + W.rep * 0.008) * WEEK[GT.weekday()] * (1 + (W.buzz || 0) + (W.hype || 0)) * diff;
     const pull = type => having(W, type).reduce((a, b, i) => a + GT.stat(b, 'pull') * 0.4 ** i, 0);
     const range = pull('range') * fun * Math.max(0.55, sky) * (0.5 + yearly(W) / 2),
-      family = pull('crazy') * fun * sky * yearly(W),
+      family = (pull('crazy') + pull('play')) * fun * sky * yearly(W),
       junior = pull('academy') * (0.8 + W.rep * 0.004) * Math.max(0.4, Math.min(1, sky)) * diff,
       // Rain and winter send people indoors.
       sim = pull('sims') * fun * clamp(1.7 - sky * 0.7, 0.9, 1.6) * clamp(1.6 - yearly(W) * 0.6, 0.85, 1.4);
@@ -497,6 +498,8 @@
     'Teeing off on time': 'onTime',
     'Friendly staff': 'staffNice',
     'The crazy golf': 'crazy',
+    'The adventure playground': 'playFun',
+    'A course that suits them': 'justRight realTest smooth',
     'The driving range': 'rangeFun bays',
     'The junior academy': 'juniorFun',
     'The golf simulators': 'simFun',
@@ -511,8 +514,9 @@
     'Holes with nothing to look at': 'ugly',
     'Dull holes': 'dull',
     'Grumpy staff': 'staffRude',
-    'Holes that are too hard for them': 'tooHard',
-    'Holes that are too easy': 'tooEasy',
+    'Holes that are too hard for them': 'tooHard beyondUs',
+    'Holes that are too easy': 'tooEasy tooSoft',
+    'Bunkers they could not get out of': 'potted',
     'Worn out grass': 'turfBad turfAwful',
     'Greens full of little holes': 'tined',
     'Fungus on the greens': 'fungus',

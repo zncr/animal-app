@@ -96,6 +96,15 @@
         ours: false, // is their trophy in the player's cabinet?
       });
     }
+    // Clubs the player has sold (career.js) are among them, each in the place it is good enough for, run by whoever lives there now.
+    const free = PLACES.map((_, i) => i);
+    for (const o of S.old || []) {
+      if (!free.length) break;
+      const i = free.sort((x, y) => Math.abs(PLACES[x].from - o.lvl) - Math.abs(PLACES[y].from - o.lvl))[0],
+        c = out[i];
+      free.splice(0, 1);
+      Object.assign(c, { name: o.name, a: o.a, b: o.b, badge: o.badge, lvl: o.lvl, top: Math.max(c.top, Math.min(1, o.lvl + 0.12)), old: true });
+    }
     return out;
   }
   // The neighbours of a course. They have been there all along, so in a club that has been going for a while they are further on.
@@ -1418,7 +1427,7 @@
       },
     },
   };
-  GT.rivalAbout = c => of(c).about;
+  GT.rivalAbout = c => (c.old ? 'This was your club once. ' : '') + of(c).about;
   GT.rivalWeek = c => hapOf(c).text; // what sort of week they are having, empty for an ordinary one
   GT.rivalCup = c => of(c).cup;
 
@@ -1477,6 +1486,7 @@
       mp: points(c.mp),
       score: [0, 1, 2].map(k => whole(list(c.score)[k], 0, 0, 1e5)),
       ours: !!c.ours,
+      old: !!c.old,
     };
   }
   const isId = v => typeof v === 'string' || typeof v === 'number';

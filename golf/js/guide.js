@@ -14,7 +14,7 @@
   // fix: the button that does it, when there are two; skip: how many steps to miss out if the player says no.
   // text; when: do not show before this is true; done: move on by itself when this is true; say: the button, if the player moves on by hand.
   const STEPS = [
-    { text: 'I’m Morag. I looked after this place for the last owner, until he ran off with the lawnmower. You have a shed, a field and a loan offer. Shall we build a golf hole?', say: 'Let’s build one', go: () => GT.tools.open('hole') },
+    { text: 'I’m Morag. I looked after this place for the last owner, until he ran off with the lawnmower. You have a shed, a field and a loan offer. Shall we build a golf hole?', again: 'Morag again. You didn’t think I’d stay with the new owners? We have a shed and a field, just like old times. Shall we build a golf hole?', say: 'Let’s build one', go: () => GT.tools.open('hole') },
     { text: 'Choose par 3, 4 or 5, pick a shape, then drop it on the grass and drag it about by its label until it fits. <b>Short and sweet</b> does nicely for a first one. If you know better than me, press <b>Draw your own</b>.', when: () => !GT.tools.placing(), done: () => holes() > 0 },
     { text: 'That’s a golf hole, more or less. People will come through the gate, pay at the shed and play it. The buttons by the clock make time go faster.', say: 'I’ll watch', go: () => { GT.tools.close(); if (GT.speed < 1) GT.setSpeed(1); } },
     { text: 'Here they come. <b>Tap a golfer</b> to see what they’re thinking. They’re not shy.', when: () => GT.golfers && GT.golfers.some(g => (g.card || []).length || g.strokes > 0), done: () => GT.panels.name === 'golfer', say: 'Later' },
@@ -76,7 +76,7 @@
     // Called a few times a second while the club is on screen.
     tick(dt) {
       if (!GT.S || GT.S.demo || (GT.play && GT.play.on)) return hide(); wait -= dt; const s = STEPS[step];
-      if (s) { if (s.done && s.done()) return next(!!s.fix); if (s.when && !s.when()) return tip ? showTip() : hide(); if (GT.phone && GT.phone() && GT.panels.name) return hide(); return show(s.text, s.say, !s.last && !s.fix, s.fix); }
+      if (s) { if (s.done && s.done()) return next(!!s.fix); if (s.when && !s.when()) return tip ? showTip() : hide(); if (GT.phone && GT.phone() && GT.panels.name) return hide(); return show((GT.S.flags.moved && s.again) || s.text, s.say, !s.last && !s.fix, s.fix); }
       if (tip && tip.W && tip.W !== GT.W) tip = null; if (!tip && fresh.length && !GT.tools.on) tip = fresh.shift(); if (!tip) advise(dt); if (tip) showTip(); else hide();
     },
   };

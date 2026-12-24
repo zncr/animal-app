@@ -190,7 +190,7 @@
       S = Object.assign(plain(o, new Set(['sites', 'demo'])), {
         v: VERSION, id: /^[\w-]{4,40}$/.test(o.id) ? o.id : GT.uid(), name: GT.cleanName(o.name, 28) || 'Bogey Park', mode: o.mode === 'sandbox' ? 'sandbox' : 'career', diff: whole(o.diff, 1, 0, GT.DIFFS.length - 1),
         made: num(o.made, 0, 0), saved: num(o.saved, 0, 0), played: num(o.played, 0, 0), day: whole(o.day, 0, 0), tod: num(o.tod, 7, GT.OPEN, GT.SHUT - 0.01), money: num(o.money, 0), loan: num(o.loan, 0, 0),
-        me: goodMe(o.me), club: goodClub(o.club), sites: [], cur: whole(o.cur, 0, 0, o.sites.length - 1), chal: GT.goodChal ? GT.goodChal(o.chal) : undefined, flags: isObj(o.flags) ? plain(o.flags) : {},
+        me: goodMe(o.me), club: goodClub(o.club), sites: [], cur: whole(o.cur, 0, 0, o.sites.length - 1), chal: GT.goodChal ? GT.goodChal(o.chal) : undefined, ...(o.old && GT.goodOld ? { old: GT.goodOld(o.old) } : {}), ...(o.kids && GT.goodKids ? { kids: GT.goodKids(o.kids) } : {}), flags: isObj(o.flags) ? plain(o.flags) : {},
         book: Object.assign({}, plain(book), { holes: isObj(book.holes) ? plain(book.holes) : {}, aces: list(book.aces), rounds: list(book.rounds), wins: list(book.wins), champs: list(book.champs), cups: GT.goodCups ? GT.goodCups(book.cups) : list(book.cups) }, book.duels && GT.goodDuels ? { duels: GT.goodDuels(book.duels) } : null),
         news: list(o.news).filter(n => isObj(n) && typeof n.text === 'string').slice(0, 60), ledger: list(o.ledger).filter(isObj), today: isObj(o.today) ? plain(o.today) : {},
       });

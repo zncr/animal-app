@@ -2494,6 +2494,95 @@
         }
       },
     );
+  /* ---------- the adventure playground and the private lounge ---------- */
+  B.play = () => {
+    const part = (a0, b0, a1, b1, tall, draw) => ({ box: [a0, b0, a1, b1], tall, draw });
+    const wood = '#b9834f',
+      dark = '#8c6440';
+    return {
+      ground: G => {
+        G.poly([0, 0, 4, 0, 4, 4, 0, 4], '#c99a63');
+        G.dots(0.1, 0.1, 3.8, 3.8, 150, '#a97844', 1.8);
+        G.oval(3.05, 3.05, 0.72, '#e8c98a');
+        G.oval(3.05, 3.05, 0.62, '#fbe6b4');
+        G.line([0.4, 3.6, 1.7, 3.6], 0.2, '#6ecb63');
+      },
+      parts: [
+        // A tower with a pointed roof.
+        part(0.3, 0.3, 1.5, 1.5, 3, K => {
+          for (const [a, b2] of [[0.36, 0.36], [1.44, 0.36], [0.36, 1.44], [1.44, 1.44]]) K.post(a, b2, 0, 1.75, 0.07, dark); // prettier-ignore
+          K.box([0.32, 0.32, 0.78], [1.48, 1.48, 0.9], wood, {});
+          K.box([0.32, 1.42, 0.9], [1.48, 1.48, 1.22], '#ffd23f', { front: boards('#ffd23f', 7) });
+          K.box([1.42, 0.32, 0.9], [1.48, 0.9, 1.22], '#ff6f61', { side: boards('#ff6f61', 7) });
+          K.tube(0.9, 0.9, 0.86, 0.03, 1.72, 2.55, '#3aa7e0');
+        }),
+        // The slide.
+        part(1.5, 0.9, 3.1, 1.45, 1.3, K =>
+          K.toy(1.5, 1.18, 0, 0.6, 1.4, 0, 1, t => {
+            t.rod([0, 0, 0.92], [0.85, 0, 0.42], 0.34, '#ff5a4f');
+            t.rod([0.85, 0, 0.42], [1.45, 0, 0.14], 0.34, '#ff5a4f');
+            for (const s of [-1, 1]) {
+              t.rod([0, s * 0.19, 1.02], [0.85, s * 0.19, 0.52], 0.08, '#ffd23f', { bias: 0.05 });
+              t.rod([0.85, s * 0.19, 0.52], [1.45, s * 0.19, 0.24], 0.08, '#ffd23f', { bias: 0.05 });
+            }
+          }),
+        ),
+        // Two swings under a beam.
+        part(0.35, 2.1, 2.2, 2.9, 1.7, K => {
+          for (const a of [0.4, 2.1]) for (const b2 of [2.2, 2.8]) K.post(a, b2, 0, 1.3, 0.05, dark);
+          K.box([0.36, 2.46, 1.28], [2.16, 2.56, 1.38], wood, {});
+          for (const [a, col] of [[0.85, '#ff5a4f'], [1.6, '#3aa7e0']]) // prettier-ignore
+            K.thing(a, 2.5, 0.3, 0.2, 1, (c, x, y) => {
+              line(c, [x - 5, y - 42, x - 5, y], 1.2, '#59616b');
+              line(c, [x + 5, y - 42, x + 5, y], 1.2, '#59616b');
+              rect(c, x - 7, y - 1, 14, 4, col);
+            });
+        }),
+        // Something to rock on in the sand.
+        part(2.7, 2.6, 3.5, 3.5, 1, K =>
+          K.toy(3.05, 3.05, 0, 0.4, 0.9, 0, 1, t => {
+            t.rod([0, 0, 0.05], [0, 0, 0.32], 0.1, '#59616b');
+            t.rod([-0.3, 0, 0.45], [0.3, 0, 0.45], 0.32, '#6ecb63');
+            t.ball([0.38, 0, 0.68], 0.17, '#6ecb63', { bias: 0.05 });
+            t.ball([0.5, 0.09, 0.74], 0.05, '#241f2b', { bias: 0.12, matt: true });
+          }),
+        ),
+      ],
+    };
+  };
+  B.lounge = () =>
+    whole(
+      4,
+      3,
+      2.4,
+      K => {
+        const wall = '#f3ead8',
+          panes = n => (c, L) => {
+            for (let i = 0; i < n; i++) win(c, (L * (i + 0.5)) / n - 9, -6, 18, 34, { arch: 1 });
+          };
+        K.box([0.25, 0.25, 0], [3.75, 2, 1.3], wall, {
+          front: (c, L, H) => {
+            rect(c, 0, 0, L, 7, '#8a6f57');
+            eaves(c, L, H);
+            for (const x of [0.13, 0.31, 0.69, 0.87]) win(c, L * x - 9, -6, 18, 32, { arch: 1 });
+            door(c, L / 2 - 10, 20, 38, '#24356b', { arch: 1 });
+          },
+          side: both((c, L) => rect(c, 0, 0, L, 7, '#8a6f57'), eaves, panes(2)),
+          back: both((c, L) => rect(c, 0, 0, L, 7, '#8a6f57'), eaves, panes(4)),
+        });
+        K.gable(0.25, 0.25, 3.75, 2, 1.3, 0.62, 'a', 0.2, '#3f4f63', { wall, end: null });
+        K.box([1.35, 1.95, 1.1], [2.65, 2.5, 1.2], '#24356b', {});
+        for (const a of [1.42, 2.58]) K.post(a, 2.44, 0, 1.12, 0.055, '#ffffff');
+        for (const a of [0.7, 3.3]) topiary(K, a, 2.4, 1);
+      },
+      null,
+      G => {
+        G.poly([0, 0, 4, 0, 4, 3, 0, 3], '#d9cfbd');
+        G.poly([1.6, 2, 2.4, 2, 2.4, 3, 1.6, 3], '#b8324a');
+        G.bed(0.25, 2.65, 1, 0.25);
+        G.bed(2.75, 2.65, 1, 0.25);
+      },
+    );
   B.crazy = () => {
     const part = (a0, b0, a1, b1, tall, draw, live) => ({ box: [a0, b0, a1, b1], tall, draw, live });
     return {
@@ -3192,6 +3281,8 @@
     cabin: [2.3],
     villa: [3],
     academy: [2.2],
+    play: [2.6],
+    lounge: [2.1],
     tribune: [2.6],
     sims: [2.1],
     sprink: [0.5],

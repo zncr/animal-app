@@ -23,16 +23,16 @@
   const box = W => W.fete || (W.fete = { ask: null, days: [], last: -9, done: [] });
   const dayName = d => (d === GT.S.day ? 'today' : d === GT.S.day + 1 ? 'tomorrow' : GT.DAYS[GT.weekday(d)]);
   const hall = W => W.builds.reduce((a, b) => (b.type === 'club' ? Math.max(a, b.lvl || 0) : a), 0);
-  const title = q => (q.kind === 'charity' ? `A day for ${CAUSES[q.who].name}` : `The ${q.who} wedding`);
+  const title = q => (q.kind === 'charity' ? `A day for ${CAUSES[q.who].name}` : q.kind === 'private' ? `A private day for ${q.who}` : `The ${q.who} wedding`);
   GT.partyTitle = title;
   GT.partyOn = (W, day) => (W.fete && W.fete.days.find(q => q.day === day)) || null;
   // Closed for a tournament, or because somebody has the whole place to themselves.
   const closed = GT.closedOn;
-  GT.closedOn = (W, day) => closed(W, day) || (GT.partyOn(W, day) || {}).kind === 'grand';
+  GT.closedOn = (W, day) => closed(W, day) || ['grand', 'private'].includes((GT.partyOn(W, day) || {}).kind);
   // How many times as many golfers come on the day of a party.
   GT.partyCrowd = (W, day) => {
     const q = GT.partyOn(W, day);
-    return q ? { wedding: 0.7, grand: 0, charity: 1.3 }[q.kind] : 1;
+    return q ? { wedding: 0.7, grand: 0, private: 0, charity: 1.3 }[q.kind] : 1;
   };
 
   /* ---------- asking ---------- */
@@ -40,6 +40,7 @@
     const M = W.rivals && W.rivals.match;
     return !GT.closedOn(W, d) && !(GT.worldClash && GT.worldClash(W, d, 1)) && !GT.partyOn(W, d) && !(W.soc && W.soc.days.some(q => q.day === d)) && !(M && M.day === d) && !(W.biome === 'mountain' && GT.season(d) === 3);
   };
+  const whole = kind => kind === 'grand' || kind === 'private'; // they have the place to themselves
   const quiet = (W, d) => [d - 1, d].every(k => !(W.lodge && W.lodge.stays && W.lodge.stays.some(s => s.day === k)));
   const lovely = W => (GT.openHoles(W).length ? GT.courseMarks(W).beauty : 4);
   GT.askParty = function (W, o) {
@@ -51,16 +52,21 @@
       pay = GT.DIFFS[S.diff].pay || 1;
     if (B.ask) return null;
     const kind = o.kind || (!lvl || r() < 0.38 ? 'charity' : lvl > 1 && r() < 0.45 ? 'grand' : 'wedding'),
-      days = [5, 6, 7, 8, 9, 10].map(k => S.day + k).filter(d => free(W, d) && (kind !== 'grand' || quiet(W, d)));
+      days = [5, 6, 7, 8, 9, 10].map(k => S.day + k).filter(d => free(W, d) && (!whole(kind) || quiet(W, d)));
     // People marry at the end of the week.
-    const best = kind === 'charity' ? days : days.filter(d => GT.weekday(d) > 3);
+    const best = kind === 'charity' ? days : kind === 'private' ? days.filter(d => GT.weekday(d) < 5) : days.filter(d => GT.weekday(d) > 3);
     if (!best.length || (kind !== 'charity' && !lvl)) return null;
     const day = o.day && free(W, o.day) ? o.day : r.pick(best),
       nice = 0.65 + lovely(W) / 14,
       late = B.done.slice(0, 3).map(q => q.title),
       q = { id: `w${S.day}.${W.nextId++}`, kind, who: 0, day, n: 0, sum: 0, by: S.day + 1, came: 0 };
     if (kind === 'charity') q.who = r.pick(CAUSES.map((_, i) => i).filter(i => !late.includes(`A day for ${CAUSES[i].name}`)));
-    else {
+    else if (kind === 'private') {
+      const c = r.pick(GT.COMPANIES);
+      q.who = c.name;
+      q.n = 40 + r.int(0, 5) * 8;
+      q.sum = Math.round(((1500 + q.n * (30 + 14 * lvl)) * nice * pay * (c.keen / 1.6) * r.range(0.95, 1.15) + GT.teeDay(W, day).likely * 1.6) / 50) * 50;
+    } else {
       q.who = `${r.pick(GT.LAST)} and ${r.pick(GT.LAST)}`;
       q.n = (kind === 'grand' ? 90 : 40) + r.int(0, 5) * 6;
       const lost = kind === 'grand' ? GT.teeDay(W, day).likely * 1.35 : 0;
@@ -68,7 +74,7 @@
     }
     B.ask = q;
     B.last = S.day;
-    GT.tell(kind === 'charity' ? `${CAUSES[q.who].name.replace(/^t/, 'T')} asks for a charity day on ${dayName(day)}. Answer under Events.` : `${q.who} would like to be married here on ${dayName(day)}. Answer under Events.`, 'ask', null, 'events:fetes');
+    GT.tell(kind === 'charity' ? `${CAUSES[q.who].name.replace(/^t/, 'T')} asks for a charity day on ${dayName(day)}. Answer under Events.` : kind === 'private' ? `${q.who.charAt(0).toUpperCase()}${q.who.slice(1)} would like the whole course to themselves on ${dayName(day)}, for ${m(q.sum)}. Answer under Events.` : `${q.who} would like to be married here on ${dayName(day)}. Answer under Events.`, 'ask', null, 'events:fetes');
     GT.emit('party', q);
     return q;
   };
@@ -77,7 +83,7 @@
     const like = m(Math.round(GT.teeDay(W, q.day).likely / 10) * 10);
     if (q.kind === 'charity')
       return { title: title(q), text: 'Everything visitors pay to play that day goes to them, not to you. More people come, food and shops still earn, and people think better of the club.', but: `A day like that usually brings about ${like} in green fees.` };
-    if (q.kind === 'grand')
+    if (whole(q.kind))
       return { title: title(q), text: `${q.n} guests, and they want the whole place to themselves. They pay ${m(q.sum)}.`, but: `The course is closed all day. It would bring about ${like} in green fees. Tee times already booked move to another day.` };
     return { title: title(q), text: `${q.n} guests and a photographer. They pay ${m(q.sum)}.`, but: 'The course stays open, but about a third fewer people come to play.' };
   };
@@ -92,7 +98,7 @@
     }
     if (!free(W, q.day)) return { ok: false, why: 'That day has been taken since they asked.' };
     B.days.push(q);
-    if (q.kind === 'grand') GT.emit('closing', { e: { day: q.day, days: 1 } });
+    if (whole(q.kind)) GT.emit('closing', { e: { day: q.day, days: 1 } });
     GT.emit('party', q);
     return { ok: true };
   };
@@ -135,9 +141,9 @@
       const by = mark >= 66 ? 1.15 : mark >= 42 ? 1 : 0.75;
       out.sum = Math.round(q.sum * by);
       GT.earn(out.sum, 'party');
-      W.rep = clamp(W.rep + (by > 1 ? 1.1 : by < 1 ? -1.4 : 0.3) * (q.kind === 'grand' ? 1.3 : 1), 0, 100);
+      W.rep = clamp(W.rep + (by > 1 ? 1.1 : by < 1 ? -1.4 : 0.3) * (whole(q.kind) ? 1.3 : 1), 0, 100);
       const wet = GT.todaysWeather && ['rain', 'storm'].includes(GT.todaysWeather(W).kind);
-      out.line = by > 1 ? GT.R.pick(GLAD) : by < 1 ? (wet ? 'It rained on the photographs, and there was nowhere to hide.' : 'The guests queued for everything, including the queue.') : 'It went as weddings go.';
+      out.line = q.kind === 'private' ? (by > 1 ? 'The chairman has framed the menu.' : by < 1 ? 'There were notes. The notes had headings.' : 'Everybody shook hands with everybody, twice.') : by > 1 ? GT.R.pick(GLAD) : by < 1 ? (wet ? 'It rained on the photographs, and there was nowhere to hide.' : 'The guests queued for everything, including the queue.') : 'It went as weddings go.';
       GT.tell(`${title(q)} paid ${m(out.sum)}${by > 1 ? ', with something extra' : by < 1 ? ', less than agreed' : ''}. ${out.line}`, by < 1 ? 'bad' : 'good');
     }
     B.done.unshift(out);
@@ -151,8 +157,8 @@
       L = [];
     for (let k = 0; k < 4; k++) {
       const p = GT.newPerson(r),
-        suit = r() < 0.5,
-        pair = !q.came && k < 2;
+        suit = r() < (q.kind === 'private' ? 0.9 : 0.5),
+        pair = !q.came && k < 2 && q.kind !== 'private';
       p.look = Object.assign({}, p.look, pair ? { shirt: k ? '#20242e' : '#ffffff', legs: k ? '#20242e' : '#ffffff', hat: 0, pattern: 0 } : { shirt: suit ? r.pick(SUITS) : r.pick(FROCKS), hat: suit ? 0 : p.look.hat, pattern: 0 });
       if (!pair) p.look.legs = p.look.shirt;
       L.push(p);
@@ -173,9 +179,9 @@
       if (!q) return;
       if (tod > 19.5) return settle(W, q);
       const club = W.builds.find(b => b.type === 'club');
-      if (q.kind !== 'charity' && club && tod > 11.5 && tod < 15 && q.came < (q.kind === 'grand' ? 40 : 20) && GT.golfers.length < 150) {
+      if (q.kind !== 'charity' && club && tod > 11.5 && tod < 15 && q.came < (whole(q.kind) ? 40 : 20) && GT.golfers.length < 150) {
         const grp = GT.spawnGroup({ kind: 'guest', players: guests(q), stop: { b: club, use: 'club', long: true, party: true, secs: Math.max(8, (18 - tod) * 9), then: 'home' } });
-        if (grp && !q.came) GT.tell(`The happy couple are here. ${title(q)} has begun.`, 'good');
+        if (grp && !q.came) GT.tell(q.kind === 'private' ? `${title(q)} has begun. Everybody has a name badge.` : `The happy couple are here. ${title(q)} has begun.`, 'good');
         q.came += 4;
       }
     },
@@ -195,7 +201,7 @@
   });
   GT.goodFete = function (o) {
     const num = (v, lo, hi) => (typeof v === 'number' && isFinite(v) ? clamp(v, lo, hi) : lo),
-      ok = q => q && typeof q === 'object' && ['wedding', 'grand', 'charity'].includes(q.kind),
+      ok = q => q && typeof q === 'object' && ['wedding', 'grand', 'private', 'charity'].includes(q.kind),
       fix = q => ({ id: String(q.id || 'w').slice(0, 24), kind: q.kind, who: q.kind === 'charity' ? Math.round(num(q.who, 0, CAUSES.length - 1)) : GT.cleanName(q.who, 60) || 'Smith and Smith', day: Math.round(num(q.day, 0, 1e7)), n: Math.round(num(q.n, 0, 400)), sum: num(q.sum, 0, 1e6), by: Math.round(num(q.by, 0, 1e7)), came: Math.round(num(q.came, 0, 400)) });
     if (!o || typeof o !== 'object') return null;
     return {

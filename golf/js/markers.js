@@ -68,7 +68,7 @@
   function findBack(W, h) {
     const q = h.line[Math.min(3, h.line.length - 1)],
       a = Math.atan2(h.tee.y - q.y, h.tee.x - q.x),
-      want = clamp(h.len * 0.1, 2, 3.6);
+      want = h.far ? clamp(h.len * 0.24, 4.5, 9) : clamp(h.len * 0.1, 2, 3.6);
     for (let r = want; r > 1.4; r -= 0.5)
       for (const t of [0, 0.3, -0.3, 0.6, -0.6]) {
         const p = mid(h.tee.x + Math.cos(a + t) * r, h.tee.y + Math.sin(a + t) * r);

@@ -311,3 +311,15 @@ button.need.do { width: 100%; border: 0; border-radius: 8px; background: none; t
 @media (min-width: 760px) { .chals { grid-template-columns: 1fr 1fr; } }
 .chalnow { border: 2px solid var(--sun); border-radius: var(--r); background: #fff9e0; padding: 10px 12px; } .chalnow .meter { display: block; margin: 7px 0 3px; }
 .ending { text-align: center; } .ending .medal.big { width: 84px; height: 84px; margin: 6px auto 10px; }
+
+/* ---------- skills, and selling the club ---------- */
+.points .split h3 { margin: 0; } .pts { flex: none; min-width: 48px; height: 48px; padding: 0 8px; border-radius: 24px; background: var(--sun); border: 2.5px solid var(--ink); display: grid; place-items: center; font: 800 24px/1 var(--head); }
+.tree { display: grid; gap: 12px; } .branch { border: 2px solid var(--ink); border-radius: 16px; padding: 12px 13px 14px; background: #fff; } .tree .branch + .branch { margin-top: 0; }
+.branch header { display: flex; align-items: center; gap: 10px; padding: 0; background: none; border: 0; } .branch header .ic { width: 34px; height: 34px; flex: none; } .branch header div { flex: 1; min-width: 0; } .branch header h3 { margin: 0; } .branch header small { color: var(--soft); font-weight: 700; } .branch header b { flex: none; color: var(--soft); }
+.branch ol { list-style: none; margin: 10px 0 0; padding: 0; } .branch ol > li { position: relative; display: flex; gap: 12px; padding-bottom: 14px; } .branch ol > li:last-child { padding-bottom: 0; }
+.branch ol > li:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 32px; bottom: 0; width: 4px; border-radius: 2px; background: var(--line); } .branch ol > li.on:not(:last-child)::before { background: var(--teal); }
+.node { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--mist); border: 2.5px solid var(--line); font: 800 16px/1 var(--head); font-style: normal; color: var(--soft); } .node .ic { width: 20px; height: 20px; } .on > .node { background: #d7f3e4; border-color: var(--teal); } .next > .node { background: var(--sun); border-color: var(--ink); color: var(--ink); }
+.branch li ul, .gives { margin: 5px 0 8px; padding-left: 18px; } .branch li ul li, .gives li { margin: 2px 0; } .branch li:not(.on):not(.next) { color: var(--soft); } .branch li > div { flex: 1; min-width: 0; } .branch li p { margin: 2px 0 0; }
+.suits { background: var(--mist); border-radius: var(--r); padding: 9px 11px; margin-top: 8px; display: grid; gap: 6px; }
+.dotc { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 5px solid; } .card.locked { opacity: .75; }
+@media (min-width: 900px) { .wide .tree { grid-template-columns: 1fr 1fr; } }

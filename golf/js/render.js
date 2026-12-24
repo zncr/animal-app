@@ -989,15 +989,18 @@
   // A bunker: a cut lip in shadow on the side of the light, a bright far edge, and lines from the rake.
   function bunker(c, i, j, F, own, d) {
     if (!F) return own(null, pal.sand);
-    const a = both(F, field(SAND, d.lx * 0.17, d.ly * 0.17), 'sand1'),
-      b = both(a, field(SAND, -d.lx * 0.13, -d.ly * 0.13), 'sand2');
+    const pot = !!GT.W && !!GT.potAt && GT.inside(cx0 + i, cy0 + j) && GT.potAt(GT.W, cx0 + i, cy0 + j), // deep ones show more of their wall (hard.js)
+      deep = pot ? 0.34 : 0.17;
+    const a = both(F, field(SAND, d.lx * deep, d.ly * deep), pot ? 'pot1' : 'sand1'),
+      b = both(a, field(SAND, -d.lx * 0.13, -d.ly * 0.13), pot ? 'pot2' : 'sand2');
     own([F, 0.33], tone(pal.cut, 0.14));
     own([F, 0.43], tone(pal.rough, -0.34));
-    own([F, 0.5], tone(pal.sand, -0.36));
+    own([F, 0.5], pot ? tone(pal.soil[0], -0.18) : tone(pal.sand, -0.36));
+    if (pot) for (const t of [0.6, 0.72, 0.84]) own([F, t], tone(pal.soil[0], t === 0.72 ? -0.3 : -0.1));
     own([a, 0.5], tone(pal.sand, 0.55));
     own([b, 0.5], pal.sand);
     if (Q.fine < 0.6) return;
-    const rake = both(b, field(SAND, 0, 0, true), 'sand3');
+    const rake = both(b, field(SAND, 0, 0, true), pot ? 'pot3' : 'sand3');
     c.beginPath();
     for (const t of Q.fine < 0.9 ? [0.62, 0.86] : [0.6, 0.7, 0.8, 0.9, 0.98]) contour(c, rake, i, j, t);
     c.strokeStyle = css(tone(pal.sand, -0.24), 0.6);

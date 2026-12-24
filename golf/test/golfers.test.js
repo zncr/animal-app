@@ -124,7 +124,8 @@ test('trolleys are hired by some, paid for once, quicker to walk with and easier
   const far = trolley => { const g = send(W, 1, { players: [{ name: 'A', skill: 0.5,
   reach: 0.9 }] }).players[0]; g.trolley = trolley; g.pace = 1; g.tick = GT.S.played + 0.3;
     Object.assign(g.need, { rest: 0, food: 0, drink: 0, toilet: 0 }); let d = 0, x = g.x, y = g.y;
-    for (let k = 0; k < 40; k++) { GT.step(); d += GT.dist(x, y, g.x, g.y); x = g.x; y = g.y; } const rest = g.need.rest; GT.clearCourse(true); return { d,
+    // Only the walk up to the gate counts, not standing there to pay.
+    for (let k = 0; k < 40; k++) { GT.step(); if (k < 12) d += GT.dist(x, y, g.x, g.y); x = g.x; y = g.y; } const rest = g.need.rest; GT.clearCourse(true); return { d,
     rest }; };
   GT.demand = () => ({ golf: 0, member: 0, range: 0, family: 0 }); GT.clearCourse(true); const on = far(true), off = far(false);
   assert.ok(on.d > off.d * 1.05, `${on.d.toFixed(1)} and ${off.d.toFixed(1)}`); assert.ok(on.rest < off.rest * 0.8);

@@ -300,7 +300,7 @@
           k = Math.min(1, u / 0.74),
           top = (s.kind === 'chip' ? 34 : s.kind === 'sand' ? (s.ok ? 58 : 20) : 118),
           stop = s.ok ? 26 : s.kind === 'chip' ? -26 : 0;
-        x = bx + (tx - stop - bx) * k;
+        x = bx + ((tx - stop - bx) * k * (1 - 0.28 * k)) / 0.72; // they slow down in the air, so they fall more steeply than they rise
         y = by + (ty - by) * k - Math.sin(k * Math.PI) * top;
         if (k >= 1) {
           const v = (u - 0.74) / 0.26,

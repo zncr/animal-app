@@ -771,7 +771,7 @@
     const a = g.spot.face + (GT.R() - 0.5) * 0.22, far = GT.clamp((0.35 + GT.R() * 0.6) * 20, 4, 19), T = 0.6 + far * 0.04,
       z = GT.heightAt(W, g.x, g.y), pts = [];
     for (let k = 0; k <= T * 30; k++) {
-      const u = k / (T * 30); pts.push(g.x + Math.cos(a) * far * u, g.y + Math.sin(a) * far * u, z + u * (1 - u) * far * 0.8);
+      const u = k / (T * 30), on = u * (1 - 0.3 * u) / 0.7; pts.push(g.x + Math.cos(a) * far * on, g.y + Math.sin(a) * far * on, z + u * (1 - u) * far * 0.5);
     }
     g.fake = { pts, t: 0, T }; const n = pts.length;
     GT.emit('shot', { g, x: g.x, y: g.y, club: GT.R.int(0, 9),

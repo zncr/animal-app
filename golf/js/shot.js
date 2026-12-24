@@ -4,13 +4,23 @@
   'use strict';
   const GT = globalThis.GT, { SURF } = GT, G = 12, DT = 1 / 60;
 
-  // carry: squares the ball flies on a full, clean hit. loft: launch angle in degrees.
+  /* carry: squares the ball flies on a full, clean hit. loft: the angle it leaves at, and land: the angle it comes down at, in degrees. Real balls slow down
+   * as they fly, so the top of the flight is well past half way and they fall more steeply than they rose. The angles give the tops and landings measured
+   * for real golfers: 25 to 30 yards high with every club, 38 degrees down with a driver and 50 or more with the short irons. spin: how much of the run a landing takes away. */
   GT.CLUBS = [
-    { key: 'D', name: 'Driver', carry: 23, loft: 21 }, { key: '3W', name: '3 wood', carry: 21, loft: 25 }, { key: '5W', name: '5 wood', carry: 19.2, loft: 28 },
-    { key: '4I', name: '4 iron', carry: 17.6, loft: 30 }, { key: '5I', name: '5 iron', carry: 16.4, loft: 32 }, { key: '6I', name: '6 iron', carry: 15.2, loft: 34 }, { key: '7I', name: '7 iron', carry: 14, loft: 37 },
-    { key: '8I', name: '8 iron', carry: 12.8, loft: 40 }, { key: '9I', name: '9 iron', carry: 11.5, loft: 43 }, { key: 'PW', name: 'Pitching wedge', carry: 10, loft: 47 }, { key: 'SW', name: 'Sand wedge', carry: 7.5, loft: 53 },
+    { key: 'D', name: 'Driver', carry: 23, loft: 17, land: 38, spin: 0.05 }, { key: '3W', name: '3 wood', carry: 21, loft: 19, land: 43, spin: 0.12 }, { key: '5W', name: '5 wood', carry: 19.2, loft: 21, land: 46, spin: 0.17 },
+    { key: '4I', name: '4 iron', carry: 17.6, loft: 22.5, land: 47, spin: 0.2 }, { key: '5I', name: '5 iron', carry: 16.4, loft: 24, land: 48.5, spin: 0.23 }, { key: '6I', name: '6 iron', carry: 15.2, loft: 25.5, land: 49.5, spin: 0.27 }, { key: '7I', name: '7 iron', carry: 14, loft: 27.3, land: 50, spin: 0.32 },
+    { key: '8I', name: '8 iron', carry: 12.8, loft: 29.5, land: 50.5, spin: 0.37 }, { key: '9I', name: '9 iron', carry: 11.5, loft: 31.5, land: 51, spin: 0.42 }, { key: 'PW', name: 'Pitching wedge', carry: 10, loft: 33.5, land: 52, spin: 0.48 }, { key: 'SW', name: 'Sand wedge', carry: 7.5, loft: 46, land: 56, spin: 0.58 },
     { key: 'PT', name: 'Putter', carry: 4, loft: 0 },
   ];
+  // The flight of a club over C squares: speed along the ground at the start, speed upwards, how fast the first drops, and the time in the air.
+  const RAD = Math.PI / 180;
+  GT.arc = function (club, C) { const c = GT.CLUBS[club], up = Math.tan(c.loft * RAD), lost = 1 - up / Math.tan(c.land * RAD), v = Math.sqrt(G * C / (2 * up * (1 - lost / 2))), time = 2 * v * up / G; return { v, up: v * up, slow: lost * v / time, time, least: v * (1 - lost) * 0.6 }; };
+  // The push of the wind on a ball hit in direction (cx, cy). Into the wind costs more than the same wind behind gives back, as it does for real balls.
+  GT.windPush = function (w, cx, cy) { const s = GT.clamp(w.x * cx + w.y * cy, -30, 22), a = w.x * -cy + w.y * cx, along = 0.12 * s * (1 - s / 45), across = 0.1 * a; return { x: cx * along - cy * across, y: cy * along + cx * across }; };
+  // How high buildings stand in the way of a ball, in squares. The rest are a little over seven yards.
+  const ROOF = { club: [2, 2.2, 3.6, 4.4], snack: [1.4], toilet: [1.4], bench: [0.3], shed: [1.5, 1.8, 2.6], trolley: [1.3], cabin: [1.8], villa: [2.4], academy: [1.7], play: [1.2], lounge: [1.7], tribune: [2], sims: [1.7], sprink: [0.15], shop: [1.4, 2.3, 3.2, 3.8], putt: [0.3], range: [1.3, 1.3, 2.3, 2.3], school: [2.4], buggy: [1.2], cafe: [2], park: [0.5], fount: [0.9], statue: [1.6] };
+  const roof = (W, i) => { const b = W.builds && W.builds[W.b[i] - 1], L = b && ROOF[b.type]; return L ? L[Math.min(b.lvl || 0, L.length - 1)] : 0.75; };
   GT.PUTTER = 11; const WEDGE = 10;
 
   // For each surface: bounce (how much a ball springs up), hold (how much it keeps moving along after a bounce), drag (how fast a rolling ball slows),
@@ -28,24 +38,28 @@
    * out (from GT.outOf: squares that are out of bounds as well as land that is not owned).
    * Gives back pts (x, y, height above sea, thirty of them a second), time in seconds, end {x, y}, res ('ok', 'holed', 'water', 'out'),
    * carry (squares flown before the first bounce), drop (where to play from next) and hit (what it struck on the way: 'tree', 'wall'). */
+  // The fastest a ball can roll and still drop in: one that would stop eight feet past a hole in a normal green. The faster it comes, the nearer the middle it has to be.
+  const DROP = Math.sqrt(2 * 0.9 * 8 / 30);
   const potted = (W, x, y) => !!GT.potAt && GT.potAt(W, x, y);      // a deep bunker with steep walls (hard.js): no way of hitting far out of it
   GT.shoot = function (W, o) {
     const club = GT.CLUBS[o.club], lie = T[GT.surfAt(W, o.x, o.y)], putt = club.loft === 0, wind = o.wind || { x: 0, y: 0 }, rnd = o.rnd || GT.R, pin = o.pin, cup = o.cup || 0.03;
-    let x = o.x, y = o.y, z = GT.heightAt(W, x, y), vx, vy, vz = 0, air = !putt, t = 0, frame = 0, carry = 0, hits = [], res = 'ok', safe = { x, y }, cut = 0, struck = -1, ax = 0, ay = 0; const pace = GT.CUTS[W.cut === undefined ? 1 : W.cut].drag * (1 + 0.35 * (GT.healing ? GT.healing(W) : 0));      // greens full of fresh holes are slow
+    let x = o.x, y = o.y, z = GT.heightAt(W, x, y), vx, vy, vz = 0, air = !putt, t = 0, frame = 0, carry = 0, hits = [], res = 'ok', safe = { x, y }, cut = 0, struck = -1, ax = 0, ay = 0, slow = 0, least = 0; const pace = GT.CUTS[W.cut === undefined ? 1 : W.cut].drag * (1 + 0.35 * (GT.healing ? GT.healing(W) : 0));      // greens full of fresh holes are slow
     const cx = Math.cos(o.dir), cy = Math.sin(o.dir);
     if (putt) { const v = Math.sqrt(2 * T[SURF.GREEN].drag * club.carry * Math.max(0.002, o.power)); vx = cx * v; vy = cy * v; }
     else {
-      const sand = GT.surfAt(W, x, y) === SURF.SAND, pot = sand && potted(W, x, y), sandy = pot ? 0.58 : sand && o.club === WEDGE ? 0.92 : lie.pow, C = club.carry * (o.reach || 1) * Math.max(0.02, o.power) * sandy, th = club.loft * Math.PI / 180, v = Math.sqrt(G * C / Math.sin(2 * th)), T0 = 2 * v * Math.sin(th) / G;
-      vx = cx * v * Math.cos(th); vy = cy * v * Math.cos(th); vz = v * Math.sin(th); const bend = (o.side || 0) * 0.32 * C / (T0 * T0); ax = -cy * bend + wind.x * 0.1; ay = cx * bend + wind.y * 0.1; cut = GT.clamp((club.loft - 18) / 60, 0, 0.6);
+      const sand = GT.surfAt(W, x, y) === SURF.SAND, pot = sand && potted(W, x, y), sandy = pot ? 0.58 : sand && o.club === WEDGE ? 0.92 : lie.pow, C = club.carry * (o.reach || 1) * Math.max(0.02, o.power) * sandy, A = GT.arc(o.club, C), T0 = A.time, push = GT.windPush(wind, cx, cy);
+      vx = cx * A.v; vy = cy * A.v; vz = A.up; slow = A.slow; least = A.least; const bend = (o.side || 0) * 0.32 * C / (T0 * T0); ax = -cy * bend + push.x; ay = cx * bend + push.y; cut = club.spin;
     }
     const pts = [x, y, z]; let bounces = 0;
     for (; t < 14; t += DT) {
       if (air) {
-        const high = GT.clamp((z - GT.heightAt(W, x, y)) * 1.2, 0.15, 1); vx += ax * DT * (bounces ? 0.2 : high); vy += ay * DT * (bounces ? 0.2 : high); vz -= G * DT; x += vx * DT; y += vy * DT; z += vz * DT;
+        const high = GT.clamp((z - GT.heightAt(W, x, y)) * 1.2, 0.15, 1); vx += ax * DT * (bounces ? 0.2 : high); vy += ay * DT * (bounces ? 0.2 : high); if (!bounces && !hits.length && vx * cx + vy * cy > least) { vx -= cx * slow * DT; vy -= cy * slow * DT; } vz -= G * DT; x += vx * DT; y += vy * DT; z += vz * DT;
         if (!GT.inside(x, y)) { res = 'out'; break; }
         const i = GT.at(x, y), gr = GT.heightAt(W, x, y), ob = W.o[i];
         if (ob && i !== struck && t > 0.05) { const O = GT.OBJECTS[ob]; if (z - gr < O.tall && GT.dist(x, y, (x | 0) + 0.5, (y | 0) + 0.5) < O.wide) { struck = i; if (rnd() < (O.of ? 0.96 : 0.72)) { hits.push('tree'); const back = O.of ? -0.6 : 1; vx *= back * (0.12 + rnd() * 0.16); vy *= back * (0.12 + rnd() * 0.16); vz = Math.min(vz, 0) * 0.3; } else { vx *= 0.8; vy *= 0.8; } } }
-        if (W.b[i] && z - gr < 0.75) { hits.push('wall'); x -= vx * DT * 2; y -= vy * DT * 2; vx *= -0.3; vy *= -0.3; vz *= 0.4; if (W.b[GT.at(x, y)]) z = Math.max(z, gr + 0.8); }
+        const top = W.b[i] ? roof(W, i) : 0;
+        if (top && z - gr < top && z - vz * DT - gr >= top - 0.02) { if (!hits.includes('wall')) hits.push('wall'); z = gr + top; vz = vz < -1.2 ? -vz * 0.4 : 0; const n = Math.hypot(vx, vy) || 1, k = Math.max(1.5, n * 0.7) / n; vx *= k; vy *= k; }      // on the roof: it bounces and runs off the edge
+        else if (top && z - gr < top) { hits.push('wall'); x -= vx * DT * 2; y -= vy * DT * 2; vx *= -0.3; vy *= -0.3; vz *= 0.4; if (W.b[GT.at(x, y)]) z = Math.max(z, gr + top + 0.05); }
         if (z <= gr) {
           z = gr; if (!bounces) carry = GT.dist(o.x, o.y, x, y); bounces++; const s = W.s[i]; if (s === SURF.WATER) { res = 'water'; break; }
           if (pin && GT.dist(x, y, pin.x, pin.y) < cup * 1.2 && Math.hypot(vx, vy) < 7) { res = 'holed'; break; }
@@ -54,7 +68,7 @@
         }
       } else {
         const i = GT.at(x, y), s = W.s[i], drag = T[s].drag * (s === SURF.GREEN ? pace : 1), v = Math.hypot(vx, vy), [gx, gy] = GT.slopeAt(W, x, y); if (s === SURF.WATER) { res = 'water'; break; }
-        if (pin) { const d = GT.dist(x, y, pin.x, pin.y); if (d < cup && v < 1.5) { res = 'holed'; x = pin.x; y = pin.y; z = GT.heightAt(W, x, y); break; } }
+        if (pin) { const d = GT.dist(x, y, pin.x, pin.y); if (d < cup && Math.abs(vx * (pin.y - y) - vy * (pin.x - x)) <= (v || 1) * cup * (1 - (v / DROP) ** 2)) { res = 'holed'; x = pin.x; y = pin.y; z = GT.heightAt(W, x, y); break; } }
         const pull = 4.5, fx = -gx * pull, fy = -gy * pull; if (v < 0.03 && Math.hypot(fx, fy) <= drag * 1.02) break; const f = v > 0 ? Math.min(drag * DT, v) / v : 0; vx += fx * DT - vx * f; vy += fy * DT - vy * f; const n = Math.hypot(vx, vy); if (n * DT < 1e-4 && Math.hypot(fx, fy) <= drag) break;
         const px = x, py = y; x += vx * DT; y += vy * DT; if (!GT.inside(x, y)) { res = 'out'; break; } if (W.b[GT.at(x, y)]) { x = px; y = py; vx *= -0.35; vy *= -0.35; if (!hits.includes('wall')) hits.push('wall'); } z = GT.heightAt(W, x, y);
       }
@@ -84,7 +98,7 @@
   const PENAL = []; PENAL[SURF.ROUGH] = 0.14; PENAL[SURF.DEEP] = 0.5; PENAL[SURF.FAIRWAY] = 0; PENAL[SURF.GREEN] = -0.45; PENAL[SURF.TEE] = 0; PENAL[SURF.SAND] = 0.5; PENAL[SURF.WATER] = 1.7; PENAL[SURF.PATH] = 0.15; PENAL[SURF.BARE] = 0.2; PENAL[SURF.FLOWERS] = 0.5; PENAL[SURF.FLOOR] = 1;
   const rough = (W, x, y) => { if (!GT.inside(x, y) || !GT.owned(W, x, y)) return 1.9; const i = GT.at(x, y); return PENAL[W.s[i]] + (W.o[i] ? 0.35 : 0); };
   // Tuned until scores on par threes, fours and fives, drives and putts holed from each distance matched real averages for each handicap.
-  GT.spread = (g, lie) => { const m = (T[lie] || T[0]).miss, q = 1 - g.skill; return { side: (0.08 + q * 0.09 + q * q * 0.03) * m, len: (0.08 + q * 0.06 + q * q * 0.03) * m }; };
+  GT.spread = (g, lie) => { const m = (T[lie] || T[0]).miss, q = 1 - g.skill; return { side: (0.066 + q * 0.102 + q * q * 0.03) * m, len: (0.066 + q * 0.072 + q * q * 0.03) * m }; };
   // Trees too high to hit over: whether a course has any, and how much of the way between two places they close. half: how wide the ball may stray, for every square.
   let tallest = null;
   const hasTall = W => { if (!tallest || tallest.W !== W || tallest.o !== W.o || tallest.rev !== W.rev) tallest = { W, o: W.o, rev: W.rev, any: W.o.some(v => v > GT.OBJ.REEDS) }; return tallest.any; };
@@ -119,19 +133,25 @@
     const tx = x + Math.cos(best.dir) * best.L, ty = y + Math.sin(best.dir) * best.L, green = GT.surfAt(W, tx, ty) === SURF.GREEN; let club = -1, power = 1;
     const ok = c => lie === SURF.TEE || (lie === SURF.FAIRWAY && c > 0) || (lie === SURF.SAND ? c >= 9 : lie === SURF.DEEP ? c >= 6 : c >= 3), P = c => pot ? 0.58 : c === WEDGE && lie === SURF.SAND ? 0.92 : T[lie].pow;
     for (let c = WEDGE; c >= 0; c--) { if (!ok(c)) continue; const full = GT.CLUBS[c].carry * reach * P(c); let need = best.L - (green ? GT.runOut(c, true, best.L / full) : Math.min(best.L * 0.3, GT.runOut(c) * Math.min(1, reach))); need = Math.max(need, best.L * 0.55); power = need / full; club = c; if (power <= 1) break; }
-    power = Math.min(power, 1); const th = GT.CLUBS[club].loft * Math.PI / 180, C = GT.CLUBS[club].carry * reach * power * P(club), time = Math.sqrt(2 * C * Math.tan(th) / G), know = 0.35 + g.skill * 0.6, dx = wind.x * 0.1 * time * time / 2 * know * 0.85, dy = wind.y * 0.1 * time * time / 2 * know * 0.85;
-    const ux = Math.cos(best.dir) * C - dx, uy = Math.sin(best.dir) * C - dy; const rise = GT.heightAt(W, tx, ty) - GT.heightAt(W, x, y); power = GT.clamp(power * Math.hypot(ux, uy) / C + rise / Math.tan(th) / (GT.CLUBS[club].carry * reach) * 0.8 * know, 0.05, 1.05);
+    power = Math.min(power, 1); const C = GT.CLUBS[club].carry * reach * power * P(club), time = GT.arc(club, C).time, push = GT.windPush(wind, Math.cos(best.dir), Math.sin(best.dir)), know = 0.35 + g.skill * 0.6, dx = push.x * time * time / 2 * know * 0.85, dy = push.y * time * time / 2 * know * 0.85;
+    const ux = Math.cos(best.dir) * C - dx, uy = Math.sin(best.dir) * C - dy; const rise = GT.heightAt(W, tx, ty) - GT.heightAt(W, x, y); power = GT.clamp(power * Math.hypot(ux, uy) / C + rise / Math.tan(GT.CLUBS[club].land * RAD) / (GT.CLUBS[club].carry * reach) * 0.8 * know, 0.05, 1.05);
     return { club, dir: Math.atan2(uy, ux), power, side: 0, aim: { x: tx, y: ty }, dist: best.L };
+  };
+  // How far to one side a putt is as it goes past the hole, d squares away in direction base, as an angle. What counts is where it crosses the hole, not where it stops.
+  GT.offLine = function (q, x, y, base, d) {
+    const p = q.pts, cx = Math.cos(base), cy = Math.sin(base); let a0 = 0, b0 = 0;
+    for (let k = 3; k < p.length; k += 3) { const ex = p[k] - x, ey = p[k + 1] - y, a = ex * cx + ey * cy, b = ey * cx - ex * cy; if (a >= d) return Math.atan2(b0 + (b - b0) * (d - a0) / (a - a0 || 1), d); a0 = a; b0 = b; }
+    return Math.atan2(b0, a0);
   };
   function putt(W, g, pin, x, y, d, base) {
     let dir = base, power = Math.min(1, (d + 0.07) / GT.CLUBS[GT.PUTTER].carry); const read = 0.25 + g.skill * 0.7;       // how much of the slope this golfer sees
-    for (let k = 0; k < 3; k++) { const q = GT.shoot(W, { x, y, club: GT.PUTTER, dir, power, pin: null }), ex = q.end.x - x, ey = q.end.y - y, L = Math.hypot(ex, ey); if (L < 0.02) { power *= 1.5; continue; } let off = Math.atan2(ey, ex) - base; off = Math.atan2(Math.sin(off), Math.cos(off)); dir -= GT.clamp(off, -0.6, 0.6) * read; power = GT.clamp(power * GT.lerp(1, (d + 0.07) / L, read), 0.004, 1); }
+    for (let k = 0; k < 3; k++) { const q = GT.shoot(W, { x, y, club: GT.PUTTER, dir, power, pin: null }), ex = q.end.x - x, ey = q.end.y - y, L = Math.hypot(ex, ey); if (L < 0.02) { power *= 1.5; continue; } const off = GT.offLine(q, x, y, base, d); dir -= GT.clamp(off, -0.6, 0.6) * read; power = GT.clamp(power * GT.lerp(1, (d + 0.07) / L, read), 0.004, 1); }
     return { club: GT.PUTTER, dir, power, side: 0, aim: { x: pin.x, y: pin.y }, dist: d };
   }
   // Turn a plan into an actual hit, with this golfer's mistakes in it. nerve above 1 makes it wilder.
   GT.swing = function (W, g, plan, x, y, rnd, nerve) {
     rnd = rnd || GT.R; const lie = GT.surfAt(W, x, y), q = 1 - g.skill, n = nerve || 1, o = { x, y, club: plan.club, dir: plan.dir, power: plan.power, side: 0, reach: g.reach || 1, rnd, duff: false };
-    if (plan.club === GT.PUTTER) { const near = 1 + 0.4 * GT.clamp(1 - plan.dist / 0.4, 0, 1); o.dir += rnd.normal() * (0.13 + q * 0.13) * near * n; o.power *= Math.max(0.3, 1 + rnd.normal() * (0.05 + q * 0.055) * n); return o; }
+    if (plan.club === GT.PUTTER) { const near = 1 - 0.35 * GT.clamp(1 - plan.dist / 0.4, 0, 1); o.dir += rnd.normal() * (0.16 + q * 0.13) * near * n; o.power *= Math.max(0.3, 1 + rnd.normal() * (0.055 + q * 0.077) * n); return o; }
     const sp = GT.spread(g, lie), tight = plan.dist < 4 ? 1.15 : 1; o.dir += rnd.normal() * sp.side * 0.7 * n * tight; o.side = rnd.normal() * sp.side * 2.4 * n; o.power *= Math.max(0.2, 1 + rnd.normal() * sp.len * n * tight);
     if (lie === SURF.SAND && potted(W, x, y)) { o.side *= 1.3; if (rnd() < (0.1 + q * 0.42) * n) { o.power *= 0.12 + rnd() * 0.3; o.duff = true; return o; } }      // it hits the wall and rolls back
     if (rnd() < q * q * 0.09 * n) { o.power *= 0.2 + rnd() * 0.3; o.duff = true; } return o;

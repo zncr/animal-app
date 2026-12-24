@@ -69,7 +69,7 @@
   // How far to one side of the hole to aim a putt so that the slope brings it back, in radians.
   R.borrow = function (W, from, pin) {
     const d = GT.dist(from.x, from.y, pin.x, pin.y), straight = Math.atan2(pin.y - from.y, pin.x - from.x); let off = 0;
-    for (let k = 0; k < 4; k++) { const q = R.fly(bare(W), from, PUTTER, straight + off, R.power(W, from, PUTTER, straight + off, d + PAST, 1), 1); const a = Math.atan2(q.end.y - from.y, q.end.x - from.x) - straight; off = GT.clamp(off - Math.atan2(Math.sin(a), Math.cos(a)) * 0.8, -0.6, 0.6); }
+    for (let k = 0; k < 4; k++) { const q = R.fly(bare(W), from, PUTTER, straight + off, R.power(W, from, PUTTER, straight + off, d + PAST, 1), 1); off = GT.clamp(off - GT.offLine(q, from.x, from.y, straight, d) * 0.8, -0.6, 0.6); }
     return off;
   };
   const PAST = R.PAST = 0.06;                                   // putts are weighed to stop two feet past

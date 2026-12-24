@@ -31,8 +31,8 @@ test('people who booked arrive, start close to their time and pay the price they
 });
 
 test('those who book wait less than those who turn up', () => {
-  const W = club(6, 4); let b = [0, 0], w = [0, 0]; const seen = new Set();
-  while (GT.S.day < 12) { GT.step(); for (const q of GT.groups) if (q.state === 'play' && !q.at && ['visitor', 'member'].includes(q.kind) && !seen.has(q.id)) { seen.add(q.id); const L = q.row ? b : w; L[0]++; L[1] += Math.max(0, q.teed - (q.queued || q.teed)); } }
+  let b = [0, 0], w = [0, 0], W; for (const seed of [3, 4, 5]) { W = club(6, 4, seed); const seen = new Set(); // one week can be unlucky, so three are judged together
+  while (GT.S.day < 10) { GT.step(); for (const q of GT.groups) if (q.state === 'play' && !q.at && ['visitor', 'member'].includes(q.kind) && !seen.has(q.id)) { seen.add(q.id); const L = q.row ? b : w; L[0]++; L[1] += Math.max(0, q.teed - (q.queued || q.teed)); } } }
   assert.ok(b[0] > 40 && w[0] > 15, `${b[0]} booked, ${w[0]} turned up`); assert.ok(b[1] / b[0] < w[1] / w[0], `${(b[1] / b[0] * 5).toFixed(0)} against ${(w[1] / w[0] * 5).toFixed(0)} minutes`); assert.ok(W.stats.rounds > 100);
 });
 

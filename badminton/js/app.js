@@ -1,0 +1,183 @@
+/* The screens, the tournament and the loop that ties everything together. */
+{
+  const BM = globalThis.BM, $ = id => document.getElementById(id), KEY = 'animal-smash';
+  const views = ['home', 'draw', 'end', 'hud'], snd = BM.sound;
+
+  /* --- what is remembered on this phone --- */
+  const kept = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
+  const me = { animal: 'fox', pick: 0, trophies: [[], [], []], cup: null, match: null, quiet: false, learnt: {}, ...kept };
+  if (!BM.ANIMALS[me.animal]) me.animal = 'fox';
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {} };
+  const open = c => c === 0 || me.trophies[c - 1].length > 0;
+
+  let show, match = null, running = false, view = '', freeze = 0, last = 0;
+  const go = name => { view = name; views.forEach(v => { $(v).hidden = v !== name; }); fit(); };
+  const fit = () => {
+    if (!show) return; const wide = innerWidth > innerHeight, p = $(view === 'end' ? 'endPanel' : 'homePanel'), r = view === 'home' || view === 'end' ? p.getBoundingClientRect() : { height: 0, width: 0 };
+    show.resize({ below: wide ? 0 : r.height, right: wide ? r.width : 0 });
+  };
+
+  /* --- start screen --- */
+  const LABELS = { speed: 'Speed', power: 'Power', jump: 'Jump', control: 'Control' };
+  const home = () => {
+    match = null; running = false; const t = me.cup; show.arena.dress(t ? t.cup : me.pick); show.pose(me.animal);
+    $('pick').innerHTML = Object.keys(BM.ANIMALS).map(id => `<button data-id="${id}" aria-label="${BM.ANIMALS[id].name}"><img src="${show.faces[id]}" alt=""></button>`).join('');
+    $('go').dataset.sure = ''; tell(); go('home');
+  };
+  const tell = () => {
+    const a = BM.ANIMALS[me.animal], t = me.cup; $('aName').textContent = a.name; $('aLine').textContent = a.line;
+    if (!$('aStats').children.length) $('aStats').innerHTML = Object.keys(LABELS).map(k => `<div><dt>${LABELS[k]}</dt><dd><i id="st-${k}"></i></dd></div>`).join('');
+    for (const k in LABELS) { $('st-' + k).style.width = a[k] * 100 + '%'; $('st-' + k).parentElement.setAttribute('aria-label', Math.round(a[k] * 10) + ' out of 10'); }
+    for (const b of $('pick').children) b.setAttribute('aria-pressed', b.dataset.id === me.animal);
+    if (!open(me.pick)) me.pick = 0;
+    $('cups').innerHTML = BM.CUPS.map((c, i) => `<button data-cup="${i}" aria-pressed="${i === me.pick}" ${open(i) ? '' : 'disabled'}><img src="${show.faces[c.id]}" alt=""><span>${c.name.split(' ')[0]}<small>${me.trophies[i].length ? 'Won' : open(i) ? 'Open' : 'Locked'}</small></span></button>`).join('');
+    const start = `Start the ${BM.CUPS[me.pick].name}`;
+    $('go').textContent = t ? `Continue: ${BM.ANIMALS[t.you].name}, ${BM.ROUNDS[t.round].toLowerCase()}` : start;
+    $('fresh').hidden = !t; $('fresh').textContent = $('fresh').dataset.sure ? 'End the old cup?' : 'New cup'; $('quiet').setAttribute('aria-pressed', me.quiet);
+  };
+  const begin = () => { me.cup = BM.Cup.draw(me.animal, me.pick, Date.now()); me.match = null; save(); snd.tune([0, 4, 7]); bracket(); };
+
+  /* --- the draw: four at the top, four at the bottom, meeting at the trophy --- */
+  const X = [[12.5, 37.5, 62.5, 87.5], [25, 75], [50]], Y = [[8, 23, 36], [90, 75, 62]];
+  const spot = (round, i) => { const half = 4 >> round, low = i >= half; return [round === 2 ? 50 : X[round][i % half], Y[low ? 1 : 0][round]]; };
+  const bracket = () => {
+    match = null; running = false; const t = me.cup, cup = BM.CUPS[t.cup], foe = BM.Cup.foe(t), seats = [], lines = [];
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 8 >> r; i++) {
+      const id = t.rounds[r]?.[i], [x, y] = spot(r, i), s = t.scores[r]?.[i >> 1], through = s && s[i & 1] > s[(i & 1) ^ 1];
+      seats.push(`<div class="seat ${id ? '' : 'none'} ${s && !through ? 'out' : ''} ${id === t.you ? 'me' : ''} ${r === t.round && id === foe ? 'rival' : ''}" style="left:${x}%;top:${y}%;--s:${r ? 'min(68px,17vw,9.5vh)' : 'min(60px,16vw,9vh)'}">${id ? `<img src="${show.faces[id]}" alt="${BM.ANIMALS[id].name}">` : ''}${s ? `<span>${s[i & 1]}</span>` : ''}</div>`);
+      if (r < 2) { const [nx, ny] = spot(r + 1, i >> 1), my = (y + ny) / 2; lines[through ? 'push' : 'unshift'](`<path class="${through ? 'won' : ''}" d="M${x} ${y}V${my}H${nx}V${ny}"/>`); }
+    }
+    $('bracket').innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>${seats.join('')}<img class="prize" src="${show.faces[cup.id]}" alt="${cup.name}">`;
+    const d = BM.difficulty(t.cup, t.round), again = me.match && me.match.score; $('dCup').textContent = cup.name;
+    $('dNext').textContent = `${BM.ROUNDS[t.round]}: ${BM.ANIMALS[t.you].name} v ${BM.ANIMALS[foe].name}`;
+    $('dHard').innerHTML = `<i style="width:${10 + d * 90}%"></i>`; $('dHard').setAttribute('aria-label', `Difficulty ${Math.round(1 + d * 9)} out of 10`);
+    $('play').textContent = again ? `Carry on at ${again[0]}–${again[1]}` : t.tries ? 'Try again' : 'Play'; go('draw');
+  };
+
+  /* --- a match --- */
+  const play = () => {
+    const t = me.cup, was = me.match; show.arena.dress(t.cup, `${BM.CUPS[t.cup].name}: ${BM.ROUNDS[t.round].toLowerCase()}`);
+    match = new BM.Match({ ...(was || {}), you: t.you, foe: BM.Cup.foe(t), level: BM.difficulty(t.cup, t.round) }); match.events.length = 0;
+    $('hYou').src = show.faces[t.you]; $('hFoe').src = show.faces[BM.Cup.foe(t)]; $('hRound').textContent = BM.ROUNDS[t.round]; $('tip').textContent = ''; $('word').className = $('shout').className = '';
+    show.start(match); score(); go('hud'); running = true; freeze = 0; shout(BM.ROUNDS[t.round], `First to ${BM.TO}, two clear`); snd.crowd(0.6);
+  };
+  const score = () => { $('sYou').textContent = match.score[0]; $('sFoe').textContent = match.score[1]; document.querySelector('.you').classList.toggle('serving', match.server === 0); document.querySelector('.foe').classList.toggle('serving', match.server === 1); };
+  const play1 = (el, cls = 'on') => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  const shout = (big, small = '') => { const s = $('shout'); s.textContent = big; if (small) { const e = document.createElement('small'); e.textContent = small; s.append(e); } play1(s); };
+  const word = (text, good) => { const p = match.players[0], g = show.glass(p.x, p.y + 2.35, p.z), w = $('word'); w.textContent = text; w.style.color = good ? '#ffd23f' : '#fff3df'; w.style.left = Math.max(50, Math.min(innerWidth - 50, g.x)) + 'px'; w.style.top = g.y + 'px'; play1(w); };
+  const learn = k => { me.learnt[k] = (me.learnt[k] || 0) + 1; }, knows = (k, n) => (me.learnt[k] || 0) >= n;
+
+  const WHY = { ace: ['Ace!', 'Serve not returned'], smash: ['Smash!', 'Nothing they could do'], winner: ['Point!', 'It landed in'], net: ['Net', ''], out: ['Out', ''], fault: ['Fault', 'The serve missed the box'] };
+  const react = e => {
+    const mine = e.who === 0;
+    if (e.type === 'hit') {
+      snd.hit(e.kind, e.q); show.contact(e); if (e.kind === 'smash') { freeze = 0.07; show.arena.cheer = Math.max(show.arena.cheer, 0.3); }
+      if (mine && e.kind === 'serve') learn('serve'); else if (mine) { learn('hit'); if (e.kind === 'smash') { learn('smash'); word(`${e.kmh} km/h`, true); } else word(e.word, e.q > 0.9); }
+    } else if (e.type === 'miss') { snd.whoosh(); if (mine) word('Too early', false); }
+    else if (e.type === 'jump') { snd.jump(); if (mine) learn('jump'); }
+    else if (e.type === 'net') { snd.net(); show.netHit = show.time; }
+    else if (e.type === 'point') {
+      snd.floor(); score(); const [big, small] = WHY[e.why], own = e.by === e.who;
+      if (own) shout(mine ? big : e.why === 'winner' ? `${BM.ANIMALS[match.players[1].animal].name}'s point` : big, mine ? e.hits > 12 ? `${e.hits} shots in that rally` : small : 'It landed in on your side');
+      else shout(big, mine ? 'Your point' : small || `${BM.ANIMALS[match.players[1].animal].name}'s point`);
+      show.arena.cheer = Math.max(show.arena.cheer, mine ? 0.9 : 0.35); snd.crowd(mine ? 0.5 + Math.min(0.5, e.hits / 20) : 0); if (mine) snd.tune([7, 12], 0.09);
+      me.match = e.over ? null : match.save(); save();
+    } else if (e.type === 'over') setTimeout(() => finish(e.who === 0), 1500);
+  };
+
+  /* Short prompts until each thing has been done a few times. */
+  const tips = () => {
+    const m = match, you = m.players[0], k = m.mark, el = $('tip'); let say = '';
+    if (m.state === 'serve' && m.server === 0 && m.ready) say = knows('serve', 3) ? m.time - m.since > 2.5 ? 'Your serve' : '' : 'Tap the far side of the court to serve';
+    else if (m.state === 'rally' && k && m.shuttle.last === 1) {
+      const there = Math.hypot(you.x - k.x, you.z - k.z) < 0.6, left = k.at - m.time;
+      if (k.out && m.level.d < 0.5) say = 'Going out: leave it!';
+      else if (!knows('run', 4) && !there) say = 'Tap the yellow ring to run there';
+      else if (!knows('hit', 5) && there) say = left < 0.25 ? 'Now! Tap the far side' : 'When the ring closes, tap the far side';
+      else if (knows('hit', 5) && !knows('smash', 2) && k.t > 0.9 && k.y > 1.9) say = 'Swipe up to jump, then tap for a smash';
+    }
+    if (el.textContent !== say) el.textContent = say;
+  };
+
+  const finish = won => {
+    if (!match) return; const t = me.cup, m = match, [a, b] = m.score, foe = BM.ANIMALS[BM.Cup.foe(t)].name, final = t.round === 2, cup = BM.CUPS[t.cup]; running = false; me.match = null;
+    const facts = [['Longest rally', `${m.stats.longest} shots`], ['Your smash winners', m.stats.smashes[0]], ['Your fastest smash', m.stats.fastest[0] ? `${m.stats.fastest[0]} km/h` : 'None yet']];
+    $('eStats').innerHTML = facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    if (won) BM.Cup.won(t, a, b); else BM.Cup.lost(t);
+    if (won && final) {
+      const first = !me.trophies[t.cup].length, more = t.cup < 2; if (!me.trophies[t.cup].includes(t.you)) me.trophies[t.cup].push(t.you); me.cup = null; if (more) me.pick = t.cup + 1;
+      $('eTitle').textContent = `${cup.name} won!`; $('eText').textContent = `${BM.ANIMALS[t.you].name} beat ${foe} ${a}–${b} in the final.` + (more ? first ? ` The ${BM.CUPS[t.cup + 1].name} is open.` : '' : ' There is no harder cup than this one.');
+      $('eGo').textContent = more ? `On to the ${BM.CUPS[t.cup + 1].name}` : 'Start screen'; $('eGo').onclick = home; $('eHome').hidden = true; show.podium(t.you, t.cup); snd.tune([0, 4, 7, 12, 7, 12, 16], 0.13); snd.crowd(1);
+    } else {
+      $('eTitle').textContent = won ? `You win ${a}–${b}` : `${foe} wins ${b}–${a}`; $('eText').textContent = won ? `Through to the ${BM.ROUNDS[t.round].toLowerCase()}. It gets harder from here.` : `You are still in the cup. Play the ${BM.ROUNDS[t.round].toLowerCase()} again.`;
+      $('eGo').textContent = won ? 'See the draw' : 'Try again'; $('eGo').onclick = won ? bracket : play; $('eHome').hidden = false; show.pose(t.you, !won); if (won) { show.view = 'prize'; show.paper.visible = true; show.arena.cheer = 3; } snd.tune(won ? [0, 4, 7, 12] : [7, 3, 0], 0.14);
+    }
+    match = null; save(); go('end');
+  };
+
+  /* --- cards on top: pause and how to play --- */
+  const card = (title, body, buttons) => {
+    $('shTitle').textContent = title; $('shBody').innerHTML = body; $('shButtons').innerHTML = ''; $('sheet').hidden = false;
+    buttons.forEach(([text, f], i) => { const b = document.createElement('button'); b.textContent = text; if (!i) b.className = 'main'; b.onclick = () => { snd.tick(); $('sheet').hidden = true; f(); }; $('shButtons').append(b); }); $('shButtons').firstChild.focus({ preventScroll: true });
+  };
+  const pause = () => { if (!running || match.state === 'over') return; running = false; card('Paused', '', [['Carry on', () => { running = true; }], ['How to play', () => { how(() => { running = true; pause(); }); }], [me.quiet ? 'Sound on' : 'Sound off', () => { hush(); running = true; pause(); }], ['Leave the match', home]]); };
+  const hush = () => { me.quiet = !me.quiet; snd.on = !me.quiet; save(); $('quiet').setAttribute('aria-pressed', me.quiet); };
+  const court = inner => `<svg viewBox="0 0 74 84" aria-hidden="true"><rect width="74" height="84" fill="#dd5c3f"/><path d="M21 8h32l9 68H12z" fill="#1b8a5f" stroke="#fff" stroke-width="2"/><path d="M14 38h46" stroke="#fff" stroke-width="4"/>${inner}</svg>`;
+  const finger = (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="4.5" fill="#fff"/>`, ring = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="10" ry="6" fill="#ffd23f"/>`;
+  const how = then => card('How to play', `<div class="steps">
+    <div>${court(ring(48, 60) + finger(48, 58))}<p><b>Tap your side</b> to run there. The yellow ring shows where to meet the shuttle.</p></div>
+    <div>${court(ring(37, 62) + finger(28, 20))}<p><b>Tap the far side</b> as the ring closes to hit it there. Near the net is a drop, the back is a high clear.</p></div>
+    <div>${court(ring(37, 66) + '<path d="M37 64V44m-8 8l8-9 8 9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>')}<p><b>Swipe up</b> to jump, then tap the far side in the air to smash.</p></div></div>
+    <p style="margin-top:12px">After each shot, run back to the middle. Win three matches, first to ${BM.TO} points, to take the cup. Lose one and you play it again.</p>`, [['Got it', then]]);
+
+  /* --- fingers --- */
+  const YOUR_SIDE = 0.25; let before = null;
+  const run = (x, z) => {
+    const m = match, k = m.mark; let to = { x, z };
+    if (k && m.shuttle.last === 1 && Math.hypot(k.x - x, k.z - z) < 1.15) to = k; // a thumb is wide, so near the ring is on it
+    if (m.move(m.players[0], to.x, to.z)) { show.showGoal(m.players[0].tx, m.players[0].tz); if (to === k && show.ran !== m.shot) { show.ran = m.shot; learn('run'); } }
+  };
+  const taps = {
+    tap(px, py) { snd.wake(); if (!running) return; const p = match.players[0]; before = { tx: p.tx, tz: p.tz }; const { x, z } = show.floorAt(px, py); if (z > YOUR_SIDE) run(x, z); else if (match.hit(match.players[0], x, z) || match.shuttle.last === 1) show.showAim(Math.max(-2.59, Math.min(2.59, x)), Math.max(-6.7, Math.min(-0.7, z))); },
+    drag(px, py) { if (!running) return; const { x, z } = show.floorAt(px, py); if (z > YOUR_SIDE) run(x, z); },
+    jump(undo) { snd.wake(); if (!running) return; const p = match.players[0]; if (undo && before) { Object.assign(p, before); p.wait = null; } match.jump(p); },
+  };
+
+  /* --- the loop --- */
+  let slow = 0, frames = 0;
+  const frame = real => {
+    if (match && running) {
+      // The very first shots are played in slow motion.
+      const learning = match.state === 'rally' && match.shuttle.last === 1 && !knows('hit', 3) ? 0.62 : 1;
+      if (freeze > 0) freeze -= real; else match.advance(real * match.level.pace * learning * (match.state === 'over' ? 0.6 : 1));
+      match.events.splice(0).forEach(react); if (match) tips();
+    }
+    show.update(match && !running ? 0 : real, running);
+  };
+  const loop = now => {
+    requestAnimationFrame(loop); const gap = now - last; last = now;
+    if (document.hidden || globalThis.game.still) return;
+    frame(Math.min(0.05, Math.max(0, gap) / 1000));
+    // Draw fewer pixels on a phone that cannot keep up.
+    if (gap < 200) { slow += gap; if (++frames === 90) { if (slow / 90 > 24 && show.sharp > 1) { show.sharp = Math.max(1, show.sharp - 0.35); show.resize(); } slow = frames = 0; } }
+  };
+
+  const boot = () => {
+    show = new BM.Show($('court')); snd.on = !me.quiet; BM.touch($('court'), taps); globalThis.game = { get match() { return match; }, show, me, tap: taps, frame, still: false }; // for tests
+    $('pick').onclick = e => { const b = e.target.closest('button'); if (!b) return; me.animal = b.dataset.id; snd.wake(); snd.tick(); show.pose(me.animal); tell(); save(); fit(); };
+    $('cups').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; me.pick = +b.dataset.cup; snd.wake(); snd.tick(); if (!me.cup) show.arena.dress(me.pick); tell(); save(); };
+    $('go').onclick = () => { snd.wake(); if (me.cup) bracket(); else begin(); };
+    $('fresh').onclick = () => { snd.wake(); snd.tick(); if ($('fresh').dataset.sure) { $('fresh').dataset.sure = ''; begin(); } else { $('fresh').dataset.sure = 1; tell(); } };
+    $('how').onclick = () => how(() => {}); $('quiet').onclick = () => { hush(); snd.wake(); snd.tick(); }; $('pause').onclick = pause;
+    $('drawBack').onclick = home; $('play').onclick = () => { snd.wake(); play(); }; $('eHome').onclick = home;
+    addEventListener('resize', fit); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); document.addEventListener('gesturestart', e => e.preventDefault());
+    addEventListener('keydown', e => { if (e.key === 'Escape') pause(); if ((e.key === ' ' || e.key === 'ArrowUp') && running) { e.preventDefault(); taps.jump(); } });
+    home(); last = performance.now(); requestAnimationFrame(loop); $('loading').classList.add('gone');
+    if (document.fonts?.load) Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.ready]).then(() => { BM.lettering(); fit(); }).catch(() => {});
+  };
+  // Let the page paint its first words before the heavy work.
+  requestAnimationFrame(() => setTimeout(() => {
+    try { if (!globalThis.THREE) throw new Error('three.js did not load'); boot(); }
+    catch (e) { console.error(e); $('loading').textContent = 'The 3D court could not start'; const s = document.createElement('small'); s.textContent = 'Try another browser, or turn on hardware graphics.'; $('loading').append(s); }
+  }, 30));
+}

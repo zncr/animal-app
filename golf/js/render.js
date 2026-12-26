@@ -1549,6 +1549,9 @@
       landPx -= p.px;
     }
   }
+  // All painting of ground shares the arrays above (kinds, PX, fields and so on), so only one piece can be under way. This is the one.
+  // A piece that finds another here when its turn comes again has lost its place: it gives up, returns nothing and has to be begun again.
+  let onEasel = null;
   // Paint a piece. A generator, so that the work can be spread over several frames: it stops after every few squares.
   function* build(W, r, id, step, quick) {
     const s = art.STEPS[step],
@@ -1562,6 +1565,7 @@
       v0 = Math.min(...vs),
       u1 = u0 + CH,
       v1 = v0 + CH;
+    const mine = (onEasel = {}); // a new one each time
     const load = () => {
       cx0 = X0;
       cy0 = Y0;
@@ -1668,6 +1672,7 @@
         if (kinds[(j + 2) * CM + i + 2] === WATER) live.any = true;
         if (++work % 6 === 0 && !quick) {
           yield;
+          if (onEasel !== mine) return null;
         }
       }
       if (d === CH * 2 - 2) for (const b of floors) decal(c, W, b, r, area);
@@ -2055,7 +2060,7 @@
     const kind = KIND[surf] === undefined ? PATH : KIND[surf],
       line0 = pal.line,
       W1 = { own: new Uint8Array(PLOTS * PLOTS).fill(1), g: new Uint8Array(N * N).fill(230), holes: [], s: GT.W.s };
-    job = null;
+    job = onEasel = null;
     K = 6;
     cx0 = 40;
     cy0 = 40;
@@ -2408,7 +2413,7 @@
         v0 = q.v0 + Math.min(a[1], c[1]),
         v1 = q.v0 + Math.max(a[1], c[1]),
         mid = (u0 + u1 + v0 + v1) / 2,
-        base = { x: X, y: Y, type: 1, b, plan, i, e: q.e, P, K: K0, cut, pic: {} };
+        base = { x: X, y: Y, type: 1, b, plan, i, e: q.e, P, K: K0, cut, pic: {}, su: q.u1 - q.u0, sv: q.v1 - q.v0 };
       if (Math.abs(u1 - u0 - v1 + v0) < 0.6 || !P.draw || P.over) things.push({ ...base, d: mid, s0: null, last: true });
       else {
         let far = 0;
@@ -2612,6 +2617,66 @@
     return (row[id] = e);
   }
   // Put a bitmap down with its feet at x, y. cut: how much of the bottom is behind a hill.
+  /* ---------- seeing through what stands in the way ---------- */
+  // While the player lines up a shot, GT.clearView holds the places on the map that must stay in sight: the ball, the hole and the way between them.
+  // Whatever is drawn over one of them turns see-through, gently, and comes back when it is out of the way.
+  GT.clearView = null;
+  let needs = null, // the same places, on the picture
+    needsBox = null,
+    fadeBy = 0;
+  const veils = new WeakMap(), // how solid each person and building is just now
+    hiders = new Map();
+  function keepClear(dt) {
+    const L = GT.clearView;
+    needs = L && L.length ? L.map(p => onLand(clamp(p.x, 0, N), clamp(p.y, 0, N))) : null;
+    if (needs) needsBox = [Math.min(...needs.map(p => p[0])), Math.min(...needs.map(p => p[1])), Math.max(...needs.map(p => p[0])), Math.max(...needs.map(p => p[1]))];
+    fadeBy = moving() ? 1 - Math.exp(-dt * 9) : 1;
+    hiders.clear();
+  }
+  // Does something drawn from (x0, y0) to (x1, y1) cover one of those places?
+  function covers(x0, y0, x1, y1) {
+    if (!needs || x1 < needsBox[0] - 5 || x0 > needsBox[2] + 5 || y1 < needsBox[1] || y0 > needsBox[3] + 3) return false;
+    return needs.some(p => p[0] > x0 - 5 && p[0] < x1 + 5 && p[1] > y0 - 3 && p[1] < y1);
+  }
+  const soften = (was, to) => (Math.abs(to - was) < 0.02 ? to : was + (to - was) * fadeBy);
+  // How solid to draw a tree, part of a building or sign.
+  function solidity(q) {
+    if (!needs && q.veil === undefined) return 1;
+    let over = false;
+    if (needs && q.type === 0) {
+      const e = treePic(q),
+        in_ = e.w * q.k * 0.1;
+      over = covers(q.x + e.x * q.k + in_, q.y + e.y * q.k + in_, q.x + (e.x + e.w) * q.k - in_, q.y);
+    } else if (needs && q.type === 1) {
+      over = hiders.get(q.b);
+      if (over === undefined) {
+        over = covers(q.x - q.sv * HX, q.y - art.tall(q.b.type, q.b.lvl) * HZ, q.x + q.su * HX, q.y + (q.su + q.sv) * HY * 0.8);
+        hiders.set(q.b, over);
+      }
+    } else if (needs && q.type !== 2 && q.type !== 4) over = covers(q.x - 9, q.y - 30, q.x + 9, q.y);
+    const v = soften(q.veil === undefined ? 1 : q.veil, over ? 0.16 : 1);
+    q.veil = v === 1 ? undefined : v;
+    return v;
+  }
+  // And a person, animal or cart. sheer: always as see-through as that, as the player is over a putt.
+  function presence(q) {
+    const g = q.g;
+    if (!g || q.draw === drawBallItem) return 1;
+    const was = veils.get(g);
+    if (!needs && was === undefined && !g.sheer) return 1;
+    const wide = q.car || q.ride ? 17 : 10,
+      to = Math.min(g.sheer || 1, !g.solid && covers(q.x - wide * big, q.y - (q.car ? 38 : 44) * big, q.x + wide * big, q.y + 1) ? 0.24 : 1),
+      v = soften(was === undefined ? 1 : was, to);
+    if (v === 1) veils.delete(g);
+    else veils.set(g, v);
+    return v;
+  }
+  function drawLive(q) {
+    const v = presence(q);
+    if (v < 1) ctx.globalAlpha = v;
+    q.draw(q);
+    if (v < 1) ctx.globalAlpha = 1;
+  }
   function put(e, x, y, k, cut) {
     if (cut > 0) {
       const all = -e.y * k - cut;
@@ -2693,11 +2758,12 @@
     const P = q.P;
     if (P.need && (GT.golfers || []).length < P.need) return;
     if (P.draw && !q.only) {
+      const solid = ctx.globalAlpha;
       slice(partPic(q, ''), q);
       if (sky.dark > 0.04) {
-        ctx.globalAlpha = Math.min(1, sky.dark * 1.3);
+        ctx.globalAlpha = Math.min(1, sky.dark * 1.3) * solid;
         slice(partPic(q, 'g'), q);
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = solid;
       }
     }
     if (q.last && P.live) {
@@ -3821,8 +3887,9 @@
   function glows(W) {
     if (sky.dark < 0.05) return;
     const c = ctx;
-    c.globalAlpha = sky.dark * 0.7;
     for (const q of night) {
+      if (q.veil < 0.5) continue; // seen through at the moment, so its lights stay out of the way too
+      c.globalAlpha = sky.dark * 0.7;
       if (q.P.draw) put(partPic(q, 'g'), q.x, q.y, 1, 0);
       if (q.P.over) put(partPic(q, 'q'), q.x, q.y, 1, 0);
       if (!q.P.night) continue;
@@ -3965,6 +4032,7 @@
     bubbles.sort((a, b) => a.y - b.y);
     if (vw.z < 0.45 && bubbles.length > 24) bubbles.length = 24;
     for (const b of bubbles) {
+      if (covers(b.x - 16, b.y - 34, b.x + 16, b.y + 4)) continue;
       const e = art.bubbleSprite(b.kind, st),
         x = (b.x - camX) * vw.z + vw.w / 2,
         y = (b.y - camY) * vw.z + vw.h / 2,
@@ -4123,6 +4191,33 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(bed.cv, tx - bed.tx, ty - bed.ty);
   }
+  // Squares that are not painted yet stand in as plain colours for the moment, so that water is blue from the start.
+  function roughOut(W) {
+    let tone = null;
+    const c = ctx,
+      r = vw.r;
+    for (const q of seen) {
+      if (pieces.get(r * 1000 + q.id)) continue;
+      if (!tone) {
+        tone = [];
+        for (const [k, col] of [[BARE, pal.bare], [DEEP, pal.deep], [ROUGH, pal.rough], [FAIR, pal.fair[0]], [TEE, pal.tee], [GREEN, pal.green[0]], [BED, pal.bed], [PATH, pal.path], [SAND, pal.sand], [WATER, pal.water[1]]]) tone[k] = css(Array.isArray(col[0]) ? col[0] : col);
+      }
+      const X = (q.id % NC) * CH,
+        Y = ((q.id / NC) | 0) * CH;
+      for (let y = Y; y < Y + CH; y++)
+        for (let x = X; x < X + CH; x++) {
+          c.fillStyle = tone[kindAt(W, x, y)] || tone[ROUGH];
+          c.beginPath();
+          for (const [a, b] of [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]) {
+            const u = turnU(a, b, r),
+              v = turnV(a, b, r);
+            c.lineTo((u - v) * HX, (u + v) * HY - W.h[b * VN + a] * HZ);
+          }
+          c.closePath();
+          c.fill();
+        }
+    }
+  }
   // Is there nothing but land on the screen, however high it is?
   function allLand() {
     for (const a of [-1, 1])
@@ -4168,7 +4263,7 @@
         // The first time a rough piece will do. It is made well for the next picture.
         if (!p || (!first && (p.stale || p.style !== style))) {
           if (first) J.rough = true;
-          for (const _ of build(W, r, id, want, first)) yield _;
+          while (!(yield* build(W, r, id, want, first)));
         } else if (p.stale || p.style !== style) J.rough = true;
         lend(() => drawPiece(c, { id }));
         yield;
@@ -4185,6 +4280,7 @@
     }
   }
   function tendFar(W) {
+    if (job && !wide) return; // what is on the screen comes first
     const mine = far.img && far.W === W && far.r === vw.r;
     if (farJob && (farJob.W !== W || farJob.r !== vw.r || farJob.style !== style)) farJob = null;
     if (!farJob) {
@@ -4297,6 +4393,10 @@
       tendShade();
     }
     if (country && !GT.heat) tendFar(W);
+    // Plain ground first, or a piece that is not painted yet would let the picture before it show through.
+    ctx.setTransform(vw.dpr, 0, 0, vw.dpr, 0, 0);
+    ctx.fillStyle = css({ [SURF.BARE]: pal.bare, [SURF.DEEP]: pal.deep }[GT.BIOMES[W.biome].native] || pal.rough);
+    ctx.fillRect(0, 0, vw.w, vw.h);
     if (!country && !allLand()) backdrop();
     const k = vw.z * vw.dpr,
       c = ctx,
@@ -4333,6 +4433,7 @@
       page();
       return;
     }
+    roughOut(W);
     drawGround(k, tx, ty);
     world();
     seen.forEach((q, i) => {
@@ -4352,6 +4453,7 @@
       world();
     }
     drawGhost(W);
+    keepClear(dt);
     const shade = gather(W);
     c.fillStyle = `rgba(18,34,78,${Math.min(0.34, sky.shade * 1.05).toFixed(3)})`;
     c.fill(shade);
@@ -4374,16 +4476,13 @@
     for (const q of things) {
       if (q.type !== 1 && (q.x < x0 || q.x > x1 || q.y < y0 || q.y > (q.o > OBJ.REEDS ? y1 + 110 : y1))) continue;
       if (q.type === 1 && (q.x < x0 - 700 || q.x > x1 + 700 || q.y < y0 - 760 || q.y > y1 + 260)) continue;
-      while (j < live.length && live[j].d < q.d) {
-        const a = live[j++];
-        a.draw(a);
-      }
+      while (j < live.length && live[j].d < q.d) drawLive(live[j++]);
+      const solid = solidity(q);
+      if (solid < 1) ctx.globalAlpha = solid;
       drawThing(q, sway);
+      if (solid < 1) ctx.globalAlpha = 1;
     }
-    while (j < live.length) {
-      const a = live[j++];
-      a.draw(a);
-    }
+    while (j < live.length) drawLive(live[j++]);
     drawTrails();
     drawEffects(dt);
     if (vw.z >= 0.3) cloudShadows();

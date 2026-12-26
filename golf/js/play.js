@@ -219,7 +219,7 @@
     },
     // Leave without any ceremony. finish() is the way out that keeps the card.
     stop() {
-      if (!play.on || G.keep) return; const g = G; play.on = false; cancelAnimationFrame(raf); GT.lock = Math.max(0, GT.lock - 1); GT.follow = null;
+      if (!play.on || G.keep) return; const g = G; play.on = false; GT.clearView = null; cancelAnimationFrame(raf); GT.lock = Math.max(0, GT.lock - 1); GT.follow = null;
       GT.extras = GT.extras.filter(p => p !== g.me); GT.extraBalls = GT.extraBalls.filter(b => b !== g.ball); GT.hooks.ground = GT.hooks.ground.filter(f => f !== drawGround); GT.hooks.top = GT.hooks.top.filter(f => f !== drawTop);
       box.classList.remove('on'); $('.pl-card').hidden = true; document.body.classList.remove('playing'); fingers.clear(); drag = null; G = null;
       if (GT.view && g.view.z && g.W === GT.W) { turnTo(g.view.r); GT.look(g.view.x, g.view.y, g.view.z, 0); } strip(null); if (g.rules && g.rules.leave) g.rules.leave(); GT.emit('play', { on: false });
@@ -500,7 +500,7 @@
   const PAPER = '#ffffff', INK = '#1c2b33', CORAL = '#ff5a4f', SUN = '#ffd23f';
   function drawGround(ctx) {
     if (!G || !G.line || G.phase === 'card' || G.phase === 'sheet' || G.phase === 'intro') return; const P = G.P; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
-    if (G.line.putt || GT.dist(P.x, P.y, P.hole.pin.x, P.hole.pin.y) < 5) slopes(ctx); if (G.phase !== 'fly' && G.phase !== 'rest' && G.phase !== 'foe') { if (G.line.putt) roll(ctx); else ring(ctx); } ctx.restore();
+    if (G.line.putt || GT.dist(P.x, P.y, P.hole.pin.x, P.hole.pin.y) < 5) slopes(ctx); if (G.phase !== 'fly' && G.phase !== 'rest' && G.phase !== 'foe') { if (!G.line.putt) ring(ctx); } ctx.restore();
   }
   // Little arrows on the green that run downhill. The steeper, the longer and warmer.
   function slopes(ctx) {
@@ -532,7 +532,7 @@
     circle(ctx, L.to.x, L.to.y, 0.1 + 0.05 / GT.view.z); ctx.fillStyle = INK; ctx.fill(); circle(ctx, L.to.x, L.to.y, 0.07 + 0.03 / GT.view.z); ctx.fillStyle = SUN; ctx.fill();
   }
   function drawTop(ctx) {
-    if (!G || !G.line) return; const P = G.P, aimed = G.phase === 'aim' || G.phase === 'up' || G.phase === 'down'; if (!aimed) return; ctx.save(); const L = G.line;
+    if (!G || !G.line) return; const P = G.P, aimed = G.phase === 'aim' || G.phase === 'up' || G.phase === 'down'; if (G.line.putt && (aimed || G.phase === 'fly' || G.phase === 'rest')) { ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; if (aimed) roll(ctx); plain(ctx); ctx.restore(); } if (!aimed) return; ctx.save(); const L = G.line;
     if (!L.putt) { dots(ctx, spaced(L.path.slice(0, (L.land + 1) * 3), 11, true).map(p => Object.assign(p, { a: G.phase === 'aim' ? 0.95 : 0.5 })), 1.9, PAPER); const t = flat(L.to.x, L.to.y); if (G.phase === 'aim') bubble(ctx, t.x, t.y - 26 - L.ring * 16 * GT.view.z, length(L.dist), L.res === 'water' || L.blocked ? CORAL : INK); }
     else if (GT.dist(L.to.x, L.to.y, P.hole.pin.x, P.hole.pin.y) > 0.25 && G.phase === 'aim') { const t = flat(L.to.x, L.to.y); bubble(ctx, t.x, t.y - 26, short(L.dist), INK); } ctx.restore();
   }
@@ -563,6 +563,22 @@
     if (G.phase !== 'aim') { const a = at(GT.clamp(pos, LATE, TOP)), mx = x + Math.cos(a) * r, my = y + Math.sin(a) * r; c.fillStyle = INK; c.beginPath(); c.arc(mx, my, 11.5, 0, TAU); c.fill(); c.fillStyle = press ? CORAL : PAPER; c.beginPath(); c.arc(mx, my, 8.5, 0, TAU); c.fill(); c.fillStyle = PAPER; c.beginPath(); c.arc(mx, my, 3, 0, TAU); c.fill(); }
   }
 
+  /* ---------- nothing in the way ---------- */
+  // What has to be seen just now. The picture turns trees, buildings and people see-through where they cover it (render.js), and your own golfer whenever you putt.
+  function inSight() {
+    const L = G.line, P = G.P, B = G.ball, on = L && P && ['aim', 'up', 'down', 'fly', 'rest'].includes(G.phase); G.me.sheer = on && L.putt ? 0.3 : undefined; G.me.solid = !on || !L.putt; if (!on) return null;
+    const pin = P.hole.pin, L_ = [{ x: B.x, y: B.y }]; if (G.phase === 'aim' || G.phase === 'up' || G.phase === 'down') L_.push({ x: G.to.x, y: G.to.y });
+    if (GT.dist(B.x, B.y, pin.x, pin.y) < 5) L_.push({ x: pin.x, y: pin.y });
+    if (L.putt) { const p = G.phase === 'fly' || G.phase === 'rest' ? G.q.pts : L.path, n = p.length / 3, by = Math.max(1, n / 14); for (let k = 0; k < n; k += by) { const a = Math.floor(k) * 3; L_.push({ x: p[a], y: p[a + 1] }); } }
+    return L_;
+  }
+  // Over a putt the ball and the hole are drawn once more on top of everything.
+  function plain(ctx) {
+    const z = GT.view.z, pin = flat(G.P.hole.pin.x, G.P.hole.pin.y), b = flat(G.ball.x, G.ball.y, G.ball.h), r = Math.max(2.1 * z, 1.7), gone = G.phase === 'rest' && G.q && G.q.res === 'holed';
+    ctx.fillStyle = '#10231a'; ctx.beginPath(); ctx.ellipse(pin.x, pin.y, 3.2 * z, 1.7 * z, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.2; ctx.stroke();
+    if (gone) return; ctx.fillStyle = PAPER; ctx.beginPath(); ctx.arc(b.x, b.y - r * 0.8, r, 0, TAU); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.stroke();
+  }
+
   /* ---------- every frame ---------- */
   function frame(t) {
     if (!play.on) return; raf = requestAnimationFrame(frame); const dt = Math.min(0.1, (t - (G.last || t)) / 1000); G.last = t; G.t += dt; const held = !$('.pl-card').hidden && $('.pl-card').classList.contains('over');
@@ -572,7 +588,7 @@
       else if (G.phase === 'fly' && !held) { G.me.t += dt; if (G.me.pose === 'swing' && G.me.t > 0.9) { G.me.pose = 'look'; G.me.t = 0; } fly(dt); if (G && G.phase === 'fly') chase(dt); }
       else if (G.phase === 'aim') { G.me.t += dt; dragging(dt); } else G.me.t += dt; if (G && G.phase === 'foe' && !held) G.rules.frame(dt);
       if (G && G.then && !held) { G.wait -= dt * 1000 * (G.hurry ? 5 : 1); if (G.wait <= 0) { const f = G.then; G.then = null; G.hurry = false; f(); } }
-      if (G) meter(t);
+      GT.clearView = G ? inSight() : null; if (G) meter(t);
     } catch (e) { console.error(e); play.stop(); }                                    // never leave the club frozen because of a mistake here
   }
 })();

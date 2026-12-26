@@ -72,6 +72,7 @@ h1 { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 16px; f
 #word { position: absolute; left: 0; top: 0; font: 22px/1 var(--big); text-shadow: 0 2px 0 var(--deep); white-space: nowrap; opacity: 0; } #word.on { animation: word .8s both; } @keyframes word { 0% { opacity: 1; translate: -50% 0; } 70% { opacity: 1; } 100% { opacity: 0; translate: -50% -34px; } }
 #tip { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: calc(100% - 24px); padding: 11px 18px; border-radius: 16px; background: var(--cream); color: var(--ink); font-weight: 800; font-size: 17px; line-height: 1.25; text-align: center; } #tip:empty { display: none; }
 
+@media (max-height: 700px) { .card { padding: 14px 16px; gap: 8px; font-size: 15px; } .card h2 { font-size: 26px; } .steps { gap: 7px; } .steps div { grid-template-columns: 54px 1fr; line-height: 1.25; } .steps svg { width: 54px; } }
 @media (max-height: 640px) and (orientation: portrait) { .who p { min-height: 0; } #pick button, #pick img { height: 48px; } .panel { gap: 8px; padding-top: 10px; } .panel h2 { font-size: 24px; } .main { min-height: 50px; } }
 @media (orientation: landscape) {
   #home .panel, #end .panel { left: auto; top: 0; width: min(400px, 52vw); border-radius: 26px 0 0 26px; overflow: auto; align-content: center; } #home .round { right: calc(min(400px, 52vw) + 12px); }

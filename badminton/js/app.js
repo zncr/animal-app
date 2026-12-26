@@ -7,6 +7,7 @@
   const kept = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
   const me = { animal: 'fox', pick: 0, trophies: [[], [], []], cup: null, match: null, quiet: false, learnt: {}, ...kept };
   if (!BM.ANIMALS[me.animal]) me.animal = 'fox';
+  if (me.controls !== 2) { me.controls = 2; me.learnt = {}; } // hitting changed from taps to swipes, so show the tips again
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {} };
   const open = c => c === 0 || me.trophies[c - 1].length > 0;
 
@@ -72,7 +73,7 @@
     const mine = e.who === 0;
     if (e.type === 'hit') {
       snd.hit(e.kind, e.q); show.contact(e); if (e.kind === 'smash') { freeze = 0.07; show.arena.cheer = Math.max(show.arena.cheer, 0.3); }
-      if (mine && e.kind === 'serve') learn('serve'); else if (mine) { learn('hit'); if (e.kind === 'smash') { learn('smash'); word(`${e.kmh} km/h`, true); } else word(e.word, e.q > 0.9); }
+      if (mine && e.kind === 'serve') learn('serve'); else if (mine) { learn('hit'); if (e.to) show.showAim(Math.max(-2.59, Math.min(2.59, e.to.x)), Math.max(-6.7, e.to.z)); if (e.kind === 'drop' || e.kind === 'net') learn('drop'); if (e.kind === 'smash') { learn('smash'); word(`${e.kmh} km/h`, true); } else word(e.word, e.q > 0.9); }
     } else if (e.type === 'miss') { snd.whoosh(); if (mine) word('Too early', false); }
     else if (e.type === 'jump') { snd.jump(); if (mine) learn('jump'); }
     else if (e.type === 'net') { snd.net(); show.netHit = show.time; }
@@ -88,13 +89,15 @@
   /* Short prompts until each thing has been done a few times. */
   const tips = () => {
     const m = match, you = m.players[0], k = m.mark, el = $('tip'); let say = '';
-    if (m.state === 'serve' && m.server === 0 && m.ready) say = knows('serve', 3) ? m.time - m.since > 2.5 ? 'Your serve' : '' : 'Tap the far side of the court to serve';
+    if (show.time < nudge) say = 'Swipe to hit. No need to aim';
+    else if (m.state === 'serve' && m.server === 0 && m.ready) say = knows('serve', 3) ? m.time - m.since > 2.5 ? 'Swipe to serve' : '' : 'Swipe up to serve';
     else if (m.state === 'rally' && k && m.shuttle.last === 1) {
-      const there = Math.hypot(you.x - k.x, you.z - k.z) < 0.6, left = k.at - m.time;
+      const there = Math.hypot(you.x - k.x, you.z - k.z) < 0.6, left = k.at - m.time, high = k.t > 0.9 && k.y > 1.9;
       if (k.out && m.level.d < 0.5) say = 'Going out: leave it!';
       else if (!knows('run', 4) && !there) say = 'Tap the yellow ring to run there';
-      else if (!knows('hit', 5) && there) say = left < 0.25 ? 'Now! Tap the far side' : 'When the ring closes, tap the far side';
-      else if (knows('hit', 5) && !knows('smash', 2) && k.t > 0.9 && k.y > 1.9) say = 'Swipe up to jump, then tap for a smash';
+      else if (!knows('hit', 5) && there) say = left < 0.25 ? 'Now! Swipe' : 'When the ring closes, swipe to hit';
+      else if (knows('hit', 5) && !knows('smash', 3) && high) say = 'Swipe up just before the ring closes to smash';
+      else if (knows('smash', 3) && !knows('drop', 2) && Math.abs(m.players[1].z) > 3.6) say = 'Swipe down for a soft drop at the net';
     }
     if (el.textContent !== say) el.textContent = say;
   };
@@ -124,10 +127,12 @@
   const hush = () => { me.quiet = !me.quiet; snd.on = !me.quiet; save(); $('quiet').setAttribute('aria-pressed', me.quiet); };
   const court = inner => `<svg viewBox="0 0 74 84" aria-hidden="true"><rect width="74" height="84" fill="#dd5c3f"/><path d="M21 8h32l9 68H12z" fill="#1b8a5f" stroke="#fff" stroke-width="2"/><path d="M14 38h46" stroke="#fff" stroke-width="4"/>${inner}</svg>`;
   const finger = (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="4.5" fill="#fff"/>`, ring = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="10" ry="6" fill="#ffd23f"/>`;
+  const arrow = d => `<path d="${d}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
   const how = then => card('How to play', `<div class="steps">
     <div>${court(ring(48, 60) + finger(48, 58))}<p><b>Tap your side</b> to run there. The yellow ring shows where to meet the shuttle.</p></div>
-    <div>${court(ring(37, 62) + finger(28, 20))}<p><b>Tap the far side</b> as the ring closes to hit it there. Near the net is a drop, the back is a high clear.</p></div>
-    <div>${court(ring(37, 66) + '<path d="M37 64V44m-8 8l8-9 8 9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>')}<p><b>Swipe up</b> to jump, then tap the far side in the air to smash.</p></div></div>
+    <div>${court(ring(37, 62) + arrow('M20 62h34m-9-8l9 8-9 8'))}<p><b>Swipe</b> as the ring closes to hit it. The game picks the spot, so there is no need to aim. Lean left or right to choose a side.</p></div>
+    <div>${court(ring(37, 68) + arrow('M37 66V44m-8 8l8-9 8 9'))}<p><b>Swipe up</b> just before the ring closes to jump and smash.</p></div>
+    <div>${court(ring(37, 50) + arrow('M37 48v22m-8-8l8 9 8-9'))}<p><b>Swipe down</b> for a soft drop, just over the net.</p></div></div>
     <p style="margin-top:12px">After each shot, run back to the middle. Win three matches, first to ${BM.TO} points, to take the cup. Lose one and you play it again.</p>`, [['Got it', then]]);
 
   /* --- fingers --- */
@@ -137,10 +142,14 @@
     if (k && m.shuttle.last === 1 && Math.hypot(k.x - x, k.z - z) < 1.15) to = k; // a thumb is wide, so near the ring is on it
     if (m.move(m.players[0], to.x, to.z)) { show.showGoal(m.players[0].tx, m.players[0].tz); if (to === k && show.ran !== m.shot) { show.ran = m.shot; learn('run'); } }
   };
+  let nudge = 0;
+  const swing = (dx, dy) => { const { way, lean } = BM.swipeWay(dx, dy); match.swing(match.players[0], way, lean); };
   const taps = {
-    tap(px, py) { snd.wake(); if (!running) return; const p = match.players[0]; before = { tx: p.tx, tz: p.tz }; const { x, z } = show.floorAt(px, py); if (z > YOUR_SIDE) run(x, z); else if (match.hit(match.players[0], x, z) || match.shuttle.last === 1) show.showAim(Math.max(-2.59, Math.min(2.59, x)), Math.max(-6.7, Math.min(-0.7, z))); },
-    drag(px, py) { if (!running) return; const { x, z } = show.floorAt(px, py); if (z > YOUR_SIDE) run(x, z); },
-    jump(undo) { snd.wake(); if (!running) return; const p = match.players[0]; if (undo && before) { Object.assign(p, before); p.wait = null; } match.jump(p); },
+    tap(px, py) {
+      snd.wake(); if (!running) return; const p = match.players[0], { x, z } = show.floorAt(px, py); before = { tx: p.tx, tz: p.tz };
+      if (z > YOUR_SIDE) run(x, z); else nudge = show.time + 1.6; // taps on the far side do nothing, so say what does
+    },
+    swipe(dx, dy, undo) { snd.wake(); if (!running) return; if (undo && before) Object.assign(match.players[0], before); swing(dx, dy); },
   };
 
   /* --- the loop --- */
@@ -171,7 +180,7 @@
     $('how').onclick = () => how(() => {}); $('quiet').onclick = () => { hush(); snd.wake(); snd.tick(); }; $('pause').onclick = pause;
     $('drawBack').onclick = home; $('play').onclick = () => { snd.wake(); play(); }; $('eHome').onclick = home;
     addEventListener('resize', fit); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); document.addEventListener('gesturestart', e => e.preventDefault());
-    addEventListener('keydown', e => { if (e.key === 'Escape') pause(); if ((e.key === ' ' || e.key === 'ArrowUp') && running) { e.preventDefault(); taps.jump(); } });
+    addEventListener('keydown', e => { if (e.key === 'Escape') pause(); const d = { ' ': [0, -1], ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (d && running && !e.repeat) { e.preventDefault(); snd.wake(); swing(...d); } });
     home(); last = performance.now(); requestAnimationFrame(loop); $('loading').classList.add('gone');
     if (document.fonts?.load) Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.ready]).then(() => { BM.lettering(); fit(); }).catch(() => {});
   };

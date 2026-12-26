@@ -27,7 +27,7 @@ globalThis.BM = globalThis.BM || {};
     panda: { name: 'Panda', line: 'Hits hard and places it well, but takes a while to get there.', speed: 0.42, power: 0.88, jump: 0.45, control: 0.8, reach: 1.34 },
     kangaroo: { name: 'Kangaroo', line: 'The highest jump in the hall, for the steepest smashes.', speed: 0.6, power: 0.65, jump: 1, control: 0.4, reach: 1.32 },
     cheetah: { name: 'Cheetah', line: 'Reaches almost everything. Lighter shots.', speed: 1, power: 0.45, jump: 0.6, control: 0.5, reach: 1.3 },
-    penguin: { name: 'Penguin', line: 'Drops the shuttle exactly where you point.', speed: 0.62, power: 0.45, jump: 0.45, control: 1, reach: 1.28 },
+    penguin: { name: 'Penguin', line: 'The most accurate of all: its shots find the lines.', speed: 0.62, power: 0.45, jump: 0.45, control: 1, reach: 1.28 },
     elephant: { name: 'Elephant', line: 'Slow feet, a very long reach and the hardest smash.', speed: 0.32, power: 1, jump: 0.2, control: 0.6, reach: 1.5 },
     flamingo: { name: 'Flamingo', line: 'Long legs and a long wing: gets a racket to wide shots.', speed: 0.55, power: 0.5, jump: 0.5, control: 0.65, reach: 1.45 },
     frog: { name: 'Frog', line: 'Quick and springy, but a little wild.', speed: 0.8, power: 0.55, jump: 0.9, control: 0.3, reach: 1.28 },
@@ -39,8 +39,8 @@ globalThis.BM = globalThis.BM || {};
    * misjudges a shot (blur), how often it misses or plays a loose shot, how cleanly it hits (touch),
    * how much it looks for the open court (seek), how often it smashes, and how hard. */
   const LADDER = {
-    pace: [0.6, 0.68, 0.76], react: [0.5, 0.38, 0.29], speed: [0.72, 0.84, 0.93], blur: [0.38, 0.22, 0.13], miss: [0.09, 0.05, 0.025],
-    loose: [0.09, 0.07, 0.05], touch: [0.55, 0.7, 0.82], seek: [0, 0.32, 0.65], smash: [0.05, 0.2, 0.42], power: [0.5, 0.64, 0.84],
+    pace: [0.6, 0.68, 0.76], react: [0.5, 0.37, 0.27], speed: [0.72, 0.85, 0.95], blur: [0.38, 0.22, 0.13], miss: [0.09, 0.05, 0.025],
+    loose: [0.09, 0.07, 0.05], touch: [0.55, 0.7, 0.82], seek: [0, 0.35, 0.72], smash: [0.05, 0.22, 0.46], power: [0.5, 0.66, 0.88],
     lunge: [0.42, 0.36, 0.31], early: [0.55, 0.46, 0.4],
   };
   BM.level = d => {

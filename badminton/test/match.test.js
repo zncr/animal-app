@@ -4,23 +4,36 @@ const fed = (opts = {}) => { // a match with a high shuttle on its way to you
   const m = new BM.Match({ seed: 1, ...opts }), from = { x: 0, y: 1, z: -4 }; m.state = 'rally'; m.hits = 3; m.launch(m.players[1], from, BM.loft(from, { x: 1, z: 5 }, 60), 'lift', 1, ''); m.events.length = 0; return m;
 };
 
-test('you serve by tapping the far side, and only on your serve', () => {
-  const m = new BM.Match({ seed: 1, server: 1 }); assert.ok(!m.hit(m.players[0], 0, -4)); const mine = new BM.Match({ seed: 1 }); assert.ok(mine.hit(mine.players[0], -1, -5)); assert.equal(mine.state, 'rally'); assert.equal(mine.shuttle.last, 0);
+const swipeAt = (early, way, lean, opts) => { // run to the ring, then swipe that long before it closes
+  const m = fed(opts), you = m.players[0]; m.move(you, m.mark.x, m.mark.z); run(m, 5, () => m.time >= m.mark.at - early); assert.ok(m.swing(you, way, lean)); run(m, 1, () => m.shuttle.last === 0); return m.events.find(e => e.type === 'hit' && e.who === 0) || m;
+};
+
+test('any swipe serves into the right box, and only on your serve', () => {
+  const theirs = new BM.Match({ seed: 1, server: 1 }); assert.ok(!theirs.swing(theirs.players[0], 'up'));
+  for (const way of ['up', 'down', 'side']) for (const score of [[0, 0], [1, 0]]) for (let seed = 0; seed < 12; seed++) { const m = new BM.Match({ seed, score }); assert.ok(m.swing(m.players[0], way)); assert.equal(m.shuttle.last, 0); const { end, net } = m.shuttle.path; assert.ok(!net && BM.isIn(end.x, end.z, 1, m.box), `${way} ${end.x},${end.z}`); }
 });
 
-test('run to the ring, tap as it closes, and the shuttle goes back', () => {
-  const m = fed(), you = m.players[0]; m.move(you, m.mark.x, m.mark.z); run(m, 5, () => m.time >= m.mark.at); assert.ok(m.hit(you, -2, -6)); const e = m.events.find(e => e.type === 'hit');
-  assert.equal(e.who, 0); assert.equal(e.word, 'Perfect'); assert.equal(e.kind, 'clear'); assert.ok(m.shuttle.path.end.z < -4);
+test('a swipe as the ring closes hits, with nothing to aim', () => {
+  for (let seed = 0; seed < 20; seed++) { const e = swipeAt(0, 'side', 0, { seed }); assert.equal(e.word, 'Perfect'); assert.ok(Math.abs(e.to.x) < 2.59 && e.to.z < 0 && e.to.z > -6.7, `${e.to.x},${e.to.z}`); }
 });
 
-test('the same tap in the air is a smash', () => {
-  const m = fed(), you = m.players[0]; m.move(you, m.mark.x, m.mark.z); run(m, 5, () => m.time >= m.mark.at - 0.25); assert.ok(m.jump(you)); run(m, 0.2); m.hit(you, -2, -5); run(m, 0.3, () => m.shuttle.last === 0);
-  const e = m.events.find(e => e.type === 'hit'); assert.equal(e.kind, 'smash'); assert.ok(e.kmh > 100, `${e.kmh} km/h`);
+test('the shot goes into the open court, or to the side the swipe leaned', () => {
+  for (const x of [-1.5, 1.5]) { const m = fed(), you = m.players[0]; m.players[1].x = x; assert.equal(Math.sign(m.place(you, 'side', 0).x), -Math.sign(x)); for (const lean of [-1, 1]) assert.equal(Math.sign(m.place(you, 'side', lean).x), lean); }
+});
+
+test('swiping up smashes, just before the ring closes or right as it does; down is a drop', () => {
+  for (const early of [0.35, 0.25, 0.12, 0]) { const e = swipeAt(early, 'up', 0); assert.equal(e.kind, 'smash', `${early} s before`); assert.ok(e.kmh > 100, `${e.kmh} km/h`); }
+  assert.ok(swipeAt(0.28, 'up', 0).y > 2.4, 'jumps to meet it'); const drop = swipeAt(0, 'down', 0); assert.ok(drop.kind === 'drop' && drop.to.z > -2.6);
 });
 
 test('a little early waits for the shuttle; far too early misses', () => {
-  let m = fed(), you = m.players[0]; m.move(you, m.mark.x, m.mark.z); run(m, 5, () => m.time >= m.mark.at - 0.3); m.hit(you, 0, -6); run(m, 1, () => m.shuttle.last === 0); assert.equal(m.shuttle.last, 0);
-  m = fed(); you = m.players[0]; m.move(you, m.mark.x, m.mark.z); run(m, 0.2); m.hit(you, 0, -6); run(m, 0.8); assert.ok(m.events.some(e => e.type === 'miss' && e.who === 0));
+  assert.equal(swipeAt(0.3, 'side', 0).kind !== undefined, true);
+  const m = fed(), you = m.players[0]; m.move(you, m.mark.x, m.mark.z); run(m, 0.2); m.swing(you, 'side'); run(m, 0.8); assert.ok(m.events.some(e => e.type === 'miss' && e.who === 0));
+});
+
+test('swipes are told apart by direction', () => {
+  globalThis.document = undefined; require('../js/touch.js');
+  assert.deepEqual(BM.swipeWay(0, -40), { way: 'up', lean: 0 }); assert.deepEqual(BM.swipeWay(25, -40), { way: 'up', lean: 1 }); assert.deepEqual(BM.swipeWay(-40, 5), { way: 'side', lean: -1 }); assert.deepEqual(BM.swipeWay(3, 40), { way: 'down', lean: 0 });
 });
 
 test('the ring says when a shot is going out', () => {

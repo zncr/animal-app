@@ -4,9 +4,9 @@
   const BM = globalThis.BM;
   BM.ROUNDS = ['Quarter-final', 'Semi-final', 'Final'];
   BM.CUPS = [
-    { id: 'bronze', name: 'Bronze Cup', from: 0, to: 0.36 },
-    { id: 'silver', name: 'Silver Cup', from: 0.28, to: 0.66 },
-    { id: 'gold', name: 'Gold Cup', from: 0.56, to: 1 },
+    { id: 'bronze', name: 'Bronze Cup', from: 0, to: 0.4 },
+    { id: 'silver', name: 'Silver Cup', from: 0.32, to: 0.72 },
+    { id: 'gold', name: 'Gold Cup', from: 0.62, to: 1 },
   ];
   BM.difficulty = (cup, round) => { const c = BM.CUPS[cup]; return c.from + (c.to - c.from) * round / 2; };
 

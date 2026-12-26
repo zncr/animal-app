@@ -11,7 +11,7 @@
       if (m.state === 'serve') {
         this.plan = null; this.seen = m.shot;
         if (m.server !== me.id) this.pause = 0.8 + r() * 0.5;
-        else if (m.ready && m.time - m.since > this.pause) { this.pause = 0.8 + r() * 0.5; m.hit(me, m.box * (0.5 + r() * 1.5), -me.side * (r() < 0.45 ? 2.5 : 5.9)); }
+        else if (m.ready && m.time - m.since > this.pause) { this.pause = 0.8 + r() * 0.5; m.serve(me, { x: m.box * (0.5 + r() * 1.5), z: -me.side * (r() < 0.45 ? 2.5 : 5.9) }); }
         return;
       }
       if (m.state !== 'rally') return;
@@ -46,8 +46,8 @@
       const far = m.stretch(me);
       if (far > 1.12) return;
       if (plan.whiff) { this.plan = null; me.swing = { at: m.time, miss: true, x: m.shuttle.x, y: m.shuttle.y, z: m.shuttle.z }; m.emit('miss', { who: me.id }); return; }
-      // A smash is hard to control, and now and then any shot gets away from it.
-      const rushed = m.shuttle.kind === 'smash' ? 0.25 : 0, loose = m.random() < level.loose + rushed * 0.5;
+      // A smash is hard to control, less so for a better player, and now and then any shot gets away from it.
+      const rushed = m.shuttle.kind === 'smash' ? 0.27 - 0.2 * level.d : 0, loose = m.random() < level.loose + rushed * 0.5;
       const q = Math.max(0.3, Math.min(1, level.touch - rushed + m.normal() * (1 - level.touch) * 0.5 - Math.max(0, far - 0.88) * 0.8));
       const aim = this.choose();
       if (loose) { aim.x *= 1.12; aim.z = -me.side * Math.min(C.halfLength + 0.15, Math.abs(aim.z) * 1.1); }

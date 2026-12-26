@@ -2,7 +2,7 @@
 {
   const BM = globalThis.BM, C = BM.COURT;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const SHOULDER = 1.1, SWEET = 0.88, JUMP_G = 9.81, RUN_UP = 24;
+  const SHOULDER = 1.1, SWEET = 0.88, SMASH = 1.85, JUMP_G = 9.81, RUN_UP = 24;
   BM.SHOULDER = SHOULDER;
 
   BM.Match = class {
@@ -71,19 +71,47 @@
       return Math.hypot(s.x - p.x, s.y - SHOULDER - p.y, s.z - p.z) / p.reach;
     }
 
-    /* A swing aimed at a spot. A little early is fine: the racket waits for the shuttle. */
-    hit(p, x, z) {
-      const aim = { x: clamp(x, -C.halfWidth, C.halfWidth), z: -p.side * clamp(-p.side * z, 0.7, C.halfLength) };
-      if (this.state === 'serve') { if (this.server === p.id && this.ready) { this.serve(p, aim); return true; } return false; }
+    /* A swipe: 'up', 'down' or 'side', leaning left (-1), right (1) or neither (0). Nobody has to aim: the
+     * spot is picked at the moment of contact. A little early is fine, as the racket waits for the shuttle. */
+    swing(p, way, lean = 0) {
+      if (this.state === 'serve') {
+        if (this.server !== p.id || !this.ready) return false;
+        const deep = way === 'up' || (way === 'side' && this.random() < 0.5);
+        this.serve(p, { x: this.box * (0.6 + this.random() * 1.5), z: -p.side * (deep ? 5.9 : 2.5) }); return true;
+      }
       if (this.state !== 'rally' || this.shuttle.last === p.id || p.tired > 0) return false;
-      p.wait = { aim, from: this.time, until: this.time + this.level.early };
+      p.wait = { way, lean, from: this.time, until: this.time + this.level.early };
+      if (way === 'up') this.planLeap(p);
       this.trySwing(p); return true;
     }
 
+    /* Swiping up jumps to meet the shuttle as high as possible, if it will be high enough to smash. */
+    planLeap(p) {
+      const { path, i } = this.shuttle, w = p.wait, rise = 0.85 * p.leap / JUMP_G, d = Math.hypot(p.tx - p.x, p.tz - p.z) || 1; let best = null;
+      for (let n = i + 6; n < path.pts.length && (n - i) * BM.STEP < this.level.early + 0.1; n++) {
+        const s = path.pts[n], t = (n - i) * BM.STEP, go = Math.min(1, p.speed * 0.8 * t / d), up = Math.min(t, rise), y = p.leap * up - JUMP_G * up * up / 2;
+        if (p.side * s.z < 0.1 || s.y < SMASH || s.y > SHOULDER + y + p.reach * 0.9) continue;
+        if (Math.hypot(s.x - p.x - (p.tx - p.x) * go, s.z - p.z - (p.tz - p.z) * go) < 0.75 && (!best || s.y > best.y)) best = { y: s.y, n, t };
+      }
+      if (best) { w.n = best.n; w.leapAt = this.time + Math.max(0, best.t - rise); w.until = this.time + best.t + 0.15; }
+      else if (this.stretch(p) <= 1 && this.shuttle.y > SMASH) this.jump(p);
+    }
+
+    /* Into the open court, or to the side the swipe leaned. Better control finds the lines. */
+    place(p, way, lean) {
+      const foe = this.players[1 - p.id], r = this.random, high = this.shuttle.y;
+      const side = lean || (Math.abs(foe.x) > 0.35 ? -Math.sign(foe.x) : r() < 0.5 ? -1 : 1), x = side * (1.2 + 0.7 * p.a.control + (r() - 0.5) * 0.5);
+      const depth = way === 'down' ? 1.25 + r() * 0.3 : way === 'up' && high > SMASH ? 4 + r() * 1.1 : Math.abs(foe.z) > 4.2 && high > 1.2 ? 3.6 : 5.8;
+      return { x, z: -p.side * depth };
+    }
+
     trySwing(p) {
-      const s = this.shuttle, far = this.stretch(p), early = this.time - p.wait.from, lunge = this.level.lunge;
+      const s = this.shuttle, w = p.wait, lunge = this.level.lunge;
+      if (w.leapAt && this.time >= w.leapAt) { w.leapAt = 0; this.jump(p); }
+      if (w.n && s.i < w.n) return;
+      const far = this.stretch(p), early = this.time - w.from - (w.n ? 0.25 : 0.05);
       if (far > 1 + lunge) {
-        if (this.time > p.wait.until) { p.wait = null; p.tired = 0.28; p.swing = { at: this.time, miss: true, x: p.x + p.side * 0.3, y: p.y + 1.9, z: p.z - p.side * 0.5 }; this.emit('miss', { who: p.id }); }
+        if (this.time > w.until) { p.wait = null; p.tired = 0.28; p.swing = { at: this.time, miss: true, x: p.x + p.side * 0.3, y: p.y + 1.9, z: p.z - p.side * 0.5 }; this.emit('miss', { who: p.id }); }
         return;
       }
       // Within a lunge: wait for a cleaner contact while the shuttle is still coming closer.
@@ -92,7 +120,7 @@
       let word = far <= SWEET ? 'Perfect' : far <= 1 ? 'Good' : 'Stretch';
       if (early > 0.1) { q -= Math.min(0.35, early * 0.8); word = q > 0.8 ? 'Good' : far > 1 ? 'Stretch' : 'Early'; }
       if (s.y < 0.4) { q -= 0.15; word = 'Late'; }
-      this.strike(p, p.wait.aim, clamp(q, 0.3, 1), word);
+      this.strike(p, this.place(p, w.way, w.lean), clamp(q, 0.3, 1), word, 1, w.way === 'up' && s.y > SMASH);
     }
 
     closing(p, far) {
@@ -103,29 +131,30 @@
     }
 
     /* The spot picks the shot: near the net is a drop, the middle is a flat drive, the back is a high
-     * clear. In the air, anything past the front is a smash. */
-    strike(p, aim, q, word = '', power = 1) {
-      const s = this.shuttle, a = p.a, deep = Math.abs(aim.z), up = p.y > 0.06 && s.y > 1.95;
+     * clear. A smash goes anywhere past the front. */
+    strike(p, aim, q, word = '', power = 1, smash = p.y > 0.06 && this.shuttle.y > 1.95) {
+      const s = this.shuttle, a = p.a, deep = Math.abs(aim.z);
       const from = { x: s.x, y: Math.max(0.12, s.y), z: p.side * Math.max(0.1, p.side * s.z) };
-      const spread = (0.1 + 0.62 * (1 - q)) * (1.55 - a.control), slip = Math.abs(this.normal()) * (1 - q) * 0.34 * (1.5 - a.control);
+      const spread = (0.1 + 0.62 * (1 - q)) * (1.55 - a.control) * (smash ? 1.7 : 1); // a smash is the riskier shot
+      const slip = Math.abs(this.normal()) * (1 - q) * 0.34 * (1.5 - a.control);
       const to = { x: aim.x + this.normal() * spread * 0.8, z: -p.side * Math.max(0.35, deep + this.normal() * spread) };
       let kind, v;
-      if (up && deep > 2.7) { kind = 'smash'; v = BM.attack(from, to, (40 + 30 * a.power) * power * (0.72 + 0.28 * q), 0.07 - slip * 0.5); }
+      if (smash && deep > 2.7) { kind = 'smash'; v = BM.attack(from, to, (40 + 30 * a.power) * power * (0.72 + 0.28 * q), 0.07 - slip * 0.5); }
       else if (deep < 2.9) { kind = from.y < 1.4 && Math.abs(from.z) < 3 ? 'net' : 'drop'; v = BM.attack(from, to, 22, 0.13 - slip); }
       else if (deep < 4.9) { kind = 'drive'; v = BM.attack(from, to, (20 + 9 * a.power) * power, 0.12 - slip); }
       else { kind = from.y < 1.4 ? 'lift' : 'clear'; v = BM.loft(from, to, from.y < 1.4 ? 58 : 47); }
-      this.launch(p, from, v, kind, q, word);
+      this.launch(p, from, v, kind, q, word, to);
     }
 
-    launch(p, from, v, kind, q, word) {
+    launch(p, from, v, kind, q, word, to = null) {
       const s = this.shuttle, foe = this.players[1 - p.id], kmh = Math.round(Math.hypot(v.x, v.y, v.z) * 3.6);
       s.path = BM.fly(from, v); s.i = 0; s.last = p.id; s.kind = kind; Object.assign(s, from);
       this.shot++; this.hits++; this.shotAt = this.time;
-      p.wait = null; foe.wait = null; p.tired = 0.2; p.idle = 0;
+      p.wait = null; foe.wait = null; p.tired = kind === 'smash' ? 0.42 : 0.2; p.idle = 0; // a smash takes a moment to recover from
       p.swing = { at: this.time, kind, ...from };
       if (kind === 'smash') this.stats.fastest[p.id] = Math.max(this.stats.fastest[p.id], kmh);
       this.mark = p.id ? this.meet(foe, 0.38 * this.level.pace + 0.05) : null;
-      this.emit('hit', { who: p.id, kind, q, word, kmh, x: from.x, y: from.y, z: from.z });
+      this.emit('hit', { who: p.id, kind, q, word, kmh, x: from.x, y: from.y, z: from.z, to });
     }
 
     /* Where and when a player should meet the shuttle: as high as they can comfortably reach and still

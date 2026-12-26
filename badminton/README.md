@@ -2,7 +2,7 @@
 
 A 3D badminton game for phones. Pick one of eight animals and win an eight-player knockout cup against the computer. No build step: open `index.html`, or serve this folder.
 
-**Controls.** Tap your half of the court to run there. Swipe to hit: there is nothing to aim, as the game sends the shuttle into the open court, or to the side the swipe leaned. Swipe up to jump and smash, sideways for a normal shot, down for a soft drop. A yellow ring shows where to meet the shuttle, and a white ring closes on it to show when. With a keyboard, the arrow keys are swipes.
+**Controls.** Tap your half of the court to run there; after each shot your animal runs back to the middle by itself, unless you tap somewhere else. Swipe to hit: there is nothing to aim, as the game sends the shuttle into the open court, or to the side the swipe leaned. Swipe up to jump and smash, sideways for a normal shot, down for a soft drop. A yellow ring shows where to meet the shuttle, and a white ring closes on it to show when. With a keyboard, the arrow keys are swipes.
 
 **Tournament.** Quarter-final, semi-final, final, each harder than the last. Matches are first to 11, two clear, 15 at the most. Lose and you play that match again. Winning the Bronze Cup opens Silver, and Silver opens Gold; each starts harder than the one before. Progress is saved in the browser after every point.
 

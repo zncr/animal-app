@@ -8,7 +8,7 @@ BM.thumb = (m, { slow = 0.45, sloppy = 0.09, smash = 0.4 } = {}) => {
   const you = m.players[0], r = m.random, pace = m.level.pace; let shot = -1, plan = null, wait = 0;
   return () => {
     if (m.state === 'serve') { plan = null; if (m.server === 0 && m.ready && (wait += BM.STEP) > 0.4) { wait = 0; m.swing(you, 'side'); } return; }
-    if (m.state !== 'rally' || m.shuttle.last !== 1) { if (m.shuttle.last === 0 && m.time - m.shotAt > 0.3 && !plan?.home) { plan = { home: true }; m.move(you, 0, 3.5); } return; }
+    if (m.state !== 'rally' || m.shuttle.last !== 1) return; // the game runs back to the middle for them
     if (m.shot !== shot && m.mark) { shot = m.shot; const up = r() < smash && m.mark.y > 1.9; plan = { mark: m.mark, go: m.time + slow * pace * (0.8 + r() * 0.5), swipe: m.mark.at - (up ? 0.25 : 0) + m.normal() * sloppy * pace, up }; }
     if (!plan || !plan.mark || plan.mark.out) return;
     if (!plan.went && m.time > plan.go) { plan.went = true; m.move(you, plan.mark.x, plan.mark.z); }

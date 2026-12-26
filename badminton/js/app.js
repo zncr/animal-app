@@ -133,7 +133,7 @@
     <div>${court(ring(37, 62) + arrow('M20 62h34m-9-8l9 8-9 8'))}<p><b>Swipe</b> as the ring closes to hit it. The game picks the spot, so there is no need to aim. Lean left or right to choose a side.</p></div>
     <div>${court(ring(37, 68) + arrow('M37 66V44m-8 8l8-9 8 9'))}<p><b>Swipe up</b> just before the ring closes to jump and smash.</p></div>
     <div>${court(ring(37, 50) + arrow('M37 48v22m-8-8l8 9 8-9'))}<p><b>Swipe down</b> for a soft drop, just over the net.</p></div></div>
-    <p style="margin-top:12px">After each shot, run back to the middle. Win three matches, first to ${BM.TO} points, to take the cup. Lose one and you play it again.</p>`, [['Got it', then]]);
+    <p style="margin-top:12px">After each shot your animal runs back to the middle by itself. Win three matches, first to ${BM.TO} points, to take the cup. Lose one and you play it again.</p>`, [['Got it', then]]);
 
   /* --- fingers --- */
   const YOUR_SIDE = 0.25; let before = null;
@@ -146,7 +146,7 @@
   const swing = (dx, dy) => { const { way, lean } = BM.swipeWay(dx, dy); match.swing(match.players[0], way, lean); };
   const taps = {
     tap(px, py) {
-      snd.wake(); if (!running) return; const p = match.players[0], { x, z } = show.floorAt(px, py); before = { tx: p.tx, tz: p.tz };
+      snd.wake(); if (!running) return; const p = match.players[0], { x, z } = show.floorAt(px, py); before = { tx: p.tx, tz: p.tz, chose: p.chose };
       if (z > YOUR_SIDE) run(x, z); else nudge = show.time + 1.6; // taps on the far side do nothing, so say what does
     },
     swipe(dx, dy, undo) { snd.wake(); if (!running) return; if (undo && before) Object.assign(match.players[0], before); swing(dx, dy); },

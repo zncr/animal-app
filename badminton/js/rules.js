@@ -44,7 +44,7 @@ globalThis.BM = globalThis.BM || {};
     lunge: [0.42, 0.36, 0.31], early: [0.55, 0.46, 0.4],
   };
   BM.level = d => {
-    const level = { d, recentre: d < 0.1 }, at = Math.max(0, Math.min(1, d)) * 2, i = Math.min(1, Math.floor(at));
+    const level = { d }, at = Math.max(0, Math.min(1, d)) * 2, i = Math.min(1, Math.floor(at));
     for (const k in LADDER) level[k] = LADDER[k][i] + (LADDER[k][i + 1] - LADDER[k][i]) * (at - i);
     return level;
   };

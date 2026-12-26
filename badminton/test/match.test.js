@@ -31,6 +31,12 @@ test('a little early waits for the shuttle; far too early misses', () => {
   const m = fed(), you = m.players[0]; m.move(you, m.mark.x, m.mark.z); run(m, 0.2); m.swing(you, 'side'); run(m, 0.8); assert.ok(m.events.some(e => e.type === 'miss' && e.who === 0));
 });
 
+test('after a shot you run back to the middle, at every level, unless you tap elsewhere', () => {
+  const hit = level => { const m = fed({ level }), you = m.players[0]; m.brain.tick = () => {}; m.move(you, m.mark.x, m.mark.z); run(m, 5, () => m.time >= m.mark.at); m.swing(you, 'side'); run(m, 1, () => m.shuttle.last === 0); assert.ok(Math.hypot(you.x, you.z - 3.5) > 1, 'starts away from it'); return m; };
+  for (const level of [0, 0.5, 1]) { const m = hit(level), you = m.players[0]; run(m, 1.2); assert.equal(m.state, 'rally'); assert.ok(Math.hypot(you.x, you.z - 3.5) < 0.15, `level ${level}: ${you.x},${you.z}`); }
+  const m = hit(0.5), you = m.players[0]; run(m, 0.3); m.move(you, -1.8, 5.5); run(m, 1.2); assert.equal(m.state, 'rally'); assert.ok(Math.hypot(you.x + 1.8, you.z - 5.5) < 0.15, `stays where you tapped: ${you.x},${you.z}`);
+});
+
 test('swipes are told apart by direction', () => {
   globalThis.document = undefined; require('../js/touch.js');
   assert.deepEqual(BM.swipeWay(0, -40), { way: 'up', lean: 0 }); assert.deepEqual(BM.swipeWay(25, -40), { way: 'up', lean: 1 }); assert.deepEqual(BM.swipeWay(-40, 5), { way: 'side', lean: -1 }); assert.deepEqual(BM.swipeWay(3, 40), { way: 'down', lean: 0 });

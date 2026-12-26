@@ -22,7 +22,7 @@
     player(id, animal) {
       const a = BM.ANIMALS[animal], side = id ? -1 : 1, slow = id ? this.level.speed : 1;
       return { id, side, animal, a, x: 0, y: 0, z: side * 3.4, vx: 0, vy: 0, vz: 0, tx: 0, tz: side * 3.4,
-        speed: (3.7 + 2 * a.speed) * slow, leap: Math.sqrt(2 * JUMP_G * (0.38 + 0.5 * a.jump)), reach: a.reach, tired: 0, swing: null, wait: null, idle: 0 };
+        speed: (3.7 + 2 * a.speed) * slow, leap: Math.sqrt(2 * JUMP_G * (0.38 + 0.5 * a.jump)), reach: a.reach, tired: 0, swing: null, wait: null, chose: false };
     }
 
     emit(type, data = {}) { this.events.push({ type, ...data }); }
@@ -51,7 +51,7 @@
 
     /* --- what a player can do --- */
     move(p, x, z) {
-      p.idle = 0;
+      p.chose = true;
       p.tx = clamp(x, -C.halfWidth - 0.7, C.halfWidth + 0.7); p.tz = p.side * clamp(p.side * z, 0.45, C.halfLength + 0.8);
       if (this.state === 'serve') {
         if (p.id === this.server) { p.tx = BM.serveX(p.side, this.score[p.id]) * 0.75; p.tz = p.side * 2.5; return false; }
@@ -150,7 +150,7 @@
       const s = this.shuttle, foe = this.players[1 - p.id], kmh = Math.round(Math.hypot(v.x, v.y, v.z) * 3.6);
       s.path = BM.fly(from, v); s.i = 0; s.last = p.id; s.kind = kind; Object.assign(s, from);
       this.shot++; this.hits++; this.shotAt = this.time;
-      p.wait = null; foe.wait = null; p.tired = kind === 'smash' ? 0.42 : 0.2; p.idle = 0; // a smash takes a moment to recover from
+      p.wait = null; foe.wait = null; p.tired = kind === 'smash' ? 0.42 : 0.2; p.chose = false; // a smash takes a moment to recover from
       p.swing = { at: this.time, kind, ...from };
       if (kind === 'smash') this.stats.fastest[p.id] = Math.max(this.stats.fastest[p.id], kmh);
       this.mark = p.id ? this.meet(foe, 0.38 * this.level.pace + 0.05) : null;
@@ -185,7 +185,8 @@
       if (this.state === 'over') { for (const p of this.players) this.run(p, dt); return; }
       this.brain.tick(dt);
       const you = this.players[0];
-      if (this.level.recentre && this.state === 'rally' && this.shuttle.last === 0) { you.idle += dt; if (you.idle > 0.35) { you.tx = 0; you.tz = 3.5; } }
+      // After your shot you run back to the middle by yourself, unless you have tapped somewhere else since.
+      if (this.state === 'rally' && this.shuttle.last === 0 && !you.chose && this.time - this.shotAt > 0.15) { you.tx = 0; you.tz = 3.5; }
       for (const p of this.players) { this.run(p, dt); if (p.wait && this.state === 'rally') this.trySwing(p); }
       const s = this.shuttle;
       if (this.state === 'serve') Object.assign(s, this.held(this.players[this.server]));

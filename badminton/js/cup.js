@@ -5,8 +5,8 @@
   BM.ROUNDS = ['Quarter-final', 'Semi-final', 'Final'];
   BM.CUPS = [
     { id: 'bronze', name: 'Bronze Cup', from: 0, to: 0.4 },
-    { id: 'silver', name: 'Silver Cup', from: 0.32, to: 0.72 },
-    { id: 'gold', name: 'Gold Cup', from: 0.62, to: 1 },
+    { id: 'silver', name: 'Silver Cup', from: 0.32, to: 0.68 },
+    { id: 'gold', name: 'Gold Cup', from: 0.58, to: 0.87 },
   ];
   /* Where each round is played. The first match is indoors, and the Gold final comes home to the hall. */
   const WHERE = [['hall', 'beach', 'snow'], ['jungle', 'snow', 'beach'], ['beach', 'jungle', 'hall']];

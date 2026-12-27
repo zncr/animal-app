@@ -63,13 +63,14 @@ const still = (opts = {}) => { const m = new BM.Match({ seed: 5, level: 0.5, ...
 const wait = (m, seconds) => { for (let i = 0; i < seconds / BM.STEP; i++) m.tick(BM.STEP); };
 test('a short point costs no stamina, a long one slows you down, and some animals last longer', () => {
   const after = (you, s) => { const m = still({ you }); wait(m, s); return m; };
-  assert.equal(after('fox', 3).players[0].energy, 1);
-  const m = after('fox', 16), p = m.players[0]; assert.ok(p.energy < 0.5, String(p.energy)); assert.ok(m.quick(p) < p.speed * 0.85 && m.quick(p) > p.speed * 0.5);
+  assert.equal(after('fox', 1.4).players[0].energy, 1); assert.ok(after('fox', 3).players[0].energy > 0.95);
+  const mid = after('fox', 8); assert.ok(mid.quick(mid.players[0]) < mid.players[0].speed * 0.8, 'eight seconds is long enough to feel it');
+  const m = after('fox', 16), p = m.players[0]; assert.ok(p.energy < 0.5, String(p.energy)); assert.ok(m.quick(p) < p.speed * 0.85 && m.quick(p) > p.speed * 0.45);
   assert.ok(after('cheetah', 12).players[0].energy < after('elephant', 12).players[0].energy - 0.2); for (const id in BM.ANIMALS) assert.ok(BM.ANIMALS[id].stamina > 0);
 });
 test('most stamina comes back after a point, but not all, and it is saved', () => {
   const m = still(), p = m.players[0]; p.energy = 0.2; Object.assign(m.shuttle, { x: 0, y: 0.03, z: 4 }); m.shuttle.path = BM.fly({ x: 0, y: 1, z: 4 }, { x: 0, y: 0, z: 0.1 }); m.hits = 4; m.land();
-  assert.equal(m.state, 'point'); const back = m.save(); wait(m, 1.2); assert.ok(p.energy > 0.7 && p.energy < 0.8, String(p.energy)); assert.ok(Math.abs(new BM.Match(back).players[0].energy - 0.76) < 1e-9);
+  assert.equal(m.state, 'point'); const back = m.save(); wait(m, 1.2); assert.ok(Math.abs(p.energy - 0.72) < 1e-9, String(p.energy)); assert.ok(Math.abs(new BM.Match(back).players[0].energy - 0.72) < 1e-9);
 });
 test('running past the barrier crashes into it, and stopping short does not', () => {
   const run = x => { const m = still(), p = m.players[0]; m.move(p, x, 3.4); let far = 0, dazed = 0; for (let i = 0; i < 180; i++) { m.tick(BM.STEP); far = Math.max(far, p.x); dazed = Math.max(dazed, p.stun); } return { m, p, far, dazed, bumps: m.events.filter(e => e.type === 'bump') }; };

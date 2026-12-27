@@ -5,7 +5,7 @@
   const SHOULDER = 1.1, SWEET = 0.88, SMASH = 1.85, JUMP_G = 9.81, RUN_UP = 24, BRAKE = 15, MOON = 7, METEOR = { wind: 0, drag: 0.72 };
   BM.SHOULDER = SHOULDER;
   // Stamina: a rally costs nothing at first and more the longer it goes on. Most of what is missing comes back after the point.
-  const FRESH = 3, WEARY = 5, DRAIN = 0.085, REST = 0.7, SLOWEST = 0.55, FINE = 0.75;
+  const FRESH = 1.5, WEARY = 3.5, DRAIN = 0.125, REST = 0.65, SLOWEST = 0.48, FINE = 0.9;
   // Barriers: how far a player's middle can go, and the speed at which a bump becomes a crash.
   const EDGE = { x: C.halfWidth + C.barrier - 0.3, z: C.halfLength + C.barrier - 0.3 }, CRASH = 2.6; BM.EDGE = EDGE;
 

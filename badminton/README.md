@@ -19,7 +19,7 @@ A 3D badminton game for phones. Pick one of eight animals and win an eight-playe
 
 Opponents use theirs too, except in the very first match.
 
-**Stamina.** After a few seconds a point starts to use up stamina, faster the longer it lasts. Below three quarters an animal runs slower, down to about half speed. Most of what is missing comes back after each point. Every animal has its own amount.
+**Stamina.** A point soon starts to use up stamina, faster the longer it lasts. Below nine tenths an animal runs slower, down to about half speed. Most of what is missing comes back after each point. Every animal has its own amount.
 
 **Barriers.** They stand a metre outside the court. A gentle bump costs a little stamina; a crash at speed costs more and leaves the player dazed. Tapping past a barrier runs into it, and opponents who are beaten by a wide shot often do. The numbers for both are at the top of `js/match.js`.
 

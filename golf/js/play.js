@@ -274,7 +274,7 @@
   function lineUp(fresh) {
     const P = G.P, W = G.W, from = { x: P.x, y: P.y }; G.phase = 'aim'; G.club = null; G.ball.x = P.x; G.ball.y = P.y; G.ball.h = GT.heightAt(W, P.x, P.y); G.ball.trail = []; G.then = null; G.wait = 0;
     G.set = kit(); const c = R.caddie(W, from, P.hole.pin, G.set.reach, P.hole); G.putting = c.putt; G.to = { x: c.x, y: c.y }; aim(); tally(); dress(); clearTimeout(sayTimer); if (fresh) quiet(); else sayTimer = setTimeout(quiet, 1300); view(fresh ? 0 : 700);
-    if (GT.surfAt(W, P.x, P.y) === SURF.SAND && fresh) sayLater('In the sand', GT.dist(P.x, P.y, P.hole.pin.x, P.hole.pin.y) < 6 ? 'The sand wedge is made for this.' : G.line.club >= 9 ? 'You are close to the edge. Only a high shot gets over it.' : 'Take one club more than usual.'); hint();
+    if (GT.surfAt(W, P.x, P.y) === SURF.SAND) sayLater('In the sand', GT.dist(P.x, P.y, P.hole.pin.x, P.hole.pin.y) < 6 ? 'The sand wedge is made for this.' : G.line.club >= 9 ? 'You are close to the edge. Only a high shot gets over it.' : 'Take one club more than usual.', fresh ? 300 : 1350); hint();
   }
   // Work out the shot for the present target.
   function aim() {
@@ -393,7 +393,7 @@
   /* ---------- words on the screen ---------- */
   function say(big, small) { put('.pl-say b', big); put('.pl-say span', small || ''); $('.pl-say').classList.add('on'); G.said = 'here'; clearTimeout(sayTimer); if (G.phase === 'aim') sayTimer = setTimeout(quiet, 2600); }
   function quiet() { if (box) $('.pl-say').classList.remove('on'); }
-  function sayLater(a, b) { setTimeout(() => { if (G && G.phase === 'aim') say(a, b); }, 300); }
+  function sayLater(a, b, ms) { const g = G, n = G.P.n; setTimeout(() => { if (G === g && G && G.phase === 'aim' && G.P.n === n) say(a, b); }, ms); }
   function hint() {
     const left = 3 - ((GT.settings && GT.settings.taught) || 0), L = G.line, el = $('.pl-hint'); let t = '';
     if (G.phase === 'aim') t = L.blocked === 'tree' ? (GT.tallWay(G.W, G.P.x, G.P.y, L.to.x, L.to.y, 0) ? 'That tree is too tall to hit over. Drag the ring to go round it.' : 'There is a tree in the way.') : L.blocked === 'lip' ? 'That would hit the edge of the bunker. Take a club that goes higher.' : L.blocked ? 'There is a building in the way.' : L.res === 'water' && !L.putt ? 'That would end up in the water.' : left > 0 ? (G.putting ? 'The dotted line shows how the ball will roll. Drag to adjust it.' : 'Drag the ring to aim, then tap the ball.') : '';

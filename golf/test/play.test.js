@@ -30,7 +30,7 @@ test('the two clicks decide where the ball goes', () => {
 });
 
 test('the club fits the distance and the lie', () => {
-  const { W, h } = flat(34); assert.ok(R.club(W, h.tee, 0, 30, 1) <= 1); assert.ok(R.club(W, h.tee, 0, 10, 1) >= 7); const i = GT.at(50, 72); W.s[i] = S.SAND; assert.ok(R.club(W, { x: 50.5, y: 72.5 }, 0, 20, 1) >= 9);
+  const { W, h } = flat(34); assert.ok(R.club(W, h.tee, 0, 30, 1) <= 1); assert.ok(R.club(W, h.tee, 0, 10, 1) >= 7); const i = GT.at(50, 72); W.s[i] = S.SAND; const long = R.club(W, { x: 50.5, y: 72.5 }, 0, 20, 1); assert.ok(long >= 4 && long <= 6, 'an iron from a fairway bunker'); assert.equal(R.club(W, { x: 50.5, y: 72.5 }, 0, 3, 1), 10);
   assert.ok(!R.allowed(0, S.FAIRWAY)); assert.ok(R.allowed(0, S.TEE)); assert.ok(!R.allowed(GT.PUTTER, S.SAND)); const L = R.lineUp(W, h.tee, { x: h.tee.x + 60, y: h.tee.y }, null, plain()); assert.ok(L.short); assert.equal(L.mark, 1);
 });
 

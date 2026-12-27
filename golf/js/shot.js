@@ -37,18 +37,28 @@
    * reach (how far this golfer hits, 1 is normal), wind {x, y} in miles an hour, cup (size of the hole), pin {x, y} or null, rnd (random numbers for trees),
    * out (from GT.outOf: squares that are out of bounds as well as land that is not owned).
    * Gives back pts (x, y, height above sea, thirty of them a second), time in seconds, end {x, y}, res ('ok', 'holed', 'water', 'out'),
-   * carry (squares flown before the first bounce), drop (where to play from next) and hit (what it struck on the way: 'tree', 'wall'). */
+   * carry (squares flown before the first bounce), drop (where to play from next) and hit (what it struck on the way: 'tree', 'wall', 'lip'). */
   // The fastest a ball can roll and still drop in: one that would stop eight feet past a hole in a normal green. The faster it comes, the nearer the middle it has to be.
   const DROP = Math.sqrt(2 * 0.9 * 8 / 30);
   const potted = (W, x, y) => !!GT.potAt && GT.potAt(W, x, y);      // a deep bunker with steep walls (hard.js): no way of hitting far out of it
+  /* Sand. Next to the green the sand wedge goes under the ball. From further out the ball is picked clean, and an iron loses about a tenth: one club more, as they say.
+   * Nobody takes a wood or a long iron there. The front edge of a bunker stands a yard high, so a ball close behind it needs a club that lifts it quickly. In a pot bunker only the wedges will do. */
+  const LIP = 0.1, LONGEST = 4;
+  GT.sandPow = (club, pot) => pot ? 0.58 : club >= 9 ? 0.92 : club >= 6 ? 0.9 : 0.87;
+  // Share of its distance a club keeps from where the ball lies.
+  GT.powAt = (W, x, y, club) => { const lie = GT.surfAt(W, x, y); return lie === SURF.SAND ? GT.sandPow(club, potted(W, x, y)) : T[lie].pow; };
+  // Does this club get the ball over the front edge, hit in this direction?
+  GT.overLip = function (W, x, y, dir, club, spare) { const up = Math.tan(GT.CLUBS[club].loft * RAD); for (let d = 0.02; d * up < LIP * (spare || 1); d += 0.02) { const u = x + Math.cos(dir) * d, v = y + Math.sin(dir) * d; if (!GT.inside(u, v) || GT.surfAt(W, u, v) !== SURF.SAND) return false; } return true; };
+  // The clubs a sensible golfer would take from a lie.
+  GT.clubFits = function (W, x, y, dir, club) { const lie = GT.surfAt(W, x, y); return lie === SURF.TEE || (lie === SURF.FAIRWAY && club > 0) || (lie === SURF.SAND ? club === WEDGE || (club >= (potted(W, x, y) ? 9 : LONGEST) && GT.overLip(W, x, y, dir, club, 1.15)) : lie === SURF.DEEP ? club >= 6 : club >= 3); };
   GT.shoot = function (W, o) {
     const club = GT.CLUBS[o.club], lie = T[GT.surfAt(W, o.x, o.y)], putt = club.loft === 0, wind = o.wind || { x: 0, y: 0 }, rnd = o.rnd || GT.R, pin = o.pin, cup = o.cup || 0.03;
-    let x = o.x, y = o.y, z = GT.heightAt(W, x, y), vx, vy, vz = 0, air = !putt, t = 0, frame = 0, carry = 0, hits = [], res = 'ok', safe = { x, y }, cut = 0, struck = -1, ax = 0, ay = 0, slow = 0, least = 0; const pace = GT.CUTS[W.cut === undefined ? 1 : W.cut].drag * (1 + 0.35 * (GT.healing ? GT.healing(W) : 0));      // greens full of fresh holes are slow
+    let x = o.x, y = o.y, z = GT.heightAt(W, x, y), vx, vy, vz = 0, air = !putt, t = 0, frame = 0, carry = 0, hits = [], res = 'ok', safe = { x, y }, cut = 0, struck = -1, ax = 0, ay = 0, slow = 0, least = 0, low = false; const pace = GT.CUTS[W.cut === undefined ? 1 : W.cut].drag * (1 + 0.35 * (GT.healing ? GT.healing(W) : 0));      // greens full of fresh holes are slow
     const cx = Math.cos(o.dir), cy = Math.sin(o.dir);
     if (putt) { const v = Math.sqrt(2 * T[SURF.GREEN].drag * club.carry * Math.max(0.002, o.power)); vx = cx * v; vy = cy * v; }
     else {
-      const sand = GT.surfAt(W, x, y) === SURF.SAND, pot = sand && potted(W, x, y), sandy = pot ? 0.58 : sand && o.club === WEDGE ? 0.92 : lie.pow, C = club.carry * (o.reach || 1) * Math.max(0.02, o.power) * sandy, A = GT.arc(o.club, C), T0 = A.time, push = GT.windPush(wind, cx, cy);
-      vx = cx * A.v; vy = cy * A.v; vz = A.up; slow = A.slow; least = A.least; const bend = (o.side || 0) * 0.32 * C / (T0 * T0); ax = -cy * bend + push.x; ay = cx * bend + push.y; cut = club.spin;
+      const sand = GT.surfAt(W, x, y) === SURF.SAND, pot = sand && potted(W, x, y), sandy = sand ? GT.sandPow(o.club, pot) : lie.pow, C = club.carry * (o.reach || 1) * Math.max(0.02, o.power) * sandy, A = GT.arc(o.club, C), T0 = A.time, push = GT.windPush(wind, cx, cy);
+      vx = cx * A.v; vy = cy * A.v; vz = A.up; slow = A.slow; least = A.least; const bend = (o.side || 0) * 0.32 * C / (T0 * T0); ax = -cy * bend + push.x; ay = cx * bend + push.y; cut = club.spin; low = sand && !pot && !GT.overLip(W, x, y, o.dir, o.club);
     }
     const pts = [x, y, z]; let bounces = 0;
     for (; t < 14; t += DT) {
@@ -57,6 +67,7 @@
         if (!GT.inside(x, y)) { res = 'out'; break; }
         const i = GT.at(x, y), gr = GT.heightAt(W, x, y), ob = W.o[i];
         if (ob && i !== struck && t > 0.05) { const O = GT.OBJECTS[ob]; if (z - gr < O.tall && GT.dist(x, y, (x | 0) + 0.5, (y | 0) + 0.5) < O.wide) { struck = i; if (rnd() < (O.of ? 0.96 : 0.72)) { hits.push('tree'); const back = O.of ? -0.6 : 1; vx *= back * (0.12 + rnd() * 0.16); vy *= back * (0.12 + rnd() * 0.16); vz = Math.min(vz, 0) * 0.3; } else { vx *= 0.8; vy *= 0.8; } } }
+        if (low && W.s[i] !== SURF.SAND) { low = false; hits.push('lip'); vx *= 0.15; vy *= 0.15; vz = Math.min(vz, 1.2); z = Math.min(z, gr + LIP); }      // into the front edge: it pops up and drops just outside
         const top = W.b[i] ? roof(W, i) : 0;
         if (top && z - gr < top && z - vz * DT - gr >= top - 0.02) { if (!hits.includes('wall')) hits.push('wall'); z = gr + top; vz = vz < -1.2 ? -vz * 0.4 : 0; const n = Math.hypot(vx, vy) || 1, k = Math.max(1.5, n * 0.7) / n; vx *= k; vy *= k; }      // on the roof: it bounces and runs off the edge
         else if (top && z - gr < top) { hits.push('wall'); x -= vx * DT * 2; y -= vy * DT * 2; vx *= -0.3; vy *= -0.3; vz *= 0.4; if (W.b[GT.at(x, y)]) z = Math.max(z, gr + top + 0.05); }
@@ -113,8 +124,8 @@
     const theirs = hole && GT.theirs ? GT.theirs(W, hole) : null, fine = theirs && GT.hasBounds(hole) ? 0.6 : 0.3;      // ground of other holes, and how much a ball there is to be feared
     const lie = GT.surfAt(W, x, y), d = GT.dist(x, y, pin.x, pin.y), base = Math.atan2(pin.y - y, pin.x - x), reach = g.reach || 1; wind = wind || { x: 0, y: 0 };
     if (lie === SURF.GREEN || (d < 0.5 && (lie === SURF.FAIRWAY || lie === SURF.TEE))) return putt(W, g, pin, x, y, d, base);
-    const pot = lie === SURF.SAND && potted(W, x, y), inSand = pot ? 0.58 : 0.92, lieP = lie === SURF.SAND ? inSand : T[lie].pow, far = GT.CLUBS[lie === SURF.TEE ? 0 : lie === SURF.FAIRWAY ? 1 : lie === SURF.SAND ? WEDGE : lie === SURF.DEEP ? 6 : 3].carry * reach * lieP, sp = GT.spread(g, lie); let best = null;
-    const total = far + (lie === SURF.SAND || lie === SURF.DEEP ? 0.4 : lie === SURF.TEE ? GT.runOut(0) * reach * 0.9 : 1.6), aims = []; if (d <= total) { aims.push([0, d], [0.06, d], [-0.06, d]); if (d > 3) aims.push([0, d - 1.2], [0.12, d - 0.5], [-0.12, d - 0.5]); }
+    const P = c => GT.powAt(W, x, y, c); let most = 0; while (most < WEDGE && !GT.clubFits(W, x, y, base, most)) most++; const far = GT.CLUBS[most].carry * reach * P(most), sp = GT.spread(g, lie); let best = null;
+    const total = far + (lie === SURF.DEEP || (lie === SURF.SAND && most > 8) ? 0.4 : lie === SURF.TEE ? GT.runOut(0) * reach * 0.9 : 1.6), aims = []; if (d <= total) { aims.push([0, d], [0.06, d], [-0.06, d]); if (d > 3) aims.push([0, d - 1.2], [0.12, d - 0.5], [-0.12, d - 0.5]); }
     if (d > total * 0.8) for (const L of [1, 0.88, 0.75, 0.6]) for (const a of [0, 0.09, -0.09, 0.19, -0.19, 0.32, -0.32, 0.48, -0.48, 0.66, -0.66]) if (total * L < d + 1) aims.push([a, total * L]);
     // Where the straight way goes over another hole, look along this one instead.
     const bent = theirs && d > 3 && GT.crosses(theirs, x, y, pin.x, pin.y) > 2 && !GT.wetAhead(W, hole, x, y, total);
@@ -131,7 +142,7 @@
     if (!best) best = { dir: base, L: Math.min(d, total) };
     // Choose the shortest club that gets there, then allow for the run and, for better golfers, the wind.
     const tx = x + Math.cos(best.dir) * best.L, ty = y + Math.sin(best.dir) * best.L, green = GT.surfAt(W, tx, ty) === SURF.GREEN; let club = -1, power = 1;
-    const ok = c => lie === SURF.TEE || (lie === SURF.FAIRWAY && c > 0) || (lie === SURF.SAND ? c >= 9 : lie === SURF.DEEP ? c >= 6 : c >= 3), P = c => pot ? 0.58 : c === WEDGE && lie === SURF.SAND ? 0.92 : T[lie].pow;
+    const ok = c => GT.clubFits(W, x, y, best.dir, c);
     for (let c = WEDGE; c >= 0; c--) { if (!ok(c)) continue; const full = GT.CLUBS[c].carry * reach * P(c); let need = best.L - (green ? GT.runOut(c, true, best.L / full) : Math.min(best.L * 0.3, GT.runOut(c) * Math.min(1, reach))); need = Math.max(need, best.L * 0.55); power = need / full; club = c; if (power <= 1) break; }
     power = Math.min(power, 1); const C = GT.CLUBS[club].carry * reach * power * P(club), time = GT.arc(club, C).time, push = GT.windPush(wind, Math.cos(best.dir), Math.sin(best.dir)), know = 0.35 + g.skill * 0.6, dx = push.x * time * time / 2 * know * 0.85, dy = push.y * time * time / 2 * know * 0.85;
     const ux = Math.cos(best.dir) * C - dx, uy = Math.sin(best.dir) * C - dy; const rise = GT.heightAt(W, tx, ty) - GT.heightAt(W, x, y); power = GT.clamp(power * Math.hypot(ux, uy) / C + rise / Math.tan(GT.CLUBS[club].land * RAD) / (GT.CLUBS[club].carry * reach) * 0.8 * know, 0.05, 1.05);
@@ -154,6 +165,12 @@
     if (plan.club === GT.PUTTER) { const near = 1 - 0.35 * GT.clamp(1 - plan.dist / 0.4, 0, 1); o.dir += rnd.normal() * (0.16 + q * 0.13) * near * n; o.power *= Math.max(0.3, 1 + rnd.normal() * (0.055 + q * 0.077) * n); return o; }
     const sp = GT.spread(g, lie), tight = plan.dist < 4 ? 1.15 : 1; o.dir += rnd.normal() * sp.side * 0.7 * n * tight; o.side = rnd.normal() * sp.side * 2.4 * n; o.power *= Math.max(0.2, 1 + rnd.normal() * sp.len * n * tight);
     if (lie === SURF.SAND && potted(W, x, y)) { o.side *= 1.3; if (rnd() < (0.1 + q * 0.42) * n) { o.power *= 0.12 + rnd() * 0.3; o.duff = true; return o; } }      // it hits the wall and rolls back
+    // Sand under the ball. Too much of it and the shot dies, sometimes in the same bunker; none at all and it flies over the green. Unraked sand makes both likelier.
+    if (lie === SURF.SAND && !potted(W, x, y)) {
+      const mess = (W.g ? 1 + 0.5 * GT.clamp((170 - W.g[GT.at(x, y)]) / 170, 0, 1) : 1) * n, luck = rnd(), fat = (0.015 + q * q * 0.3) * mess, thin = plan.dist < 5 ? (0.02 + q * 0.27) * mess : 0;
+      if (luck < fat) { o.power *= plan.dist < 5 ? 0.12 + rnd() * 0.5 : 0.3 + rnd() * 0.4; o.duff = true; return o; }
+      if (luck < fat + thin) { o.power = Math.min(1, o.power * (1.5 + rnd() * 0.8)); return o; }
+    }
     if (rnd() < q * q * 0.09 * n) { o.power *= 0.2 + rnd() * 0.3; o.duff = true; } return o;
   };
 

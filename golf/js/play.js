@@ -52,11 +52,10 @@
   R.reach = (W, from, club, dir, reach) => far(bare(W), from, club, dir, 1, reach);
   // Clubs the caddie would take from a lie. You may insist on others, except a driver off the grass.
   R.allowed = (club, lie) => club === 0 ? lie === SURF.TEE : club !== PUTTER || lie !== SURF.SAND;
-  const wise = (c, lie) => lie === SURF.TEE || (lie === SURF.FAIRWAY && c > 0) || (lie === SURF.SAND ? c >= 9 : lie === SURF.DEEP ? c >= 6 : c >= 3);
   // The shortest club that gets there without a strain, or the longest one there is.
   R.club = function (W, from, dir, dist, reach) {
-    const lie = GT.surfAt(W, from.x, from.y); let best = WEDGE;
-    for (let c = WEDGE; c >= 0; c--) { if (!wise(c, lie)) continue; best = c; if (GT.CLUBS[c].carry * reach * 1.35 < dist) continue; if (R.reach(W, from, c, dir, reach) >= dist) break; }
+    let best = WEDGE;
+    for (let c = WEDGE; c >= 0; c--) { if (!GT.clubFits(W, from.x, from.y, dir, c)) continue; best = c; if (GT.CLUBS[c].carry * reach * 1.35 < dist) continue; if (R.reach(W, from, c, dir, reach) >= dist) break; }
     return best;
   };
   // Where the caddie points you: a sensible spot, no allowance for wind, and on the green only part of the slope on longer putts.
@@ -275,7 +274,7 @@
   function lineUp(fresh) {
     const P = G.P, W = G.W, from = { x: P.x, y: P.y }; G.phase = 'aim'; G.club = null; G.ball.x = P.x; G.ball.y = P.y; G.ball.h = GT.heightAt(W, P.x, P.y); G.ball.trail = []; G.then = null; G.wait = 0;
     G.set = kit(); const c = R.caddie(W, from, P.hole.pin, G.set.reach, P.hole); G.putting = c.putt; G.to = { x: c.x, y: c.y }; aim(); tally(); dress(); clearTimeout(sayTimer); if (fresh) quiet(); else sayTimer = setTimeout(quiet, 1300); view(fresh ? 0 : 700);
-    if (GT.surfAt(W, P.x, P.y) === SURF.SAND && fresh) sayLater('In the sand', 'The sand wedge is made for this.'); hint();
+    if (GT.surfAt(W, P.x, P.y) === SURF.SAND && fresh) sayLater('In the sand', GT.dist(P.x, P.y, P.hole.pin.x, P.hole.pin.y) < 6 ? 'The sand wedge is made for this.' : G.line.club >= 9 ? 'You are close to the edge. Only a high shot gets over it.' : 'Take one club more than usual.'); hint();
   }
   // Work out the shot for the present target.
   function aim() {
@@ -340,6 +339,7 @@
     const s = GT.SURFACES[GT.surfAt(W, end.x, end.y)].key, green = s === 'GREEN';
     if (q.res === 'water') say('Splash', 'One shot added. The fish are keeping it.'); else if (q.res === 'out') say('Out of bounds', GT.inside(end.x, end.y) && GT.owned(W, end.x, end.y) ? 'One shot added. That ground belongs to another hole.' : 'One shot added. That land is not yours.');
     else if (L.putt) say(left < 0.35 ? GT.R.pick(['So close', 'Nearly', 'It looked in']) : 'Still putting', `${short(left)} left.`);
+    else if (q.hit.includes('lip')) say('Into the edge', 'It needed a higher club.');
     else if (q.hit.includes('tree') || q.hit.includes('wall')) say(q.hit.includes('wall') ? 'Off the wall' : 'Tree', `${length(went)}, ${PLACE[s]}.`);
     else say(green && left < 0.35 ? 'What a shot' : G.verdict, `${length(went)}, ${PLACE[s]}${green ? `, ${short(left)} from the flag` : ''}.`);
     if (res === 'up') { G.wait = 1300; G.then = () => onward(over); return; }
@@ -396,7 +396,7 @@
   function sayLater(a, b) { setTimeout(() => { if (G && G.phase === 'aim') say(a, b); }, 300); }
   function hint() {
     const left = 3 - ((GT.settings && GT.settings.taught) || 0), L = G.line, el = $('.pl-hint'); let t = '';
-    if (G.phase === 'aim') t = L.blocked === 'tree' ? (GT.tallWay(G.W, G.P.x, G.P.y, L.to.x, L.to.y, 0) ? 'That tree is too tall to hit over. Drag the ring to go round it.' : 'There is a tree in the way.') : L.blocked ? 'There is a building in the way.' : L.res === 'water' && !L.putt ? 'That would end up in the water.' : left > 0 ? (G.putting ? 'The dotted line shows how the ball will roll. Drag to adjust it.' : 'Drag the ring to aim, then tap the ball.') : '';
+    if (G.phase === 'aim') t = L.blocked === 'tree' ? (GT.tallWay(G.W, G.P.x, G.P.y, L.to.x, L.to.y, 0) ? 'That tree is too tall to hit over. Drag the ring to go round it.' : 'There is a tree in the way.') : L.blocked === 'lip' ? 'That would hit the edge of the bunker. Take a club that goes higher.' : L.blocked ? 'There is a building in the way.' : L.res === 'water' && !L.putt ? 'That would end up in the water.' : left > 0 ? (G.putting ? 'The dotted line shows how the ball will roll. Drag to adjust it.' : 'Drag the ring to aim, then tap the ball.') : '';
     else if (G.phase === 'foe') t = 'Tap to skip';
     else if (left > 0) t = G.phase === 'up' ? 'Tap at the yellow mark.' : G.phase === 'down' ? 'Now tap on the white line.' : '';
     if (el.textContent !== t) el.textContent = t; el.classList.toggle('on', !!t); if (G.phase === 'fly' && left > 0) { GT.settings = GT.settings || {}; GT.settings.taught = 4 - left; if (GT.saveSettings) GT.saveSettings(); }
@@ -405,7 +405,7 @@
   function info() {
     const L = G.line, P = G.P, pin = P.hole.pin, d = GT.dist(P.x, P.y, pin.x, pin.y), putt = L.putt, up = GT.heightAt(G.W, pin.x, pin.y) - GT.heightAt(G.W, P.x, P.y), lie = GT.LIES[L.lie];
     put('.pl-dist b', length(d, putt)); put('.pl-dist small', slope(up, putt));
-    put('.pl-club b', GT.CLUBS[L.club].name); put('.pl-club small', putt ? 'Roll it' : L.short ? 'Flat out' : L.swing); const pow = L.lie === SURF.SAND && L.club === WEDGE ? 0.92 : lie.pow, off = Math.round((1 - pow) * 100);
+    put('.pl-club b', GT.CLUBS[L.club].name); put('.pl-club small', putt ? 'Roll it' : L.short ? 'Flat out' : L.swing); const pow = GT.powAt(G.W, P.x, P.y, L.club), off = Math.round((1 - pow) * 100);
     put('.pl-lie span', putt ? 'Putting' : `${L.lie === SURF.TEE ? 'On the tee' : GT.SURFACES[L.lie].name}: ${off > 1 ? `${off}% shorter` : 'a clean lie'}${lie.miss > 1.6 ? ', very wild' : lie.miss > 1.2 ? ', a bit wild' : ''}`); $('.pl-lie i').dataset.s = GT.SURFACES[L.lie].key; hint(); wind();
   }
   const flat = (x, y, h) => GT.toScreen(x, y, h);

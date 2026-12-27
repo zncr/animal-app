@@ -1076,9 +1076,9 @@
     }
     else if (q.res === 'out') { g.strokes++; g.lost++; g.ball = null; feel(g, 'out', undefined, v); g.mean = 'sulk'; }
     else if (f.putt) { if (f.d < 0.45) feel(g, 'missed'); }
+    else if (f.was === SURF.SAND && GT.surfAt(W, q.end.x, q.end.y) === SURF.SAND) feel(g, 'sand');
     else if (f.duff) feel(g, 'duff'); else if (f.d > 5 && left < 0.8) { feel(g, 'close', undefined, v); g.mean = 'cheer'; }
     else if (g.strokes === 1 && h.par > 3 && q.carry > 17 && GT.surfAt(W, q.end.x, q.end.y) === SURF.FAIRWAY) { if (GT.R() < 0.5) feel(g, 'drive'); }
-    else if (f.was === SURF.SAND && GT.surfAt(W, q.end.x, q.end.y) === SURF.SAND) feel(g, 'sand');
     if (g.strokes >= h.par + 5) return holeOut(g, grp, h, W, true);
   }
   // After hitting: watch until it lands, then set off. Putts are watched to the end.

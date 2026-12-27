@@ -4,7 +4,7 @@ globalThis.BM = globalThis.BM || {};
   const BM = globalThis.BM;
 
   // Metres. You stand on the +z half, the computer on the -z half, and the net is at z = 0.
-  BM.COURT = { halfWidth: 2.59, halfLength: 6.7, shortLine: 1.98, net: 1.524, posts: 2.85 };
+  BM.COURT = { halfWidth: 2.59, halfLength: 6.7, shortLine: 1.98, net: 1.524, posts: 2.85, barrier: 1 }; // barrier: how far outside the lines it stands
 
   /* A point for every rally, first to 11. You need two clear points, but 15 always wins. */
   BM.TO = 11; BM.CAP = 15;
@@ -21,16 +21,16 @@ globalThis.BM = globalThis.BM || {};
     return depth >= C.shortLine - r && x * service >= -r;
   };
 
-  /* speed, power, jump and control run from 0 to 1. Reach is the length of arm and racket in metres. */
+  /* speed, power, jump, control and stamina run from 0 to 1. Reach is the length of arm and racket in metres. */
   BM.ANIMALS = {
-    fox: { name: 'Fox', line: 'Good at everything, with no weak spot.', speed: 0.65, power: 0.6, jump: 0.6, control: 0.7, reach: 1.32 },
-    panda: { name: 'Panda', line: 'Hits hard and places it well, but takes a while to get there.', speed: 0.42, power: 0.88, jump: 0.45, control: 0.8, reach: 1.34 },
-    kangaroo: { name: 'Kangaroo', line: 'The highest jump in the hall, for the steepest smashes.', speed: 0.6, power: 0.65, jump: 1, control: 0.4, reach: 1.32 },
-    cheetah: { name: 'Cheetah', line: 'Reaches almost everything. Lighter shots.', speed: 1, power: 0.45, jump: 0.6, control: 0.5, reach: 1.3 },
-    penguin: { name: 'Penguin', line: 'The most accurate of all: its shots find the lines.', speed: 0.62, power: 0.45, jump: 0.45, control: 1, reach: 1.28 },
-    elephant: { name: 'Elephant', line: 'Slow feet, a very long reach and the hardest smash.', speed: 0.32, power: 1, jump: 0.2, control: 0.6, reach: 1.5 },
-    flamingo: { name: 'Flamingo', line: 'Long legs and a long wing: gets a racket to wide shots.', speed: 0.55, power: 0.5, jump: 0.5, control: 0.65, reach: 1.45 },
-    frog: { name: 'Frog', line: 'Quick and springy, but a little wild.', speed: 0.8, power: 0.55, jump: 0.9, control: 0.3, reach: 1.28 },
+    fox: { name: 'Fox', line: 'Good at everything, with no weak spot.', speed: 0.65, power: 0.6, jump: 0.6, control: 0.7, stamina: 0.65, reach: 1.32 },
+    panda: { name: 'Panda', line: 'Hits hard and places it well, but takes a while to get there.', speed: 0.42, power: 0.88, jump: 0.45, control: 0.8, stamina: 0.6, reach: 1.34 },
+    kangaroo: { name: 'Kangaroo', line: 'The highest jump in the hall, for the steepest smashes.', speed: 0.6, power: 0.65, jump: 1, control: 0.4, stamina: 0.7, reach: 1.32 },
+    cheetah: { name: 'Cheetah', line: 'Reaches almost everything. Lighter shots.', speed: 1, power: 0.45, jump: 0.6, control: 0.5, stamina: 0.3, reach: 1.3 },
+    penguin: { name: 'Penguin', line: 'The most accurate of all: its shots find the lines.', speed: 0.62, power: 0.45, jump: 0.45, control: 1, stamina: 0.8, reach: 1.28 },
+    elephant: { name: 'Elephant', line: 'Slow feet, a very long reach and the hardest smash.', speed: 0.32, power: 1, jump: 0.2, control: 0.6, stamina: 1, reach: 1.5 },
+    flamingo: { name: 'Flamingo', line: 'Long legs and a long wing: gets a racket to wide shots.', speed: 0.55, power: 0.5, jump: 0.5, control: 0.65, stamina: 0.5, reach: 1.45 },
+    frog: { name: 'Frog', line: 'Quick and springy, but a little wild.', speed: 0.8, power: 0.55, jump: 0.9, control: 0.3, stamina: 0.45, reach: 1.28 },
   };
 
   /* One special move each. Hitting fills a meter; a full one can be spent on this. With `lasts` it works for

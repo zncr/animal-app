@@ -7,7 +7,8 @@
   const kept = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
   const me = { animal: 'fox', pick: 0, trophies: [[], [], []], cup: null, match: null, quiet: false, learnt: {}, ...kept };
   if (!BM.ANIMALS[me.animal]) me.animal = 'fox';
-  if (me.controls !== 2) { me.controls = 2; me.learnt = {}; } // hitting changed from taps to swipes, so show the tips again
+  if (!(me.controls >= 2)) me.learnt = {}; // hitting changed from taps to swipes, so show the tips again
+  if (me.controls !== 3) { me.controls = 3; delete me.learnt.serve; } // and then swiping down got its own serve
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {} };
   const open = c => c === 0 || me.trophies[c - 1].length > 0;
 
@@ -19,7 +20,7 @@
   };
 
   /* --- start screen --- */
-  const LABELS = { speed: 'Speed', power: 'Power', jump: 'Jump', control: 'Control' };
+  const LABELS = { speed: 'Speed', power: 'Power', jump: 'Jump', control: 'Control', stamina: 'Stamina' };
   const scene = () => { const t = me.cup, c = t ? t.cup : me.pick; show.arena.dress(c, undefined, BM.venue(c, t ? t.round : 0)); }; // the start screen shows where you play next
   const home = () => {
     match = null; running = false; const t = me.cup; scene(); show.pose(me.animal);
@@ -67,7 +68,7 @@
   const score = () => { $('sYou').textContent = match.score[0]; $('sFoe').textContent = match.score[1]; document.querySelector('.you').classList.toggle('serving', match.server === 0); document.querySelector('.foe').classList.toggle('serving', match.server === 1); };
   const play1 = (el, cls = 'on') => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
   const shout = (big, small = '') => { const s = $('shout'); s.textContent = big; if (small) { const e = document.createElement('small'); e.textContent = small; s.append(e); } play1(s); };
-  const word = (text, good, who = 0) => { const p = match.players[who], g = show.glass(p.x, p.y + 2.35, p.z), w = $(who ? 'word2' : 'word'); w.textContent = text; w.style.color = good ? '#ffd23f' : '#fff3df'; w.style.left = Math.max(50, Math.min(innerWidth - 50, g.x)) + 'px'; w.style.top = g.y + 'px'; play1(w); };
+  const word = (text, good, who = 0) => { const p = match.players[who], g = show.glass(p.x, p.y + 2.7, p.z), w = $(who ? 'word2' : 'word'); w.textContent = text; w.style.color = good ? '#ffd23f' : '#fff3df'; w.style.left = Math.max(50, Math.min(innerWidth - 50, g.x)) + 'px'; w.style.top = g.y + 'px'; play1(w); };
   const ARROW = '<svg viewBox="0 0 30 14" aria-hidden="true"><path d="M2 7h23M19 2l6 5-6 5" fill="none" stroke="#ffd23f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const blows = () => { const w = match.air.wind, el = $('wind'); el.hidden = !w; if (!w) return; const strong = Math.min(3, Math.ceil((Math.abs(w) - 0.3) / 0.27)); el.className = w < 0 ? 'left' : ''; el.innerHTML = 'Wind ' + ARROW.repeat(Math.max(1, strong)); el.setAttribute('aria-label', `Wind to the ${w < 0 ? 'left' : 'right'}, ${['light', 'fresh', 'strong'][Math.max(1, strong) - 1]}`); };
   let shown = ''; // the star and the bar under the other score, touched only when they change
@@ -76,7 +77,7 @@
     if (now === shown) return; shown = now; const s = $('star'); s.style.setProperty('--full', fill); s.className = ready ? 'ready' : on ? 'on' : ''; $('mFoe').style.width = theirs * 100 + '%'; $('mFoe').className = theirs >= 1 ? 'full' : '';
     if (ready && !meters.was) snd.full(); meters.was = ready;
   };
-  const special = () => { const p = match.players[0]; if (p.meter < 1) { if (!p.armed && !p.timed) { nudge = show.time + 1.6; hint = 'Keep hitting to fill the star'; } } else if (match.special(p)) learn('special'); };
+  const special = () => { const p = match.players[0]; if (p.meter < 1) { if (!p.armed && !p.timed) { note('Keep hitting to fill the star', 1.6); } } else if (match.special(p)) learn('special'); };
   const learn = k => { me.learnt[k] = (me.learnt[k] || 0) + 1; }, knows = (k, n) => (me.learnt[k] || 0) >= n;
 
   const WHY = { ace: ['Ace!', 'Serve not returned'], smash: ['Smash!', 'Nothing they could do'], winner: ['Point!', 'It landed in'], net: ['Net', ''], out: ['Out', ''], fault: ['Fault', 'The serve missed the box'] };
@@ -88,6 +89,7 @@
     } else if (e.type === 'special') { snd.charge(mine); if (BM.SPECIALS[e.animal].lasts) snd.unleash(e.animal); word(`${BM.SPECIALS[e.animal].name}!`, true, e.who); }
     else if (e.type === 'move') { snd.unleash(e.animal); show.unleash(e); show.arena.cheer = Math.max(show.arena.cheer, 0.4); }
     else if (e.type === 'serve') blows();
+    else if (e.type === 'bump') { snd.bump(e.hard); show.crash(e); if (e.hard) { word('Crash!', false, e.who); show.arena.cheer = Math.max(show.arena.cheer, 0.3); } if (mine && !knows('bump', 3)) { learn('bump'); note('Mind the barriers!'); } }
     else if (e.type === 'miss') { snd.whoosh(); if (mine) word('Too early', false); }
     else if (e.type === 'jump') { snd.jump(); if (mine) learn('jump'); }
     else if (e.type === 'net') { snd.net(); show.netHit = show.time; }
@@ -103,8 +105,9 @@
   /* Short prompts until each thing has been done a few times. */
   const tips = () => {
     const m = match, you = m.players[0], k = m.mark, el = $('tip'); let say = '';
+    if (you.energy < 0.6 && m.state === 'rally' && !knows('tired', 3) && show.weary !== m.began) { show.weary = m.began; learn('tired'); note('Tired! You run slower now', 2.6); }
     if (show.time < nudge) say = hint;
-    else if (m.state === 'serve' && m.server === 0 && m.ready) say = knows('serve', 3) ? m.time - m.since > 2.5 ? 'Swipe to serve' : '' : 'Swipe up to serve';
+    else if (m.state === 'serve' && m.server === 0 && m.ready) say = knows('serve', 4) ? m.time - m.since > 2.5 ? 'Swipe to serve' : '' : 'Swipe up: long serve. Down: short';
     else if (m.state === 'rally' && k && m.shuttle.last === 1) {
       const there = Math.hypot(you.x - k.x, you.z - k.z) < 0.6, left = k.at - m.time, high = k.t > 0.9 && k.y > 1.9;
       if (k.out && m.level.d < 0.5) say = 'Going out: leave it!';
@@ -148,7 +151,7 @@
     <div>${court(ring(37, 62) + arrow('M20 62h34m-9-8l9 8-9 8'))}<p><b>Swipe</b> as the ring closes to hit it. The game picks the spot, so there is no need to aim. Lean left or right to choose a side.</p></div>
     <div>${court(ring(37, 68) + arrow('M37 66V44m-8 8l8-9 8 9'))}<p><b>Swipe up</b> just before the ring closes to jump and smash. <b>Swipe down</b> for a soft drop, just over the net.</p></div>
     <div>${court('<path d="M37 34l6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2z" fill="#ffd23f"/>')}<p><b>Tap the star</b> when it is full for your special move. Every hit fills it, and each animal has its own.</p></div></div>
-    <p style="margin-top:12px">After each shot your animal runs back to the middle by itself. Win three matches to take the cup. Watch for wind on the beach, slippery snow, and jungle rain that makes the shuttle faster.</p>`, [['Got it', then]]);
+    <p style="margin-top:12px">Long points use up stamina, the green bar, and tired animals run slower. So does hitting a barrier, and a fast crash leaves you dazed. Watch for wind, slippery snow, and rain that speeds up the shuttle.</p>`, [['Got it', then]]);
 
   /* --- fingers --- */
   const YOUR_SIDE = 0.25; let before = null;
@@ -158,6 +161,7 @@
     if (m.move(m.players[0], to.x, to.z)) { show.showGoal(m.players[0].tx, m.players[0].tz); if (to === k && show.ran !== m.shot) { show.ran = m.shot; learn('run'); } }
   };
   let nudge = 0, hint = '';
+  const note = (text, time = 2.2) => { nudge = show.time + time; hint = text; };
   const onStar = (x, y) => { const r = $('star').getBoundingClientRect(); return Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) < r.width / 2; };
   const swing = (dx, dy) => { const { way, lean } = BM.swipeWay(dx, dy); match.swing(match.players[0], way, lean); };
   const taps = {
@@ -165,7 +169,7 @@
       snd.wake(); if (!running) return; const p = match.players[0], { x, z } = show.floorAt(px, py), k = match.mark, ring = k && match.shuttle.last === 1 && Math.hypot(k.x - x, k.z - z) < 1.15;
       if (onStar(px, py) && (p.meter >= 1 || !ring)) { before = null; special(); return; } // the ring can reach the star's corner, where it comes first unless the star is full
       before = { tx: p.tx, tz: p.tz, chose: p.chose };
-      if (z > YOUR_SIDE) run(x, z); else { nudge = show.time + 1.6; hint = 'Swipe to hit. No need to aim'; } // taps on the far side do nothing, so say what does
+      if (z > YOUR_SIDE) run(x, z); else { note('Swipe to hit. No need to aim', 1.6); } // taps on the far side do nothing, so say what does
     },
     swipe(dx, dy, undo) { snd.wake(); if (!running) return; if (undo && before) Object.assign(match.players[0], before); swing(dx, dy); },
   };

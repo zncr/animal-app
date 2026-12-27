@@ -37,6 +37,9 @@
         if (high.t > up + 0.05) Object.assign(plan, high, { leave: plan.leave, leapAt: high.at - up });
       }
       plan.x += m.normal() * L.blur; plan.z += m.normal() * L.blur;
+      // Beaten by a wide or deep shot: chases it flat out, too fast to stop before the barrier.
+      const dx = plan.x - me.x, dz = plan.z - me.z, d = Math.hypot(dx, dz) || 1;
+      if (plan.late && !plan.leave && (Math.abs(plan.x) > 1.5 || Math.abs(plan.z) > 5) && plan.x * dx + plan.z * dz > 0) { plan.x += dx / d * 1.8; plan.z += dz / d * 1.8; }
       this.plan = plan;
     }
 

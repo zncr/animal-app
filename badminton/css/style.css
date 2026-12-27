@@ -30,7 +30,7 @@ h1 { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 16px; f
 .panel h2 { font-size: 30px; line-height: 1.05; }
 .who p { min-height: 2.6em; line-height: 1.3; }
 #aStats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; font-size: 14px; }
-#aStats div { display: grid; grid-template-columns: 56px 1fr; align-items: center; }
+#aStats div { display: grid; grid-template-columns: 60px 1fr; align-items: center; }
 #aStats dd, #dHard { height: 9px; border-radius: 9px; background: var(--deep); overflow: hidden; }
 #aStats i, #dHard i { display: block; height: 100%; border-radius: 9px; background: var(--sun); transition: width .25s; }
 #pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }

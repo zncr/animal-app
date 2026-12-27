@@ -55,15 +55,18 @@
   /* A high shot: fix the angle and find the speed. Drag puts a limit on how far a steep shot can go at
    * any speed, so a long one is hit flatter, and one with the net in the way steeper. */
   const HARDEST = 110;
-  BM.loft = (from, to, degrees, clear = 0.3, air = STILL) => {
+  BM.loft = (from, to, degrees, clear = 0.3, air = STILL, step = 4) => {
     const { d, toNet } = measure(from, to), rad = a => a * Math.PI / 180; let a = degrees;
     while (a > 34 && carry(from.y, rad(a), HARDEST, toNet, air).x < d) a -= 3;
-    for (; ; a += 4) {
+    for (; ; a += step) {
       const angle = rad(Math.min(a, 82)); let lo = 1, hi = HARDEST;
       for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (carry(from.y, angle, mid, toNet, air).x < d) lo = mid; else hi = mid; }
       if (a >= 82 || carry(from.y, angle, hi, toNet, air).atNet >= netHeight() + clear) return aimed(from, to, angle, hi);
     }
   };
+
+  /* The flattest shot that clears the net and still lands on the spot. */
+  BM.flat = (from, to, clear, air) => BM.loft(from, to, 4, clear, air, 1);
 
   /* An attacking shot: the fastest one, up to `limit`, that still clears the net and lands on the spot.
    * A higher racket means a straighter line down, so jumping makes a smash faster by itself. */

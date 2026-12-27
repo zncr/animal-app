@@ -4,15 +4,19 @@
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const SHOULDER = 1.1, SWEET = 0.88, SMASH = 1.85, JUMP_G = 9.81, RUN_UP = 24, BRAKE = 15, MOON = 7, METEOR = { wind: 0, drag: 0.72 };
   BM.SHOULDER = SHOULDER;
+  // Stamina: a rally costs nothing at first and more the longer it goes on. Most of what is missing comes back after the point.
+  const FRESH = 3, WEARY = 5, DRAIN = 0.085, REST = 0.7, SLOWEST = 0.55, FINE = 0.75;
+  // Barriers: how far a player's middle can go, and the speed at which a bump becomes a crash.
+  const EDGE = { x: C.halfWidth + C.barrier - 0.3, z: C.halfLength + C.barrier - 0.3 }, CRASH = 2.6; BM.EDGE = EDGE;
 
   BM.Match = class {
-    constructor({ you = 'fox', foe = 'panda', level = 0, seed = Date.now(), score = [0, 0], server = 0, stats, venue = 'hall', meters = [0.3, level > 0 ? 0.3 : 0] } = {}) {
+    constructor({ you = 'fox', foe = 'panda', level = 0, seed = Date.now(), score = [0, 0], server = 0, stats, venue = 'hall', meters = [0.3, level > 0 ? 0.3 : 0], energy = [1, 1] } = {}) {
       this.setup = { you, foe, level, venue }; this.venue = BM.VENUES[venue]; this.air = { wind: 0, drag: this.venue.drag };
       this.level = BM.level(level); this.random = BM.random(seed | 0);
       this.score = [...score]; this.server = server;
       this.time = 0; this.rest = 0; this.events = []; this.shot = 0; this.hits = 0;
       this.stats = stats || { longest: 0, smashes: [0, 0], fastest: [0, 0] };
-      this.players = [this.player(0, you), this.player(1, foe)]; this.players.forEach((p, i) => { p.meter = meters[i]; });
+      this.players = [this.player(0, you), this.player(1, foe)]; this.players.forEach((p, i) => { p.meter = meters[i]; p.energy = p.goal = energy[i]; }); this.began = 0;
       this.brain = new BM.Brain(this, this.players[1], this.level);
       this.shuttle = { x: 0, y: 1, z: 0, path: null, i: 0, last: null };
       this.mark = null;
@@ -23,8 +27,10 @@
       const a = BM.ANIMALS[animal], side = id ? -1 : 1, slow = id ? this.level.speed : 1;
       return { id, side, animal, a, x: 0, y: 0, z: side * 3.4, vx: 0, vy: 0, vz: 0, tx: 0, tz: side * 3.4,
         speed: (3.7 + 2 * a.speed) * slow, leap: Math.sqrt(2 * JUMP_G * (0.38 + 0.5 * a.jump)), reach: a.reach, tired: 0, swing: null, wait: null, chose: false,
-        meter: 0, armed: '', timed: '', left: 0, stun: 0, sky: null };
+        meter: 0, armed: '', timed: '', left: 0, stun: 0, sky: null, energy: 1, goal: 1 };
     }
+    /* How fast a player can run now. Tired legs are slower. */
+    quick(p) { return p.speed * (SLOWEST + (1 - SLOWEST) * Math.min(1, p.energy / FINE)); }
 
     emit(type, data = {}) { this.events.push({ type, ...data }); }
     normal() { return Math.sqrt(-2 * Math.log(1 - this.random())) * Math.cos(2 * Math.PI * this.random()); }
@@ -45,8 +51,9 @@
       const from = this.held(p), deep = Math.abs(aim.z) > 4.3, fine = 0.12 * (1.5 - p.a.control);
       const to = { x: this.box * clamp(Math.abs(aim.x * this.box > 0 ? aim.x : 0.4), 0.3, C.halfWidth - 0.3) + this.normal() * fine,
         z: -p.side * (clamp(Math.abs(aim.z), C.shortLine + 0.32, C.halfLength - 0.45) + this.normal() * fine) };
-      this.state = 'rally';
-      this.launch(p, from, this.solve(from, to, t => deep ? BM.loft(from, t, 62, 0.3, this.air) : BM.attack(from, t, 18, 0.1, this.air), 1), 'serve', 1, '');
+      this.state = 'rally'; this.began = this.time; this.players.forEach(o => { o.energy = o.goal; });
+      const clear = p.id ? 0.4 - 0.28 * this.level.d : 0.12; // low and flat; early opponents give it a little more air
+      this.launch(p, from, this.solve(from, to, t => BM.flat(from, t, clear, this.air), 1), 'serve', 1, '');
     }
 
     /* A new breeze for every rally: a side and a strength. */
@@ -61,7 +68,7 @@
     /* --- what a player can do --- */
     move(p, x, z) {
       p.chose = true;
-      p.tx = clamp(x, -C.halfWidth - 0.7, C.halfWidth + 0.7); p.tz = p.side * clamp(p.side * z, 0.45, C.halfLength + 0.8);
+      p.tx = clamp(x, -EDGE.x - 0.9, EDGE.x + 0.9); p.tz = p.side * clamp(p.side * z, 0.45, EDGE.z + 0.9); // past the barrier means running into it
       if (this.state === 'serve') {
         if (p.id === this.server) { p.tx = BM.serveX(p.side, this.score[p.id]) * 0.75; p.tz = p.side * 2.5; return false; }
         p.tx = this.box * clamp(p.tx * this.box, 0.2, C.halfWidth); p.tz = p.side * clamp(p.side * p.tz, C.shortLine + 0.1, C.halfLength);
@@ -85,8 +92,8 @@
     swing(p, way, lean = 0) {
       if (this.state === 'serve') {
         if (this.server !== p.id || !this.ready) return false;
-        const deep = way === 'up' || (way === 'side' && this.random() < 0.5);
-        this.serve(p, { x: this.box * (0.6 + this.random() * 1.5), z: -p.side * (deep ? 5.9 : 2.5) }); return true;
+        const deep = way !== 'down', out = lean * this.box; // up is long and down is short; leaning picks the wide or the middle part of the box
+        this.serve(p, { x: this.box * (out > 0 ? 1.8 + this.random() * 0.4 : out < 0 ? 0.4 + this.random() * 0.4 : 0.6 + this.random() * 1.5), z: -p.side * (deep ? 5.9 : 2.5) }); return true;
       }
       if (this.state !== 'rally' || this.shuttle.last === p.id || p.tired > 0 || p.sky) return false;
       p.wait = { way, lean, from: this.time, until: this.time + this.level.early };
@@ -98,7 +105,7 @@
     planLeap(p) {
       const { path, i } = this.shuttle, w = p.wait, rise = 0.85 * p.leap / JUMP_G, d = Math.hypot(p.tx - p.x, p.tz - p.z) || 1; let best = null;
       for (let n = i + 6; n < path.pts.length && (n - i) * BM.STEP < this.level.early + 0.1; n++) {
-        const s = path.pts[n], t = (n - i) * BM.STEP, go = Math.min(1, p.speed * 0.8 * t / d), up = Math.min(t, rise), y = p.leap * up - JUMP_G * up * up / 2;
+        const s = path.pts[n], t = (n - i) * BM.STEP, go = Math.min(1, this.quick(p) * 0.8 * t / d), up = Math.min(t, rise), y = p.leap * up - JUMP_G * up * up / 2;
         if (p.side * s.z < 0.1 || s.y < SMASH || s.y > SHOULDER + y + p.reach * 0.9) continue;
         if (Math.hypot(s.x - p.x - (p.tx - p.x) * go, s.z - p.z - (p.tz - p.z) * go) < 0.75 && (!best || s.y > best.y)) best = { y: s.y, n, t };
       }
@@ -180,13 +187,13 @@
       for (let n = i + 2; n < pts.length; n += 2) {
         const s = pts[n], t = (n - i) * BM.STEP;
         if (p.side * s.z < 0.3 || s.y > top || s.y < 0.2) continue;
-        const need = Math.max(0, Math.hypot(s.x - p.x, s.z - p.z) - 0.5) / p.speed + 0.12, spare = t - delay - need;
+        const need = Math.max(0, Math.hypot(s.x - p.x, s.z - p.z) - 0.5) / this.quick(p) + 0.12, spare = t - delay - need;
         if (spare > 0 && (!best || s.y > best.y + 0.01)) best = { x: s.x, y: s.y, z: s.z, n, t };
         if (!least || spare > least.spare) least = { x: s.x, y: s.y, z: s.z, n, t, spare };
       }
       const m = best || least, end = pts[pts.length - 1];
       if (!m) return null;
-      return { x: m.x, y: m.y, z: p.side * Math.max(0.5, p.side * m.z), n: m.n, t: m.t, at: this.time + m.t, late: !best,
+      return { x: clamp(m.x, 0.15 - EDGE.x, EDGE.x - 0.15), y: m.y, z: p.side * clamp(p.side * m.z, 0.5, EDGE.z - 0.15), n: m.n, t: m.t, at: this.time + m.t, late: !best,
         out: !path.net && !BM.isIn(end.x, end.z, -p.side, this.hits === 1 ? this.box : 0) };
     }
 
@@ -223,7 +230,7 @@
       for (let n = i; n < path.pts.length; n++) {
         const s = path.pts[n], t = (n - i) * BM.STEP;
         if (p.side * s.z < 0.6 || p.side * s.z > C.halfLength || Math.abs(s.x) > C.halfWidth || s.y > top || s.y < 2.9 || t < rise + 0.05) continue;
-        if (Math.hypot(s.x - p.x, s.z - p.z) / p.speed + 0.15 < t && (!best || s.y > best.y)) best = { n, x: s.x, y: s.y, z: s.z, leapAt: this.time + t - rise };
+        if (Math.hypot(s.x - p.x, s.z - p.z) / this.quick(p) + 0.15 < t && (!best || s.y > best.y)) best = { n, x: s.x, y: s.y, z: s.z, leapAt: this.time + t - rise };
       }
       p.sky = best; if (best) p.wait = null;
     }
@@ -263,7 +270,7 @@
       const you = this.players[0];
       // After your shot you run back to the middle by yourself, unless you have tapped somewhere else since.
       if (this.state === 'rally' && this.shuttle.last === 0 && !you.chose && this.time - this.shotAt > 0.15) { you.tx = 0; you.tz = 3.5; }
-      for (const p of this.players) { this.power(p, dt); this.run(p, dt); if (p.wait && this.state === 'rally') this.trySwing(p); }
+      for (const p of this.players) { this.power(p, dt); this.tire(p, dt); this.run(p, dt); if (p.wait && this.state === 'rally') this.trySwing(p); }
       const s = this.shuttle;
       if (this.state === 'serve') Object.assign(s, this.held(this.players[this.server]));
       else if (s.path && s.i < s.path.pts.length - 1) {
@@ -275,13 +282,28 @@
       if (this.state === 'point' && this.time - this.since > 1.25) this.toServe();
     }
 
+    tire(p, dt) {
+      if (this.state === 'rally') p.energy = Math.max(0, p.energy - DRAIN * (1.45 - p.a.stamina) * clamp((this.time - this.began - FRESH) / WEARY, 0, 1) * dt);
+      else p.energy = Math.min(p.goal, p.energy + dt); // getting their breath back
+    }
+    /* Into the barrier at speed `v`: a nudge costs a little stamina, a crash costs more and leaves them dazed. */
+    bump(p, v, sx, sz) {
+      if (sx) p.tx = p.x - sx * 0.35; if (sz) p.tz = p.z - sz * 0.35;
+      if (this.state === 'serve' || v < 0.5) return;
+      const hard = v > CRASH, cost = hard ? 0.22 : 0.06; p.energy = Math.max(0, p.energy - cost); if (this.state !== 'rally') p.goal = Math.max(p.energy, p.goal - cost);
+      if (hard) { p.stun = Math.max(p.stun, 0.75); p.wait = null; p.tx = p.x - sx * 0.35; p.tz = p.z - sz * 0.35; }
+      this.emit('bump', { who: p.id, hard, x: p.x + sx * 0.3, z: p.z + sz * 0.3 });
+    }
+
     run(p, dt) {
       const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), air = p.y > 0;
       p.tired = Math.max(0, p.tired - dt);
       const iced = this.players[1 - p.id].timed === 'penguin' && this.state === 'rally', grip = this.venue.grip * (iced ? p.id ? 0.17 : 0.3 : 1) * (p.timed === 'cheetah' ? 3 : 1);
-      const top = p.stun > 0 ? 0 : p.speed * (this.state === 'point' || this.state === 'serve' ? 0.7 : p.tired > 0 ? 0.5 : 1), v = Math.min(top, Math.sqrt(2 * BRAKE * Math.sqrt(grip) * d));
+      const top = p.stun > 0 ? 0 : this.quick(p) * (this.state === 'point' || this.state === 'serve' ? 0.7 : p.tired > 0 ? 0.5 : 1), v = Math.min(top, Math.sqrt(2 * BRAKE * Math.sqrt(grip) * d));
       const wx = d > 0.02 ? dx / d * v : 0, wz = d > 0.02 ? dz / d * v : 0, ex = wx - p.vx, ez = wz - p.vz, e = Math.hypot(ex, ez), most = RUN_UP * grip * (air ? 0.18 : 1) * dt, k = e > most ? most / e : 1;
       p.vx += ex * k; p.vz += ez * k; p.x += p.vx * dt; p.z += p.vz * dt;
+      if (Math.abs(p.x) > EDGE.x) { const s = Math.sign(p.x), v = Math.abs(p.vx); p.x = s * EDGE.x; p.vx *= -0.3; this.bump(p, v, s, 0); }
+      if (p.side * p.z > EDGE.z) { const v = Math.abs(p.vz); p.z = p.side * EDGE.z; p.vz *= -0.3; this.bump(p, v, 0, p.side); }
       if (p.side * p.z < 0.42) { p.z = p.side * 0.42; p.vz = 0; }
       if (p.vy || air) { p.vy -= JUMP_G * dt; p.y += p.vy * dt; if (p.y <= 0) { p.y = 0; p.vy = 0; } }
     }
@@ -293,13 +315,13 @@
       if (why === 'smash') this.stats.smashes[by]++;
       this.stats.longest = Math.max(this.stats.longest, this.hits);
       this.score[winner]++; this.server = winner; this.since = this.time; this.mark = null; this.state = 'point';
-      this.players.forEach(p => { p.wait = p.sky = null; }); this.charge(this.players[1 - winner], 0.1); // a little help after losing a point
+      this.players.forEach(p => { p.wait = p.sky = null; p.goal = p.energy + (1 - p.energy) * REST; }); this.charge(this.players[1 - winner], 0.1); // a little help after losing a point
       const over = BM.hasWon(this.score[winner], this.score[1 - winner]);
       this.emit('point', { who: winner, why, by, x: s.x, z: s.z, hits: this.hits, over });
       if (over) { this.state = 'over'; this.winner = winner; this.emit('over', { who: winner }); }
     }
 
     /* Enough to pick the match up again at the next serve. */
-    save() { return { ...this.setup, score: this.score, server: this.server, stats: this.stats, meters: this.players.map(p => p.armed || p.timed ? 1 : p.meter) }; }
+    save() { return { ...this.setup, score: this.score, server: this.server, stats: this.stats, meters: this.players.map(p => p.armed || p.timed ? 1 : p.meter), energy: this.players.map(p => p.goal) }; }
   };
 }

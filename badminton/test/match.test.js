@@ -57,3 +57,37 @@ test('whole matches finish with a proper score, the winner of a rally serves, an
 test('a saved match carries on with its score, server and statistics', () => {
   const m = BM.play({ level: 0.3, seed: 4 }, {}, 60), was = JSON.parse(JSON.stringify(m.save())), n = new BM.Match(was); assert.deepEqual(n.score, m.score); assert.equal(n.server, m.server); assert.deepEqual(n.stats, m.stats); assert.equal(n.state, 'serve');
 });
+
+/* --- stamina, barriers and serves --- */
+const still = (opts = {}) => { const m = new BM.Match({ seed: 5, level: 0.5, ...opts }); m.brain.tick = () => {}; m.state = 'rally'; m.began = m.time; m.shuttle.last = 1; return m; };
+const wait = (m, seconds) => { for (let i = 0; i < seconds / BM.STEP; i++) m.tick(BM.STEP); };
+test('a short point costs no stamina, a long one slows you down, and some animals last longer', () => {
+  const after = (you, s) => { const m = still({ you }); wait(m, s); return m; };
+  assert.equal(after('fox', 3).players[0].energy, 1);
+  const m = after('fox', 16), p = m.players[0]; assert.ok(p.energy < 0.5, String(p.energy)); assert.ok(m.quick(p) < p.speed * 0.85 && m.quick(p) > p.speed * 0.5);
+  assert.ok(after('cheetah', 12).players[0].energy < after('elephant', 12).players[0].energy - 0.2); for (const id in BM.ANIMALS) assert.ok(BM.ANIMALS[id].stamina > 0);
+});
+test('most stamina comes back after a point, but not all, and it is saved', () => {
+  const m = still(), p = m.players[0]; p.energy = 0.2; Object.assign(m.shuttle, { x: 0, y: 0.03, z: 4 }); m.shuttle.path = BM.fly({ x: 0, y: 1, z: 4 }, { x: 0, y: 0, z: 0.1 }); m.hits = 4; m.land();
+  assert.equal(m.state, 'point'); const back = m.save(); wait(m, 1.2); assert.ok(p.energy > 0.7 && p.energy < 0.8, String(p.energy)); assert.ok(Math.abs(new BM.Match(back).players[0].energy - 0.76) < 1e-9);
+});
+test('running past the barrier crashes into it, and stopping short does not', () => {
+  const run = x => { const m = still(), p = m.players[0]; m.move(p, x, 3.4); let far = 0, dazed = 0; for (let i = 0; i < 180; i++) { m.tick(BM.STEP); far = Math.max(far, p.x); dazed = Math.max(dazed, p.stun); } return { m, p, far, dazed, bumps: m.events.filter(e => e.type === 'bump') }; };
+  const hit = run(9); assert.equal(hit.bumps.length, 1); assert.ok(hit.bumps[0].hard && hit.dazed > 0.5 && hit.p.energy < 0.8); assert.ok(hit.far <= BM.EDGE.x + 1e-9);
+  for (const x of [2.5, 3.2]) { const ok = run(x); assert.equal(ok.bumps.length, 0); assert.equal(ok.p.energy, 1); assert.equal(ok.dazed, 0); }
+  const soft = run(3.4); assert.equal(soft.bumps.length, 1); assert.ok(!soft.bumps[0].hard && soft.dazed === 0 && soft.p.energy < 1 && soft.p.energy > 0.9);
+});
+test('the ring is never past a barrier, and nobody gets through one', () => {
+  for (let i = 0; i < 16; i++) { const ids = Object.keys(BM.ANIMALS), m = new BM.Match({ you: ids[i % 8], foe: ids[(i + 3) % 8], venue: Object.keys(BM.VENUES)[i % 4], level: 0.7, seed: i }), bot = BM.thumb(m);
+    while (m.state !== 'over' && m.time < 3000) { bot(); m.tick(BM.STEP); m.events.length = 0; for (const p of m.players) assert.ok(Math.abs(p.x) <= BM.EDGE.x + 1e-9 && Math.abs(p.z) <= BM.EDGE.z + 1e-9 && p.energy >= 0 && p.energy <= 1); if (m.mark) assert.ok(Math.abs(m.mark.x) < BM.EDGE.x && m.mark.z < BM.EDGE.z); } }
+});
+test('opponents chasing a wide shot sometimes crash', () => {
+  let n = 0; for (let i = 0; i < 12; i++) n += BM.play({ you: 'fox', foe: ['panda', 'elephant', 'frog'][i % 3], level: 0.6, seed: i }, { smash: 0.7 }).log.filter(e => e.type === 'bump' && e.who === 1).length; assert.ok(n >= 3, `${n} bumps`);
+});
+test('every serve is flat: up is long, down is short, and all of them go in', () => {
+  for (const venue in BM.VENUES) for (const way of ['up', 'down', 'side']) for (let seed = 1; seed < 12; seed++) for (const lean of [-1, 0, 1]) {
+    const m = new BM.Match({ seed, venue, score: [seed % 2, 0] }); m.swing(m.players[0], way, lean); const { path } = m.shuttle, tag = `${venue} ${way} ${seed}`;
+    assert.ok(path.top < 2.6, `${tag} rose to ${path.top}`); assert.equal(path.net, '', tag); assert.ok(BM.isIn(path.end.x, path.end.z, 1, m.box), tag); assert.ok(way === 'down' ? path.end.z > -3.2 : path.end.z < -5, tag);
+  }
+  for (let seed = 1; seed < 30; seed++) { const m = new BM.Match({ seed, server: 1, level: seed / 30, venue: 'beach' }); while (m.state === 'serve') m.tick(BM.STEP); assert.ok(m.shuttle.path.top < 2.9 && !m.shuttle.path.net, `theirs rose to ${m.shuttle.path.top}`); }
+});

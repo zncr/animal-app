@@ -30,6 +30,7 @@ BM.sound = {
   },
   whoosh() { this.puff({ freq: 700, to: 2200, q: 1.5, loud: 0.12, rise: 0.05, fall: 0.12 }); },
   jump() { this.puff({ freq: 2600, to: 3400, q: 9, loud: 0.14, rise: 0.01, fall: 0.07 }); this.tone({ freq: 200, to: 420, loud: 0.08, fall: 0.14, type: 'sine' }); },
+  bump(hard) { this.tone({ freq: hard ? 150 : 210, to: 60, loud: hard ? 0.7 : 0.25, fall: hard ? 0.28 : 0.12, type: 'sine' }); this.puff({ freq: hard ? 700 : 500, to: 180, q: 0.7, loud: hard ? 0.6 : 0.2, fall: hard ? 0.2 : 0.1 }); if (hard) [14, 11, 14, 11].forEach((n, i) => this.tone({ freq: 440 * 2 ** (n / 12), loud: 0.06, fall: 0.12, type: 'sine', wait: 0.16 + i * 0.11 })); },
   net() { this.puff({ freq: 420, q: 0.8, loud: 0.35, fall: 0.16 }); },
   floor() { this.tone({ freq: 260, to: 140, loud: 0.16, fall: 0.06 }); this.puff({ freq: 900, q: 1, loud: 0.12, fall: 0.05 }); },
   crowd(joy) { this.puff({ freq: joy ? 1100 : 520, to: joy ? 1500 : 330, q: 0.7, loud: joy ? 0.12 + joy * 0.13 : 0.1, rise: 0.18, fall: joy ? 0.7 + joy : 0.6 }); if (joy) for (let i = 0; i < 6 + joy * 14; i++) this.puff({ freq: 1600 + Math.random() * 1400, q: 2, loud: 0.05 + Math.random() * 0.05, fall: 0.035, wait: 0.1 + Math.random() * (0.6 + joy) }); },

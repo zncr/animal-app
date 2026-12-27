@@ -34,6 +34,22 @@
       this.tape = put(scene, new T.BoxGeometry(wide, 0.075, 0.03), paint('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.25 }), 0, C.net - 0.037, 0); this.tape.castShadow = true;
       const post = paint('#ffd23f'); for (const s of [1, -1]) { put(scene, new T.CylinderGeometry(0.04, 0.04, 1.58, 14), post, s * C.posts, 0.79, 0).castShadow = true; put(scene, new T.CylinderGeometry(0.16, 0.2, 0.09, 18), post, s * C.posts, 0.045, 0).castShadow = true; }
 
+      // Barriers a metre outside the lines, in the style of each place
+      const cover = BM.picture(256, 128, (g, w, h) => {
+        const { fence, board, letters } = this.look, r = BM.random(6);
+        if (fence === 'stripes') { g.fillStyle = '#fff3df'; g.fillRect(0, 0, w, h); g.fillStyle = '#e5533d'; for (const x of [0, 2]) g.fillRect(x * w / 4, 0, w / 4, h); }
+        else if (fence === 'ice') { g.fillStyle = '#c4e2ff'; g.fillRect(0, 0, w, h); g.strokeStyle = '#86aee6'; g.lineWidth = 5; g.strokeRect(0, 0, w, h); g.strokeRect(-w / 2, h / 2, w, h / 2); g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 7; i++) { const x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 22, y - 18); g.stroke(); } }
+        else if (fence === 'logs') { for (let i = 0; i < 6; i++) { const x = i * w / 6, f = g.createLinearGradient(x, 0, x + w / 6, 0); f.addColorStop(0, '#5d3b20'); f.addColorStop(0.45, '#b98a4d'); f.addColorStop(1, '#5d3b20'); g.fillStyle = f; g.fillRect(x, 0, w / 6, h); g.strokeStyle = 'rgba(60,34,16,.5)'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { const a = x + 8 + r() * 26, y = r() * h * 0.6; g.beginPath(); g.moveTo(a, y); g.lineTo(a, y + 30); g.stroke(); } } }
+        else { g.fillStyle = board; g.fillRect(0, 0, w, h); g.fillStyle = letters; g.fillRect(0, 0, 5, h); g.fillRect(w - 5, 0, 5, h); g.beginPath(); g.ellipse(w / 2, h / 2 + 16, 24, 19, 0, 0, 7); g.fill(); for (const a of [-1, -0.35, 0.35, 1]) { g.beginPath(); g.ellipse(w / 2 + a * 29, h / 2 - 18 + Math.abs(a) * 12, 9, 12, a / 2, 0, 7); g.fill(); } }
+      });
+      const fence = new T.Group(), front = new T.MeshStandardMaterial({ map: cover, roughness: 0.85 }), X = C.halfWidth + C.barrier + 0.06, Z = C.halfLength + C.barrier + 0.06, high = 0.5; this.pad = paint('#fff', { roughness: 0.7 });
+      for (const s of [1, -1]) {
+        for (let i = 0; i < 14; i++) put(fence, new T.BoxGeometry(Z / 7, high, 0.1), front, s * X, high / 2, -Z + (i + 0.5) * Z / 7, [0, Math.PI / 2, 0]);
+        for (let i = 0; i < 7; i++) put(fence, new T.BoxGeometry(X / 3.5, high, 0.1), front, -X + (i + 0.5) * X / 3.5, high / 2, s * Z);
+        put(fence, new T.BoxGeometry(0.17, 0.09, Z * 2 + 0.17), this.pad, s * X, high + 0.03, 0); put(fence, new T.BoxGeometry(X * 2, 0.09, 0.17), this.pad, 0, high + 0.03, s * Z);
+      }
+      fence.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); BM.weld(fence); scene.add(fence);
+
       // The name board behind the far end
       this.boards = BM.picture(2048, 128, (g, w, h) => {
         const { board, letters } = this.look; g.fillStyle = board; g.fillRect(0, 0, w, h); g.fillStyle = letters; g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = '60px "Lilita One", sans-serif';
@@ -56,7 +72,7 @@
       put(u, new T.BoxGeometry(0.5, 0.06, 0.5), wood, 0, 1.6, 0); put(u, new T.BoxGeometry(0.06, 0.55, 0.5), wood, -0.25, 1.9, 0);
       put(u, ball(0.22, 0.28, 0.21), brown, 0, 1.88, 0); put(u, ball(0.24, 0.2, 0.21), brown, 0, 2.2, 0); put(u, ball(0.15, 0.2, 0.15), wood, 0.09, 1.86, 0);
       for (const s of [1, -1]) { put(u, ball(0.04, 0.085, 0.085), wood, 0.19, 2.22, s * 0.085); put(u, ball(0.03, 0.045, 0.045), ink, 0.222, 2.22, s * 0.08); put(u, new T.ConeGeometry(0.06, 0.16, 10), brown, 0.02, 2.4, s * 0.15, [s * 0.4, 0, 0]); }
-      put(u, new T.ConeGeometry(0.035, 0.1, 10), beak, 0.25, 2.15, 0, [0, 0, -1.9]); u.position.set(-3.75, 0, 0); BM.weld(u); scene.add(u); this.owl = u;
+      put(u, new T.ConeGeometry(0.035, 0.1, 10), beak, 0.25, 2.15, 0, [0, 0, -1.9]); u.position.set(-4.15, 0, 0); BM.weld(u); scene.add(u); this.owl = u;
 
       // Light
       scene.fog = new T.Fog('#4a1430', 26, 46); this.sky = new T.HemisphereLight('#fff6ea', '#8a4a50', 1.5); scene.add(this.sky);
@@ -71,6 +87,7 @@
       if (!this.sets[venue]) { const set = this.sets[venue] = BM.SCENERY[venue](); this.scene.add(set.group); }
       for (const k in this.sets) this.sets[k].group.visible = k === venue;
       const set = this.set = this.sets[venue]; if (set.tint) set.tint(look);
+      this.pad.color.set({ pads: look.letters, stripes: '#ffd23f', ice: '#ffffff', logs: '#7dbb3f' }[look.fence]);
       this.floor.color.set(look.floor); this.scene.fog.color.set(look.wall); this.scene.background = look.sky ? (set.sky = set.sky || BM.picture(4, 256, (g, w, h) => { const f = g.createLinearGradient(0, 0, 0, h); look.sky.forEach((c, i) => f.addColorStop(i / (look.sky.length - 1), c)); g.fillStyle = f; g.fillRect(0, 0, w, h); })) : new T.Color(look.wall);
       this.sky.groundColor.set(look.floor); this.sky.color.set(look.glow).lerp(new T.Color('#fff'), 0.6); this.sky.intensity = look.soft || 1.5; this.sun.color.set(look.sun || '#fff2dc'); this.sun.intensity = look.hard || 2.5;
       this.crowd.forEach((m, w) => { m.seats = set.seats.filter((_, i) => i % 2 === w).slice(0, 240); m.count = m.seats.length; }); this.eyes.count = this.crowd[0].count * 2 + this.crowd[1].count * 2;

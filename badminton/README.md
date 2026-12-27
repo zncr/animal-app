@@ -19,6 +19,12 @@ A 3D badminton game for phones. Pick one of eight animals and win an eight-playe
 
 Opponents use theirs too, except in the very first match.
 
+**Stamina.** After a few seconds a point starts to use up stamina, faster the longer it lasts. Below three quarters an animal runs slower, down to about half speed. Most of what is missing comes back after each point. Every animal has its own amount.
+
+**Barriers.** They stand a metre outside the court. A gentle bump costs a little stamina; a crash at speed costs more and leaves the player dazed. Tapping past a barrier runs into it, and opponents who are beaten by a wide shot often do. The numbers for both are at the top of `js/match.js`.
+
+**Serves** are low and flat: swipe up for a long one, down for a short one.
+
 **Places.** A sports hall, a beach (a new wind every rally, shown at the top left and by the flags on the net), a snow court (slippery, so start running early) and a jungle (rain makes the shuttle fly further and faster). `WHERE` in `js/cup.js` says which round is played where.
 
 **Tournament.** Quarter-final, semi-final, final, each harder than the last. Matches are first to 11, two clear, 15 at the most. Lose and you play that match again. Winning the Bronze Cup opens Silver, and Silver opens Gold; each starts harder than the one before. Progress is saved in the browser after every point.
@@ -27,11 +33,11 @@ Opponents use theirs too, except in the very first match.
 | --- | --- |
 | `js/rules.js` | Court, scoring, the animals' abilities and special moves, the places, and the difficulty ladder (`BM.level`) |
 | `js/flight.js` | How a shuttle flies, and how to hit one so that it lands on a chosen spot |
-| `js/match.js` | One match: running, jumping, hitting, serving, points, wind and special moves |
+| `js/match.js` | One match: running, jumping, hitting, serving, points, stamina, barriers, wind and special moves |
 | `js/brain.js` | The computer player |
 | `js/cup.js` | The draw, the three cups, and how hard each round is and where it is played |
 | `js/animals.js` | The animals, racket, shuttle and trophies, built from simple shapes |
-| `js/arena.js` | Court, net, crowd, umpire and light |
+| `js/arena.js` | Court, net, barriers, crowd, umpire and light |
 | `js/places.js` | The scenery: hall, beach, snow and jungle |
 | `js/show.js` | Camera, movement, the rings, trail and confetti |
 | `js/touch.js` | Taps and swipes |

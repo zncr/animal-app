@@ -47,7 +47,11 @@
       this.tongue = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 1, 10).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#ff6f91' })); this.tongue.add(new T.Mesh(new T.SphereGeometry(0.1, 14, 10), this.tongue.material)); this.tongue.visible = false;
       const star = new T.Shape(); for (let i = 0; i < 10; i++) { const q = i % 2 ? 0.045 : 0.11, a = i / 10 * Math.PI * 2; star[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, Math.cos(a) * q); }
       this.dizzy = new T.Group(); for (let i = 0; i < 4; i++) this.dizzy.add(new T.Mesh(new T.ShapeGeometry(star), new T.MeshBasicMaterial({ color: YOU, side: T.DoubleSide }))); this.dizzy.visible = false;
-      this.game = new T.Group(); this.game.add(this.spot, this.feet, this.goal, this.aim, this.shade, this.birdie, this.trail, this.burst, ...this.auras, this.wave, this.ice, this.tongue, this.dizzy); this.scene.add(this.game); this.game.visible = false;
+      // Stamina bars over the players' heads, and sweat when they are worn out
+      const bar = (color, w, h, order) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).translate(w / 2, 0, 0), new T.MeshBasicMaterial({ color, depthTest: false, transparent: true, toneMapped: false })); m.position.x = -w / 2; m.renderOrder = order; return m; };
+      this.bars = [0, 1].map(() => { const g = new T.Group(); g.add(bar('#360c22', 0.98, 0.2, 8), bar('#7be05a', 0.9, 0.12, 9)); g.visible = false; return g; });
+      const drop = new T.MeshBasicMaterial({ color: '#9fdcff' }); this.sweat = [0, 1].map(() => { const g = new T.Group(); for (let i = 0; i < 4; i++) g.add(new T.Mesh(new T.SphereGeometry(0.05, 8, 6).scale(0.8, 1.3, 0.8), drop)); g.visible = false; return g; });
+      this.game = new T.Group(); this.game.add(...this.bars, ...this.sweat, this.spot, this.feet, this.goal, this.aim, this.shade, this.birdie, this.trail, this.burst, ...this.auras, this.wave, this.ice, this.tongue, this.dizzy); this.scene.add(this.game); this.game.visible = false;
     }
 
     confetti() {
@@ -73,7 +77,7 @@
     /* Moves the camera back until the whole court, and some air above it, is on screen. */
     frame() {
       const cam = this.camera, tall = this.w < this.h, pitch = (tall ? 46 : 37) * Math.PI / 180, look = V(0, tall ? 0.35 : 0.7, tall ? 0 : 0.5); cam.fov = tall ? 33 : 30; cam.updateProjectionMatrix();
-      const edge = C.halfWidth + 0.22, must = [V(edge, 0, C.halfLength + 0.25), V(-edge, 0, C.halfLength + 0.25), V(edge, 0, -C.halfLength), V(0, 2.6, -C.halfLength)], v = V(0, 0, 0), top = 1 - 2 * (tall ? 74 : 14) / this.h, low = tall ? 76 / this.h * 2 - 1 : -0.97; // clear of the score, the tips and the star
+      const edge = C.halfWidth + 0.22, must = [V(edge, 0, C.halfLength + 0.25), V(-edge, 0, C.halfLength + 0.25), V(edge, 0, -C.halfLength), V(0, 2.6, -C.halfLength), V(C.halfWidth + C.barrier + 0.1, 0.3, tall ? 2.6 : 0), ...(tall ? [] : [V(0, 0, C.halfLength + C.barrier)])], v = V(0, 0, 0), top = 1 - 2 * (tall ? 74 : 14) / this.h, low = tall ? 76 / this.h * 2 - 1 : -0.97; // clear of the score, the tips and the star
       for (let d = 8; d < 60; d += 0.25) {
         cam.position.set(look.x, look.y + Math.sin(pitch) * d, look.z + Math.cos(pitch) * d); cam.lookAt(look); cam.updateMatrixWorld();
         if (must.every(p => { v.copy(p).project(cam); return Math.abs(v.x) < 0.985 && v.y > low && v.y < top; })) break;
@@ -112,7 +116,7 @@
         a.root.position.set(p.x, p.y + hop, p.z); a.root.rotation.y = a.yaw;
         const air = p.y > 0.02; a.legs[0].rotation.x = air ? 0.75 : swing; a.legs[1].rotation.x = air ? -0.5 : a.hop ? swing : -swing;
         a.body.position.y = air ? 0 : Math.abs(Math.cos(a.step)) * 0.035 * run - (v < 0.4 && !ended ? 0.012 + Math.sin(this.time * 5 + n) * 0.012 : 0);
-        const lean = sad ? 0.3 : 0.1 + run * 0.12 * Math.sign(-f * p.vz || 1); a.body.rotation.x = ease(a.body.rotation.x, lean, 9, dt); a.body.rotation.z = ease(a.body.rotation.z, 0, 9, dt);
+        const lean = sad ? 0.3 : 0.1 + Math.max(0, 0.6 - p.energy) * 0.35 + run * 0.12 * Math.sign(-f * p.vz || 1); a.body.rotation.x = ease(a.body.rotation.x, lean, 9, dt); a.body.rotation.z = ease(a.body.rotation.z, 0, 9, dt);
         a.head.rotation.x = ease(a.head.rotation.x, sad ? 0.5 : s.y > 2.4 && !ended ? -0.35 : 0, 7, dt); a.tail.rotation.y = Math.sin(this.time * 3 + n + a.step) * (0.16 + run * 0.25);
 
         const long = p.timed === 'flamingo' ? 1.75 : 1; a.arms[0].scale.y = ease(a.arms[0].scale.y, long, 10, dt); a.arms[0].scale.x = a.arms[0].scale.z = 1 + (a.arms[0].scale.y - 1) * 0.35;
@@ -177,10 +181,17 @@
       });
       this.ice.material.opacity = ease(this.ice.material.opacity, ice, 8, dt); this.ice.visible = this.ice.material.opacity > 0.01;
       this.waveAge += dt; this.wave.visible = this.waveAge < 0.6; if (this.wave.visible) { this.wave.scale.setScalar(0.4 + this.waveAge * 16); this.wave.material.opacity = 1 - this.waveAge / 0.6; }
+      m.players.forEach((p, n) => {
+        const b = this.bars[n], a = this.cast[n], e = p.energy, wet = this.sweat[n]; b.visible = e < 0.985 && m.state !== 'over'; wet.visible = e < 0.4 && m.state !== 'over';
+        if (b.visible) { b.position.set(Math.max(-2.7, Math.min(2.7, p.x)), p.y + a.height + 0.34, p.z); b.quaternion.copy(cam.quaternion); b.scale.setScalar(cam.position.distanceTo(b.position) / this.home.length() * (n ? 0.95 : 1)); b.children[1].scale.x = Math.max(0.001, e); b.children[1].material.color.set(e > 0.6 ? '#7be05a' : e > 0.3 ? '#ffb02e' : '#ff5540'); }
+        if (wet.visible) wet.children.forEach((d, i) => { const t = (this.time * 1.3 + i * 0.25) % 1, w = i * 1.57 + 0.6; d.position.set(p.x + Math.cos(w) * (0.22 + t * 0.32), p.y + a.height * 0.86 + t * 0.5 - t * t * 0.85, p.z + Math.sin(w) * (0.22 + t * 0.32)); d.scale.setScalar(1 - t * 0.6); });
+      });
       const dazed = m.players.find(p => p.stun > 0); this.dizzy.visible = !!dazed; if (dazed) { const top = this.cast[dazed.id].height + 0.12; this.dizzy.children.forEach((s, i) => { const a = this.time * 5 + i * 1.57; s.position.set(dazed.x + Math.cos(a) * 0.36, dazed.y + top + Math.sin(a * 2) * 0.03, dazed.z + Math.sin(a) * 0.36); s.quaternion.copy(cam.quaternion); }); }
       const licker = m.players.find(p => p.swing && p.swing.tongue && m.time - p.swing.at < 0.24); this.tongue.visible = !!licker;
       if (licker) { const w = licker.swing, from = this.cast[licker.id].head.getWorldPosition(V(0, 0, 0)); from.z -= licker.side * 0.2; from.y += 0.05; const way = V(w.x, w.y, w.z).sub(from), t = (m.time - w.at) / 0.24, far = Math.max(0.05, way.length() * (t < 0.35 ? 1 : 1.54 * (1 - t))); this.tongue.position.copy(from); this.tongue.quaternion.setFromUnitVectors(UP, way.normalize()); this.tongue.scale.set(1, far, 1); this.tongue.children[0].position.y = 1; this.tongue.children[0].scale.set(1, 1 / far, 1); }
     }
+    /* Somebody ran into the barrier. */
+    crash(e) { this.burst.position.set(e.x, 0.55, e.z); this.burstAge = 0; this.burstSize = e.hard ? 1.6 : 0.8; this.burst.material.color.set('#fff3df'); if (e.hard) this.shake = Math.max(this.shake, 1.6); }
     /* A special move leaves the racket. */
     unleash(e) {
       const p = this.match.players[e.who]; this.next = e.animal; if (e.animal !== 'elephant' && e.animal !== 'kangaroo') return;

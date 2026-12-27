@@ -20,13 +20,14 @@
 
   /* --- start screen --- */
   const LABELS = { speed: 'Speed', power: 'Power', jump: 'Jump', control: 'Control' };
+  const scene = () => { const t = me.cup, c = t ? t.cup : me.pick; show.arena.dress(c, undefined, BM.venue(c, t ? t.round : 0)); }; // the start screen shows where you play next
   const home = () => {
-    match = null; running = false; const t = me.cup; show.arena.dress(t ? t.cup : me.pick); show.pose(me.animal);
+    match = null; running = false; const t = me.cup; scene(); show.pose(me.animal);
     $('pick').innerHTML = Object.keys(BM.ANIMALS).map(id => `<button data-id="${id}" aria-label="${BM.ANIMALS[id].name}"><img src="${show.faces[id]}" alt=""></button>`).join('');
     $('go').dataset.sure = ''; tell(); go('home');
   };
   const tell = () => {
-    const a = BM.ANIMALS[me.animal], t = me.cup; $('aName').textContent = a.name; $('aLine').textContent = a.line;
+    const a = BM.ANIMALS[me.animal], t = me.cup; $('aName').textContent = a.name; const s = BM.SPECIALS[me.animal]; $('aLine').innerHTML = `<b>${s.name}.</b> ${s.line}`;
     if (!$('aStats').children.length) $('aStats').innerHTML = Object.keys(LABELS).map(k => `<div><dt>${LABELS[k]}</dt><dd><i id="st-${k}"></i></dd></div>`).join('');
     for (const k in LABELS) { $('st-' + k).style.width = a[k] * 100 + '%'; $('st-' + k).parentElement.setAttribute('aria-label', Math.round(a[k] * 10) + ' out of 10'); }
     for (const b of $('pick').children) b.setAttribute('aria-pressed', b.dataset.id === me.animal);
@@ -51,21 +52,31 @@
     $('bracket').innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>${seats.join('')}<img class="prize" src="${show.faces[cup.id]}" alt="${cup.name}">`;
     const d = BM.difficulty(t.cup, t.round), again = me.match && me.match.score; $('dCup').textContent = cup.name;
     $('dNext').textContent = `${BM.ROUNDS[t.round]}: ${BM.ANIMALS[t.you].name} v ${BM.ANIMALS[foe].name}`;
+    const where = BM.VENUES[BM.venue(t.cup, t.round)]; $('dWhere').textContent = `${where.name}. ${where.line}.`;
     $('dHard').innerHTML = `<i style="width:${10 + d * 90}%"></i>`; $('dHard').setAttribute('aria-label', `Difficulty ${Math.round(1 + d * 9)} out of 10`);
     $('play').textContent = again ? `Carry on at ${again[0]}–${again[1]}` : t.tries ? 'Try again' : 'Play'; go('draw');
   };
 
   /* --- a match --- */
   const play = () => {
-    const t = me.cup, was = me.match; show.arena.dress(t.cup, `${BM.CUPS[t.cup].name}: ${BM.ROUNDS[t.round].toLowerCase()}`);
-    match = new BM.Match({ ...(was || {}), you: t.you, foe: BM.Cup.foe(t), level: BM.difficulty(t.cup, t.round) }); match.events.length = 0;
-    $('hYou').src = show.faces[t.you]; $('hFoe').src = show.faces[BM.Cup.foe(t)]; $('hRound').textContent = BM.ROUNDS[t.round]; $('tip').textContent = ''; $('word').className = $('shout').className = '';
-    show.start(match); score(); go('hud'); running = true; freeze = 0; shout(BM.ROUNDS[t.round], `First to ${BM.TO}, two clear`); snd.crowd(0.6);
+    const t = me.cup, was = me.match, venue = BM.venue(t.cup, t.round), place = BM.VENUES[venue]; show.arena.dress(t.cup, `${BM.CUPS[t.cup].name}: ${BM.ROUNDS[t.round].toLowerCase()}`, venue);
+    match = new BM.Match({ ...(was || {}), you: t.you, foe: BM.Cup.foe(t), level: BM.difficulty(t.cup, t.round), venue }); match.events.length = 0;
+    $('hYou').src = show.faces[t.you]; $('hFoe').src = show.faces[BM.Cup.foe(t)]; $('hRound').textContent = BM.ROUNDS[t.round]; $('tip').textContent = ''; $('word').className = $('word2').className = 'word'; $('shout').className = ''; $('star').lastChild.textContent = BM.SPECIALS[t.you].name; $('star').setAttribute('aria-label', BM.SPECIALS[t.you].name); $('mFoe').hidden = !match.level.special; blows(); meters();
+    show.start(match); score(); go('hud'); running = true; freeze = 0; shout(venue === 'hall' ? BM.ROUNDS[t.round] : place.name, venue === 'hall' ? `First to ${BM.TO}, two clear` : place.line); snd.crowd(0.6);
   };
   const score = () => { $('sYou').textContent = match.score[0]; $('sFoe').textContent = match.score[1]; document.querySelector('.you').classList.toggle('serving', match.server === 0); document.querySelector('.foe').classList.toggle('serving', match.server === 1); };
   const play1 = (el, cls = 'on') => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
   const shout = (big, small = '') => { const s = $('shout'); s.textContent = big; if (small) { const e = document.createElement('small'); e.textContent = small; s.append(e); } play1(s); };
-  const word = (text, good) => { const p = match.players[0], g = show.glass(p.x, p.y + 2.35, p.z), w = $('word'); w.textContent = text; w.style.color = good ? '#ffd23f' : '#fff3df'; w.style.left = Math.max(50, Math.min(innerWidth - 50, g.x)) + 'px'; w.style.top = g.y + 'px'; play1(w); };
+  const word = (text, good, who = 0) => { const p = match.players[who], g = show.glass(p.x, p.y + 2.35, p.z), w = $(who ? 'word2' : 'word'); w.textContent = text; w.style.color = good ? '#ffd23f' : '#fff3df'; w.style.left = Math.max(50, Math.min(innerWidth - 50, g.x)) + 'px'; w.style.top = g.y + 'px'; play1(w); };
+  const ARROW = '<svg viewBox="0 0 30 14" aria-hidden="true"><path d="M2 7h23M19 2l6 5-6 5" fill="none" stroke="#ffd23f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const blows = () => { const w = match.air.wind, el = $('wind'); el.hidden = !w; if (!w) return; const strong = Math.min(3, Math.ceil((Math.abs(w) - 0.3) / 0.27)); el.className = w < 0 ? 'left' : ''; el.innerHTML = 'Wind ' + ARROW.repeat(Math.max(1, strong)); el.setAttribute('aria-label', `Wind to the ${w < 0 ? 'left' : 'right'}, ${['light', 'fresh', 'strong'][Math.max(1, strong) - 1]}`); };
+  let shown = ''; // the star and the bar under the other score, touched only when they change
+  const meters = () => {
+    const [you, foe] = match.players, lasts = BM.SPECIALS[you.animal].lasts, fill = you.timed ? you.left / lasts : you.armed ? 1 : you.meter, ready = you.meter >= 1, on = !!(you.armed || you.timed), theirs = foe.armed || foe.timed ? 1 : foe.meter, now = [fill.toFixed(2), ready, on, theirs.toFixed(2)].join();
+    if (now === shown) return; shown = now; const s = $('star'); s.style.setProperty('--full', fill); s.className = ready ? 'ready' : on ? 'on' : ''; $('mFoe').style.width = theirs * 100 + '%'; $('mFoe').className = theirs >= 1 ? 'full' : '';
+    if (ready && !meters.was) snd.full(); meters.was = ready;
+  };
+  const special = () => { const p = match.players[0]; if (p.meter < 1) { if (!p.armed && !p.timed) { nudge = show.time + 1.6; hint = 'Keep hitting to fill the star'; } } else if (match.special(p)) learn('special'); };
   const learn = k => { me.learnt[k] = (me.learnt[k] || 0) + 1; }, knows = (k, n) => (me.learnt[k] || 0) >= n;
 
   const WHY = { ace: ['Ace!', 'Serve not returned'], smash: ['Smash!', 'Nothing they could do'], winner: ['Point!', 'It landed in'], net: ['Net', ''], out: ['Out', ''], fault: ['Fault', 'The serve missed the box'] };
@@ -74,7 +85,10 @@
     if (e.type === 'hit') {
       snd.hit(e.kind, e.q); show.contact(e); if (e.kind === 'smash') { freeze = 0.07; show.arena.cheer = Math.max(show.arena.cheer, 0.3); }
       if (mine && e.kind === 'serve') learn('serve'); else if (mine) { learn('hit'); if (e.to) show.showAim(Math.max(-2.59, Math.min(2.59, e.to.x)), Math.max(-6.7, e.to.z)); if (e.kind === 'drop' || e.kind === 'net') learn('drop'); if (e.kind === 'smash') { learn('smash'); word(`${e.kmh} km/h`, true); } else word(e.word, e.q > 0.9); }
-    } else if (e.type === 'miss') { snd.whoosh(); if (mine) word('Too early', false); }
+    } else if (e.type === 'special') { snd.charge(mine); if (BM.SPECIALS[e.animal].lasts) snd.unleash(e.animal); word(`${BM.SPECIALS[e.animal].name}!`, true, e.who); }
+    else if (e.type === 'move') { snd.unleash(e.animal); show.unleash(e); show.arena.cheer = Math.max(show.arena.cheer, 0.4); }
+    else if (e.type === 'serve') blows();
+    else if (e.type === 'miss') { snd.whoosh(); if (mine) word('Too early', false); }
     else if (e.type === 'jump') { snd.jump(); if (mine) learn('jump'); }
     else if (e.type === 'net') { snd.net(); show.netHit = show.time; }
     else if (e.type === 'point') {
@@ -89,11 +103,12 @@
   /* Short prompts until each thing has been done a few times. */
   const tips = () => {
     const m = match, you = m.players[0], k = m.mark, el = $('tip'); let say = '';
-    if (show.time < nudge) say = 'Swipe to hit. No need to aim';
+    if (show.time < nudge) say = hint;
     else if (m.state === 'serve' && m.server === 0 && m.ready) say = knows('serve', 3) ? m.time - m.since > 2.5 ? 'Swipe to serve' : '' : 'Swipe up to serve';
     else if (m.state === 'rally' && k && m.shuttle.last === 1) {
       const there = Math.hypot(you.x - k.x, you.z - k.z) < 0.6, left = k.at - m.time, high = k.t > 0.9 && k.y > 1.9;
       if (k.out && m.level.d < 0.5) say = 'Going out: leave it!';
+      else if (knows('hit', 5) && !knows('special', 2) && you.meter >= 1) say = `Tap the star: ${BM.SPECIALS[you.animal].name}`;
       else if (!knows('run', 4) && !there) say = 'Tap the yellow ring to run there';
       else if (!knows('hit', 5) && there) say = left < 0.25 ? 'Now! Swipe' : 'When the ring closes, swipe to hit';
       else if (knows('hit', 5) && !knows('smash', 3) && high) say = 'Swipe up just before the ring closes to smash';
@@ -123,7 +138,7 @@
     $('shTitle').textContent = title; $('shBody').innerHTML = body; $('shButtons').innerHTML = ''; $('sheet').hidden = false;
     buttons.forEach(([text, f], i) => { const b = document.createElement('button'); b.textContent = text; if (!i) b.className = 'main'; b.onclick = () => { snd.tick(); $('sheet').hidden = true; f(); }; $('shButtons').append(b); }); $('shButtons').firstChild.focus({ preventScroll: true });
   };
-  const pause = () => { if (!running || match.state === 'over') return; running = false; card('Paused', '', [['Carry on', () => { running = true; }], ['How to play', () => { how(() => { running = true; pause(); }); }], [me.quiet ? 'Sound on' : 'Sound off', () => { hush(); running = true; pause(); }], ['Leave the match', home]]); };
+  const pause = () => { if (!running || match.state === 'over') return; running = false; snd.place(''); card('Paused', '', [['Carry on', () => { running = true; }], ['How to play', () => { how(() => { running = true; pause(); }); }], [me.quiet ? 'Sound on' : 'Sound off', () => { hush(); running = true; pause(); }], ['Leave the match', home]]); };
   const hush = () => { me.quiet = !me.quiet; snd.on = !me.quiet; save(); $('quiet').setAttribute('aria-pressed', me.quiet); };
   const court = inner => `<svg viewBox="0 0 74 84" aria-hidden="true"><rect width="74" height="84" fill="#dd5c3f"/><path d="M21 8h32l9 68H12z" fill="#1b8a5f" stroke="#fff" stroke-width="2"/><path d="M14 38h46" stroke="#fff" stroke-width="4"/>${inner}</svg>`;
   const finger = (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="4.5" fill="#fff"/>`, ring = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="10" ry="6" fill="#ffd23f"/>`;
@@ -131,9 +146,9 @@
   const how = then => card('How to play', `<div class="steps">
     <div>${court(ring(48, 60) + finger(48, 58))}<p><b>Tap your side</b> to run there. The yellow ring shows where to meet the shuttle.</p></div>
     <div>${court(ring(37, 62) + arrow('M20 62h34m-9-8l9 8-9 8'))}<p><b>Swipe</b> as the ring closes to hit it. The game picks the spot, so there is no need to aim. Lean left or right to choose a side.</p></div>
-    <div>${court(ring(37, 68) + arrow('M37 66V44m-8 8l8-9 8 9'))}<p><b>Swipe up</b> just before the ring closes to jump and smash.</p></div>
-    <div>${court(ring(37, 50) + arrow('M37 48v22m-8-8l8 9 8-9'))}<p><b>Swipe down</b> for a soft drop, just over the net.</p></div></div>
-    <p style="margin-top:12px">After each shot your animal runs back to the middle by itself. Win three matches, first to ${BM.TO} points, to take the cup. Lose one and you play it again.</p>`, [['Got it', then]]);
+    <div>${court(ring(37, 68) + arrow('M37 66V44m-8 8l8-9 8 9'))}<p><b>Swipe up</b> just before the ring closes to jump and smash. <b>Swipe down</b> for a soft drop, just over the net.</p></div>
+    <div>${court('<path d="M37 34l6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2z" fill="#ffd23f"/>')}<p><b>Tap the star</b> when it is full for your special move. Every hit fills it, and each animal has its own.</p></div></div>
+    <p style="margin-top:12px">After each shot your animal runs back to the middle by itself. Win three matches to take the cup. Watch for wind on the beach, slippery snow, and jungle rain that makes the shuttle faster.</p>`, [['Got it', then]]);
 
   /* --- fingers --- */
   const YOUR_SIDE = 0.25; let before = null;
@@ -142,12 +157,15 @@
     if (k && m.shuttle.last === 1 && Math.hypot(k.x - x, k.z - z) < 1.15) to = k; // a thumb is wide, so near the ring is on it
     if (m.move(m.players[0], to.x, to.z)) { show.showGoal(m.players[0].tx, m.players[0].tz); if (to === k && show.ran !== m.shot) { show.ran = m.shot; learn('run'); } }
   };
-  let nudge = 0;
+  let nudge = 0, hint = '';
+  const onStar = (x, y) => { const r = $('star').getBoundingClientRect(); return Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) < r.width / 2; };
   const swing = (dx, dy) => { const { way, lean } = BM.swipeWay(dx, dy); match.swing(match.players[0], way, lean); };
   const taps = {
     tap(px, py) {
-      snd.wake(); if (!running) return; const p = match.players[0], { x, z } = show.floorAt(px, py); before = { tx: p.tx, tz: p.tz, chose: p.chose };
-      if (z > YOUR_SIDE) run(x, z); else nudge = show.time + 1.6; // taps on the far side do nothing, so say what does
+      snd.wake(); if (!running) return; const p = match.players[0], { x, z } = show.floorAt(px, py), k = match.mark, ring = k && match.shuttle.last === 1 && Math.hypot(k.x - x, k.z - z) < 1.15;
+      if (onStar(px, py) && (p.meter >= 1 || !ring)) { before = null; special(); return; } // the ring can reach the star's corner, where it comes first unless the star is full
+      before = { tx: p.tx, tz: p.tz, chose: p.chose };
+      if (z > YOUR_SIDE) run(x, z); else { nudge = show.time + 1.6; hint = 'Swipe to hit. No need to aim'; } // taps on the far side do nothing, so say what does
     },
     swipe(dx, dy, undo) { snd.wake(); if (!running) return; if (undo && before) Object.assign(match.players[0], before); swing(dx, dy); },
   };
@@ -159,8 +177,9 @@
       // The very first shots are played in slow motion.
       const learning = match.state === 'rally' && match.shuttle.last === 1 && !knows('hit', 3) ? 0.62 : 1;
       if (freeze > 0) freeze -= real; else match.advance(real * match.level.pace * learning * (match.state === 'over' ? 0.6 : 1));
-      match.events.splice(0).forEach(react); if (match) tips();
+      match.events.splice(0).forEach(react); if (match) { tips(); meters(); }
     }
+    snd.place(match && running ? match.setup.venue : '');
     show.update(match && !running ? 0 : real, running);
   };
   const loop = now => {
@@ -174,13 +193,13 @@
   const boot = () => {
     show = new BM.Show($('court')); snd.on = !me.quiet; BM.touch($('court'), taps); globalThis.game = { get match() { return match; }, show, me, tap: taps, frame, still: false }; // for tests
     $('pick').onclick = e => { const b = e.target.closest('button'); if (!b) return; me.animal = b.dataset.id; snd.wake(); snd.tick(); show.pose(me.animal); tell(); save(); fit(); };
-    $('cups').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; me.pick = +b.dataset.cup; snd.wake(); snd.tick(); if (!me.cup) show.arena.dress(me.pick); tell(); save(); };
+    $('cups').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; me.pick = +b.dataset.cup; snd.wake(); snd.tick(); if (!me.cup) scene(); tell(); save(); };
     $('go').onclick = () => { snd.wake(); if (me.cup) bracket(); else begin(); };
     $('fresh').onclick = () => { snd.wake(); snd.tick(); if ($('fresh').dataset.sure) { $('fresh').dataset.sure = ''; begin(); } else { $('fresh').dataset.sure = 1; tell(); } };
-    $('how').onclick = () => how(() => {}); $('quiet').onclick = () => { hush(); snd.wake(); snd.tick(); }; $('pause').onclick = pause;
+    $('how').onclick = () => how(() => {}); $('quiet').onclick = () => { hush(); snd.wake(); snd.tick(); }; $('pause').onclick = pause; $('star').onclick = () => { if (running) special(); };
     $('drawBack').onclick = home; $('play').onclick = () => { snd.wake(); play(); }; $('eHome').onclick = home;
     addEventListener('resize', fit); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); document.addEventListener('gesturestart', e => e.preventDefault());
-    addEventListener('keydown', e => { if (e.key === 'Escape') pause(); const d = { ' ': [0, -1], ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (d && running && !e.repeat) { e.preventDefault(); snd.wake(); swing(...d); } });
+    addEventListener('keydown', e => { if (e.key === 'Escape') pause(); if (e.key === 'x' && running && !e.repeat) { snd.wake(); special(); } const d = { ' ': [0, -1], ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (d && running && !e.repeat) { e.preventDefault(); snd.wake(); swing(...d); } });
     home(); last = performance.now(); requestAnimationFrame(loop); $('loading').classList.add('gone');
     if (document.fonts?.load) Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.ready]).then(() => { BM.lettering(); fit(); }).catch(() => {});
   };

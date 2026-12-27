@@ -16,8 +16,11 @@
       }
       if (m.state !== 'rally') return;
       if (m.shuttle.last === me.id) { if (m.time - m.shotAt > 0.12) m.move(me, m.shuttle.path.end.x * 0.15, me.side * 3.5); return; }
-      if (m.shot !== this.seen && m.time - m.shotAt >= this.level.react) { this.seen = m.shot; this.think(); }
-      if (this.plan && this.seen === m.shot) this.act();
+      if (me.sky) return; // a Moon jump looks after itself
+      // A trick shot has to be read twice: once off the racket, and again when it swerves.
+      const { path, i } = m.shuttle, swerved = i >= path.reveal, news = m.shot + (swerved ? 0.5 : 0), react = this.level.react * (me.timed === 'cheetah' ? 0.5 : 1) * (swerved ? 0.7 : 1);
+      if (news !== this.seen && m.time - (swerved ? m.shownAt : m.shotAt) >= react) { this.seen = news; if (me.meter >= 1 && r() < 0.6) m.special(me); if (!me.sky) this.think(); }
+      if (this.plan && Math.floor(this.seen) === m.shot) this.act();
     }
 
     think() {
@@ -39,6 +42,7 @@
 
     act() {
       const { m, me, plan, level } = this;
+      if (me.stun > 0) return;
       if (plan.leave) { m.move(me, me.x, me.z); return; }
       m.move(me, plan.x, plan.z);
       if (plan.leapAt && m.time >= plan.leapAt) { plan.leapAt = 0; m.jump(me); }
@@ -56,7 +60,7 @@
 
     /* Weighs nine spots. A better player looks for the one furthest from you. */
     choose() {
-      const { m, me, level } = this, you = m.players[1 - me.id], s = m.shuttle, r = m.random, inside = 0.28 + (1 - level.touch) * 0.6;
+      const { m, me, level } = this, you = m.players[1 - me.id], s = m.shuttle, r = m.random, inside = 0.28 + (1 - level.touch) * 0.6 + Math.abs(m.air.wind) * 0.4; // further from the lines in a wind
       let best = null, top = -1e9;
       for (const x of [-1, 0, 1]) for (const depth of [1.25, 3.9, C.halfLength - inside - 0.1]) {
         const spot = { x: x * (C.halfWidth - inside), z: -me.side * depth };

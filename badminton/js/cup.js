@@ -8,6 +8,9 @@
     { id: 'silver', name: 'Silver Cup', from: 0.32, to: 0.72 },
     { id: 'gold', name: 'Gold Cup', from: 0.62, to: 1 },
   ];
+  /* Where each round is played. The first match is indoors, and the Gold final comes home to the hall. */
+  const WHERE = [['hall', 'beach', 'snow'], ['jungle', 'snow', 'beach'], ['beach', 'jungle', 'hall']];
+  BM.venue = (cup, round) => WHERE[cup][round];
   BM.difficulty = (cup, round) => { const c = BM.CUPS[cup]; return c.from + (c.to - c.from) * round / 2; };
 
   BM.Cup = {

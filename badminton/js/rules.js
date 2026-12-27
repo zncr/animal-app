@@ -33,19 +33,43 @@ globalThis.BM = globalThis.BM || {};
     frog: { name: 'Frog', line: 'Quick and springy, but a little wild.', speed: 0.8, power: 0.55, jump: 0.9, control: 0.3, reach: 1.28 },
   };
 
+  /* One special move each. Hitting fills a meter; a full one can be spent on this. With `lasts` it works for
+   * that many seconds of play, otherwise it waits for the next chance to be used. */
+  BM.SPECIALS = {
+    fox: { name: 'Trick shot', line: 'Your next shot swerves off the other way.' },
+    panda: { name: 'Heavy hit', line: 'Your next shot is so heavy that only a weak, high reply comes back.' },
+    kangaroo: { name: 'Moon jump', line: 'Leaps sky-high by itself and smashes the next high shuttle.' },
+    cheetah: { name: 'Cheetah time', line: 'Everything slows down except you.', lasts: 3 },
+    penguin: { name: 'Ice court', line: 'Freezes the other half, so they slip and slide.', lasts: 5 },
+    elephant: { name: 'Big stomp', line: 'Your next shot shakes the floor and stops them for a moment.' },
+    flamingo: { name: 'Big stretch', line: 'Nearly twice the reach for a while.', lasts: 5 },
+    frog: { name: 'Tongue snap', line: 'Your tongue sends the next shuttle back by itself.' },
+  };
+
+  /* Where matches are played. wind is how strongly it blows, grip how well shoes hold the floor, and drag how
+   * much the air slows the shuttle. */
+  BM.VENUES = {
+    hall: { name: 'Sports hall', line: 'No wind and a good floor', wind: 0, grip: 1, drag: 1 },
+    beach: { name: 'Beach', line: 'The wind pushes the shuttle', wind: 1, grip: 1, drag: 1 },
+    snow: { name: 'Snow court', line: 'Slippery, so start running early', wind: 0, grip: 0.42, drag: 1 },
+    jungle: { name: 'Jungle', line: 'Rain makes the shuttle heavy and fast', wind: 0, grip: 1, drag: 0.72 },
+  };
+
   /* How hard a match is, from 0 (the first match of the Bronze Cup) to 1 (the Gold Cup final).
    * pace slows the whole match down so there is time to tap; lunge and early are how forgiving your
    * own swing is. The rest describes the computer player: seconds to react, running speed, how far it
    * misjudges a shot (blur), how often it misses or plays a loose shot, how cleanly it hits (touch),
-   * how much it looks for the open court (seek), how often it smashes, and how hard. */
+   * how much it looks for the open court (seek), how often it smashes, and how hard, and how fast its
+   * special move fills up (not at all in the very first match). */
   const LADDER = {
     pace: [0.6, 0.68, 0.76], react: [0.5, 0.37, 0.27], speed: [0.72, 0.85, 0.95], blur: [0.38, 0.22, 0.13], miss: [0.09, 0.05, 0.025],
     loose: [0.09, 0.07, 0.05], touch: [0.55, 0.7, 0.82], seek: [0, 0.35, 0.72], smash: [0.05, 0.22, 0.46], power: [0.5, 0.66, 0.88],
-    lunge: [0.42, 0.36, 0.31], early: [0.55, 0.46, 0.4],
+    lunge: [0.42, 0.36, 0.31], early: [0.55, 0.46, 0.4], special: [0.4, 0.65, 0.9],
   };
   BM.level = d => {
     const level = { d }, at = Math.max(0, Math.min(1, d)) * 2, i = Math.min(1, Math.floor(at));
     for (const k in LADDER) level[k] = LADDER[k][i] + (LADDER[k][i + 1] - LADDER[k][i]) * (at - i);
+    if (d <= 0) level.special = 0;
     return level;
   };
 

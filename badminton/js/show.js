@@ -3,6 +3,8 @@
   const BM = globalThis.BM, T = THREE, C = BM.COURT;
   const YOU = '#ffd23f', FOE = '#3d7bf0', calm = matchMedia('(prefers-reduced-motion: reduce)');
   BM.TEAM = [[YOU, '#c43a26'], [FOE, '#fff3df']];
+  // The glow of each special move.
+  const GLOW = { fox: '#ff9d3c', panda: '#b06bff', kangaroo: '#ff5a2c', cheetah: '#ffe14d', penguin: '#8fe3ff', elephant: '#ff7ab0', flamingo: '#ff8fc4', frog: '#a8f04f' };
   const ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
   const V = (x, y, z) => new T.Vector3(x, y, z), UP = V(0, 1, 0);
 
@@ -38,7 +40,14 @@
       const ix = []; for (let i = 0; i < n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(ix);
       this.trail = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false })); this.trail.frustumCulled = false; this.past = [];
       this.burst = new T.Mesh(new T.CircleGeometry(0.5, 24), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: BM.picture(128, 128, c => { c.translate(64, 64); c.fillStyle = '#fff'; c.beginPath(); for (let i = 0; i < 20; i++) { const r = i % 2 ? 26 : 62, a = i / 20 * Math.PI * 2; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.fill(); }) })); this.burst.visible = false; this.burstAge = 9;
-      this.game = new T.Group(); this.game.add(this.spot, this.feet, this.goal, this.aim, this.shade, this.birdie, this.trail, this.burst); this.scene.add(this.game); this.game.visible = false;
+      this.auras = [0, 1].map(() => { const g = new T.Group(); g.add(flat(new T.RingGeometry(0.5, 0.6, 40), '#ffffff', 0.9), flat(new T.CircleGeometry(0.5, 32), '#ffffff', 0.3)); g.visible = false; return g; });
+      this.wave = flat(new T.RingGeometry(0.86, 1, 56), '#ffffff'); this.wave.visible = false; this.waveAge = 9;
+      this.ice = flat(new T.PlaneGeometry(C.halfWidth * 2 + 0.2, C.halfLength), '#ffffff', 0); this.ice.position.y = 0.0148; this.ice.renderOrder = 1; this.ice.visible = false;
+      this.ice.material.map = BM.picture(256, 330, (c, w, h) => { c.fillStyle = '#bfeaff'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineCap = 'round'; const r = BM.random(21); for (let i = 0; i < 26; i++) { const x = r() * w, y = r() * h, l = 20 + r() * 70; c.lineWidth = 1 + r() * 4; c.beginPath(); c.moveTo(x, y); c.lineTo(x + l, y - l * 0.7); c.stroke(); } });
+      this.tongue = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 1, 10).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#ff6f91' })); this.tongue.add(new T.Mesh(new T.SphereGeometry(0.1, 14, 10), this.tongue.material)); this.tongue.visible = false;
+      const star = new T.Shape(); for (let i = 0; i < 10; i++) { const q = i % 2 ? 0.045 : 0.11, a = i / 10 * Math.PI * 2; star[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, Math.cos(a) * q); }
+      this.dizzy = new T.Group(); for (let i = 0; i < 4; i++) this.dizzy.add(new T.Mesh(new T.ShapeGeometry(star), new T.MeshBasicMaterial({ color: YOU, side: T.DoubleSide }))); this.dizzy.visible = false;
+      this.game = new T.Group(); this.game.add(this.spot, this.feet, this.goal, this.aim, this.shade, this.birdie, this.trail, this.burst, ...this.auras, this.wave, this.ice, this.tongue, this.dizzy); this.scene.add(this.game); this.game.visible = false;
     }
 
     confetti() {
@@ -54,7 +63,7 @@
     podium(id, cup) {
       this.pose(id); this.view = 'prize'; this.prize = BM.trophy(['#c9793a', '#cfd8df', '#ffc72e'][cup]); this.prize.scale.setScalar(1.15); this.scene.add(this.prize); this.paper.visible = true; this.arena.cheer = 5;
     }
-    start(match) { this.clear(); this.view = 'match'; this.match = match; match.players.forEach((p, i) => this.actor(p.animal, i)); this.game.visible = true; this.past = []; this.drift = 0; }
+    start(match) { this.clear(); this.view = 'match'; this.match = match; match.players.forEach((p, i) => this.actor(p.animal, i)); this.game.visible = true; this.past = []; this.drift = 0; this.might = this.next = ''; this.waveAge = 9; this.ice.material.opacity = 0; }
 
     resize(panel) {
       const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.w = w; this.h = h; this.panel = panel || this.panel || { below: 0, right: 0 };
@@ -64,7 +73,7 @@
     /* Moves the camera back until the whole court, and some air above it, is on screen. */
     frame() {
       const cam = this.camera, tall = this.w < this.h, pitch = (tall ? 46 : 37) * Math.PI / 180, look = V(0, tall ? 0.35 : 0.7, tall ? 0 : 0.5); cam.fov = tall ? 33 : 30; cam.updateProjectionMatrix();
-      const edge = C.halfWidth + 0.22, must = [V(edge, 0, C.halfLength + 0.25), V(-edge, 0, C.halfLength + 0.25), V(edge, 0, -C.halfLength), V(0, 2.6, -C.halfLength)], v = V(0, 0, 0), top = 1 - 2 * (tall ? 74 : 14) / this.h, low = tall ? 66 / this.h * 2 - 1 : -0.97; // clear of the score and the tips
+      const edge = C.halfWidth + 0.22, must = [V(edge, 0, C.halfLength + 0.25), V(-edge, 0, C.halfLength + 0.25), V(edge, 0, -C.halfLength), V(0, 2.6, -C.halfLength)], v = V(0, 0, 0), top = 1 - 2 * (tall ? 74 : 14) / this.h, low = tall ? 76 / this.h * 2 - 1 : -0.97; // clear of the score, the tips and the star
       for (let d = 8; d < 60; d += 0.25) {
         cam.position.set(look.x, look.y + Math.sin(pitch) * d, look.z + Math.cos(pitch) * d); cam.lookAt(look); cam.updateMatrixWorld();
         if (must.every(p => { v.copy(p).project(cam); return Math.abs(v.x) < 0.985 && v.y > low && v.y < top; })) break;
@@ -84,7 +93,7 @@
         const { below, right } = this.panel, room = this.h - below - 70, zoom = Math.max(4.4, 2.9 * this.h / Math.max(150, room)); cam.fov = 40; cam.updateProjectionMatrix();
         cam.position.set(0, 1.5, zoom); cam.lookAt(0, 0.98, 0); cam.setViewOffset(this.w, this.h, right / 2, below / 2 - 30, this.w, this.h);
       }
-      this.arena.update(this.time, dt);
+      this.arena.wind = this.view === 'match' ? this.match.air.wind : 0.5; this.arena.update(this.time, dt);
       if (this.paper.visible) { const m = new T.Matrix4(), e = new T.Euler(), q = new T.Quaternion(), one = V(1, 1, 1); this.bits.forEach((b, i) => { b.y -= b.s * dt; if (b.y < 0) b.y += 5; m.compose(V(b.x + Math.sin(this.time + b.a) * 0.2, b.y, b.z), q.setFromEuler(e.set(this.time * 2 + b.a, b.a, this.time * 3 * b.s)), one); this.paper.setMatrixAt(i, m); }); this.paper.instanceMatrix.needsUpdate = true; }
       this.gl.render(this.scene, cam);
     }
@@ -105,6 +114,9 @@
         a.body.position.y = air ? 0 : Math.abs(Math.cos(a.step)) * 0.035 * run - (v < 0.4 && !ended ? 0.012 + Math.sin(this.time * 5 + n) * 0.012 : 0);
         const lean = sad ? 0.3 : 0.1 + run * 0.12 * Math.sign(-f * p.vz || 1); a.body.rotation.x = ease(a.body.rotation.x, lean, 9, dt); a.body.rotation.z = ease(a.body.rotation.z, 0, 9, dt);
         a.head.rotation.x = ease(a.head.rotation.x, sad ? 0.5 : s.y > 2.4 && !ended ? -0.35 : 0, 7, dt); a.tail.rotation.y = Math.sin(this.time * 3 + n + a.step) * (0.16 + run * 0.25);
+
+        const long = p.timed === 'flamingo' ? 1.75 : 1; a.arms[0].scale.y = ease(a.arms[0].scale.y, long, 10, dt); a.arms[0].scale.x = a.arms[0].scale.z = 1 + (a.arms[0].scale.y - 1) * 0.35;
+        if (p.stun > 0) { a.head.rotation.z = Math.sin(this.time * 14) * 0.2; a.body.rotation.z = Math.sin(this.time * 9) * 0.12; } else a.head.rotation.z = 0;
 
         // The racket arm: ready, drawn back as the shuttle arrives, at the shuttle on contact, then through.
         const w = p.swing, since = w ? m.time - w.at : 9, want = V(-0.15, 0.72, 0.62); let rate = 12;
@@ -133,10 +145,10 @@
       this.shade.position.set(s.x, 0.016, s.z); this.shade.scale.setScalar(1.7 - Math.min(1, s.y / 7)); this.shade.material.opacity = 0.62 - Math.min(0.35, s.y * 0.05);
 
       if (playing) { this.past.unshift(b.position.clone()); this.past.length = Math.min(this.past.length, this.long); }
-      const pos = this.trail.geometry.attributes.position, col = this.trail.geometry.attributes.color, hot = s.kind === 'smash', side = V(0, 0, 0), tint = new T.Color(hot ? '#ffd23f' : '#ffffff');
+      const pos = this.trail.geometry.attributes.position, col = this.trail.geometry.attributes.color, might = GLOW[this.might], hot = s.kind === 'smash' || !!might, side = V(0, 0, 0), tint = new T.Color(might || (hot ? '#ffd23f' : '#ffffff'));
       for (let i = 0; i < this.long; i++) {
         const p = this.past[Math.min(i, this.past.length - 1)] || b.position, q = this.past[Math.min(i + 1, this.past.length - 1)] || p; side.copy(q).sub(p); if (side.lengthSq() < 1e-6) side.set(0, 0.001, 0);
-        side.cross(V(0, 0, 0).copy(cam.position).sub(p)).normalize().multiplyScalar((hot ? 0.15 : 0.085) * (1 - i / this.long));
+        side.cross(V(0, 0, 0).copy(cam.position).sub(p)).normalize().multiplyScalar((might ? 0.24 : hot ? 0.15 : 0.085) * (1 - i / this.long));
         pos.setXYZ(i * 2, p.x + side.x, p.y + side.y, p.z + side.z); pos.setXYZ(i * 2 + 1, p.x - side.x, p.y - side.y, p.z - side.z); const o = s.path ? (hot ? 0.8 : 0.45) * (1 - i / this.long) : 0;
         col.setXYZW(i * 2, tint.r, tint.g, tint.b, o); col.setXYZW(i * 2 + 1, tint.r, tint.g, tint.b, o);
       }
@@ -145,18 +157,38 @@
       // The ring shrinks onto the spot as the shuttle comes down to hitting height.
       this.spot.visible = !!k && m.state === 'rally' && s.last === 1;
       if (this.spot.visible) {
-        const left = Math.max(0, k.at - m.time), out = k.out && m.level.d < 0.5, color = out ? '#ff6b57' : YOU; this.spot.position.set(k.x, 0, k.z);
+        const left = Math.max(0, k.at - m.time), out = k.out && m.level.d < 0.5, color = out ? this.arena.look.out : YOU; this.spot.position.set(k.x, 0, k.z);
         this.closing.scale.setScalar(0.45 + left * 1.25); this.closing.material.opacity = left ? 0.95 : Math.max(0, 1 - (m.time - k.at) * 3); this.spotFill.material.color.set(color); this.spotEdge.material.color.set(color); this.spotFill.material.opacity = left ? 0.35 : 0.85;
       }
+      this.powers(dt);
       this.feet.position.set(you.x, 0.018, you.z); this.feet.scale.setScalar(1 - Math.min(0.4, you.y * 0.5));
       this.goalAge += dt; this.goal.material.opacity = Math.max(0, 0.9 - this.goalAge * 1.6); this.goal.scale.setScalar(1 + this.goalAge * 1.5);
       this.aimAge += dt; this.aim.visible = this.aimAge < 0.9; this.aim.children.forEach(o => { o.material.opacity = Math.max(0, 1 - this.aimAge * 1.1); }); this.aim.children[0].scale.setScalar(1.5 - Math.min(0.5, this.aimAge * 3));
       this.burstAge += dt; this.burst.visible = this.burstAge < 0.16; if (this.burst.visible) { this.burst.scale.setScalar(this.burstSize * (0.5 + this.burstAge * 5)); this.burst.material.opacity = 1 - this.burstAge * 5; this.burst.quaternion.copy(cam.quaternion); }
       this.arena.tape.position.z = Math.sin(this.time * 60) * Math.max(0, 0.05 - (this.time - (this.netHit ?? -9)) * 0.12);
     }
+    /* Special moves: a glow under whoever has one going, ice, the stomp, the tongue and seeing stars. */
+    powers(dt) {
+      const m = this.match, cam = this.camera; let ice = 0;
+      m.players.forEach((p, n) => {
+        const g = this.auras[n], on = p.armed || p.timed; g.visible = !!on && m.state !== 'over'; if (!on) return;
+        const beat = 1 + Math.sin(this.time * 9) * 0.08; g.position.set(p.x, 0, p.z); g.scale.setScalar((p.timed === 'flamingo' ? p.reach / 0.6 : 1.25) * beat); g.children.forEach(c => c.material.color.set(GLOW[on])); g.children[0].material.opacity = p.timed === 'flamingo' ? 0.35 : 0.9; g.children[1].material.opacity = p.timed === 'flamingo' ? 0.1 : 0.34;
+        if (p.timed === 'penguin') { ice = Math.min(0.72, p.left * 1.5); this.ice.position.z = -p.side * C.halfLength / 2; }
+      });
+      this.ice.material.opacity = ease(this.ice.material.opacity, ice, 8, dt); this.ice.visible = this.ice.material.opacity > 0.01;
+      this.waveAge += dt; this.wave.visible = this.waveAge < 0.6; if (this.wave.visible) { this.wave.scale.setScalar(0.4 + this.waveAge * 16); this.wave.material.opacity = 1 - this.waveAge / 0.6; }
+      const dazed = m.players.find(p => p.stun > 0); this.dizzy.visible = !!dazed; if (dazed) { const top = this.cast[dazed.id].height + 0.12; this.dizzy.children.forEach((s, i) => { const a = this.time * 5 + i * 1.57; s.position.set(dazed.x + Math.cos(a) * 0.36, dazed.y + top + Math.sin(a * 2) * 0.03, dazed.z + Math.sin(a) * 0.36); s.quaternion.copy(cam.quaternion); }); }
+      const licker = m.players.find(p => p.swing && p.swing.tongue && m.time - p.swing.at < 0.24); this.tongue.visible = !!licker;
+      if (licker) { const w = licker.swing, from = this.cast[licker.id].head.getWorldPosition(V(0, 0, 0)); from.z -= licker.side * 0.2; from.y += 0.05; const way = V(w.x, w.y, w.z).sub(from), t = (m.time - w.at) / 0.24, far = Math.max(0.05, way.length() * (t < 0.35 ? 1 : 1.54 * (1 - t))); this.tongue.position.copy(from); this.tongue.quaternion.setFromUnitVectors(UP, way.normalize()); this.tongue.scale.set(1, far, 1); this.tongue.children[0].position.y = 1; this.tongue.children[0].scale.set(1, 1 / far, 1); }
+    }
+    /* A special move leaves the racket. */
+    unleash(e) {
+      const p = this.match.players[e.who]; this.next = e.animal; if (e.animal !== 'elephant' && e.animal !== 'kangaroo') return;
+      this.wave.position.set(p.x, 0.021, p.z); this.wave.material.color.set(GLOW[e.animal]); this.waveAge = 0; this.shake = e.animal === 'elephant' ? 3 : 2;
+    }
     showGoal(x, z) { this.goal.position.set(x, 0.02, z); this.goalAge = 0; }
     showAim(x, z) { this.aim.position.set(x, 0, z); this.aimAge = 0; }
-    contact(e) { this.burst.position.set(e.x, e.y, e.z); this.burstAge = 0; this.burstSize = e.kind === 'smash' ? 1.7 : 0.7 + e.q * 0.3; this.burst.material.color.set(e.kind === 'smash' ? '#ffd23f' : '#ffffff'); this.past = []; if (e.kind === 'smash') this.shake = 1; }
+    contact(e) { this.might = this.next || ''; this.next = ''; this.burst.position.set(e.x, e.y, e.z); this.burstAge = 0; this.burstSize = this.might ? 2.3 : e.kind === 'smash' ? 1.7 : 0.7 + e.q * 0.3; this.burst.material.color.set(GLOW[this.might] || (e.kind === 'smash' ? '#ffd23f' : '#ffffff')); this.past = []; if (e.kind === 'smash') this.shake = Math.max(this.shake, 1); }
 
     film(dt) {
       const cam = this.camera, p = this.match.players[0], s = this.match.shuttle; this.shake = Math.max(0, this.shake - dt * 4);

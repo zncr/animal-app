@@ -23,7 +23,17 @@ Opponents use theirs too, except in the very first match.
 
 **Barriers.** They stand a metre outside the court. A gentle bump costs a little stamina; a crash at speed costs more and leaves the player dazed. Tapping past a barrier runs into it, and opponents who are beaten by a wide shot often do. The numbers for both are at the top of `js/match.js`.
 
-**Serves** are low and flat: swipe up for a long one, down for a short one.
+**Serves** are low and flat. The box to serve into lights up: tap a spot in it and the serve goes there. Swiping works too, up for a long one and down for a short one.
+
+**Drop shots** have to be reached early. A soft shot picked up below waist height comes back short and high, and one scooped off the floor may not clear the net. The player lunges for it and needs a moment to get back up. See `low` in `strike()` in `js/match.js`.
+
+**Practice court.** Four drills (serves, drop shots, saving drops, smashes) with a target to hit, no score, and no tiring. After each go it says what went wrong.
+
+**Two players.** One phone, one player at each end. Each gets half of the screen, drawn from their own end, so the far half is upside down. It needs a phone held upright or laid flat.
+
+**Prizes.** Winning a cup opens hats, rackets and court colours: one for Bronze, two for Silver, three for Gold. The list is at the top of `js/prizes.js`.
+
+**Replay.** If a match ends on a winning shot, that shot is shown again in slow motion. Tap to skip it. It is left out for people who have asked their phone for less motion.
 
 **Places.** A sports hall, a beach (a new wind every rally, shown at the top left and by the flags on the net), a snow court (slippery, so start running early) and a jungle (rain makes the shuttle fly further and faster). `WHERE` in `js/cup.js` says which round is played where.
 
@@ -35,16 +45,18 @@ Opponents use theirs too, except in the very first match.
 | `js/flight.js` | How a shuttle flies, and how to hit one so that it lands on a chosen spot |
 | `js/match.js` | One match: running, jumping, hitting, serving, points, stamina, barriers, wind and special moves |
 | `js/brain.js` | The computer player |
+| `js/drill.js` | The practice court: what the coach sends over, and what counts as on target |
 | `js/cup.js` | The draw, the three cups, and how hard each round is and where it is played |
+| `js/prizes.js` | The prizes, which cup opens how many, and the hats |
 | `js/animals.js` | The animals, racket, shuttle and trophies, built from simple shapes |
 | `js/arena.js` | Court, net, barriers, crowd, umpire and light |
 | `js/places.js` | The scenery: hall, beach, snow and jungle |
-| `js/show.js` | Camera, movement, the rings, trail and confetti |
+| `js/show.js` | Cameras (one or two), movement, the rings, trail and confetti |
 | `js/touch.js` | Taps and swipes |
 | `js/sound.js` | Sound, made in the browser |
-| `js/app.js` | Screens, saving and the main loop |
+| `js/app.js` | Screens, saving, the replay and the main loop |
 | `vendor/three.min.js` | three.js 0.159.0 (MIT), one of the last versions that loads as a plain script |
 
-`rules`, `flight`, `match`, `brain` and `cup` know nothing about the screen, so they run in Node.
+`rules`, `flight`, `match`, `brain`, `drill`, `cup` and the prize list know nothing about the screen, so they run in Node.
 
-Tests: `node --test badminton/test/*.test.js` (a few seconds). They check that shots land where they were aimed, the scoring and serving rules, the draw, every special move and every place, and play whole matches with a stand-in for a person to see that the cups get harder but stay winnable. To change the difficulty, edit `LADDER` in `js/rules.js` or the `from` and `to` of a cup in `js/cup.js`.
+Tests: `node --test badminton/test/*.test.js` (a few seconds). They check that shots land where they were aimed, the scoring and serving rules, the draw, every special move, place and drill, and play whole matches with a stand-in for a person to see that the cups get harder but stay winnable. To change the difficulty, edit `LADDER` in `js/rules.js` or the `from` and `to` of a cup in `js/cup.js`.

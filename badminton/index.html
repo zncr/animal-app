@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Animal Smash badminton</title>
-<meta name="claude:search" content="A 3D badminton game for phones. You pick one of eight cartoon animals and play an eight-player knockout tournament against the computer: tap your half of the court to run, swipe to hit with no need to aim, and swipe up to jump and smash. Each animal has its own special move, such as a trick shot, a moon jump or a frozen court, used by tapping a star that fills as you play. Long points tire the players out so they run slower, and running into the barriers around the court costs stamina or leaves them dazed. Matches move between a sports hall, a windy beach, a slippery snow court and a rainy jungle, and get harder each round; winning the Bronze Cup opens Silver and then Gold. Similar to an arcade tennis or badminton league game.">
+<meta name="claude:search" content="A 3D badminton game for phones. You pick one of eight cartoon animals and play an eight-player knockout tournament against the computer: tap your half of the court to run, swipe to hit with no need to aim, swipe up to jump and smash, and tap the glowing box to serve to that spot. Each animal has its own special move, such as a trick shot, a moon jump or a frozen court, used by tapping a star that fills as you play. Long points tire the players out so they run slower, and running into the barriers around the court costs stamina or leaves them dazed. Matches move between a sports hall, a windy beach, a slippery snow court and a rainy jungle, and get harder each round; winning the Bronze Cup opens Silver and then Gold. Cups also open prizes: hats, rackets and court colours. A practice court has drills for serves, smashes, drops and saving drops, match-winning shots are replayed in slow motion, and two people can play on one phone, one at each end. Similar to an arcade tennis or badminton league game.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#4a1430">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Figtree:wght@500;700;800&display=swap">
@@ -14,13 +14,15 @@
 
 <div id="hud" hidden>
   <div class="plate"><div class="side you"><img id="hYou" alt=""><b id="sYou">0</b></div><p id="hRound"></p><div class="side foe"><b id="sFoe">0</b><img id="hFoe" alt=""><i id="mFoe"></i></div></div>
-  <p id="wind" hidden></p>
+  <p id="wind" class="wind" hidden></p>
   <button id="pause" aria-label="Pause"><i></i><i></i></button>
   <p id="shout" aria-live="polite"></p>
   <p id="word" class="word"></p>
   <p id="word2" class="word"></p>
-  <p id="tip"></p>
-  <button id="star" aria-label="Special move"><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 6 6.6.8-4.9 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5L2.6 9.4l6.6-.8z" fill="currentColor"/></svg><span></span></button>
+  <p id="tip" class="tip"></p>
+  <button id="star" class="star" aria-label="Special move"><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 6 6.6.8-4.9 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5L2.6 9.4l6.6-.8z" fill="currentColor"/></svg><span></span></button>
+  <p id="tv">Replay<small>Tap to skip</small></p>
+  <p id="turn" hidden>Turn the phone upright<small>Two players need both ends of it</small></p>
 </div>
 
 <section id="home" class="view" hidden>
@@ -31,8 +33,8 @@
     <dl id="aStats"></dl>
     <div id="pick" role="group" aria-label="Your player"></div>
     <div id="cups" role="group" aria-label="Cup"></div>
-    <button id="go" class="main"></button>
-    <div class="pair"><button id="fresh" hidden></button><button id="how">How to play</button></div>
+    <div class="start"><button id="go" class="main"></button><button id="fresh" hidden></button></div>
+    <div class="more"><button id="drill">Practice</button><button id="two">2 players</button><button id="prize">Prizes</button><button id="how">Help</button></div>
   </div>
 </section>
 
@@ -46,6 +48,17 @@
   <div class="panel" id="endPanel"><h2 id="eTitle"></h2><p id="eText"></p><dl id="eStats" class="facts"></dl><button id="eGo" class="main"></button><button id="eHome">Start screen</button></div>
 </section>
 
+<section id="prizes" class="view" hidden>
+  <button id="prizeBack" class="round" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <div class="panel" id="prizePanel"><h2>Prizes</h2><div id="shelf"></div><p id="pNext"></p></div>
+</section>
+
+<section id="pair" class="view solid" hidden>
+  <header><button id="pairBack" class="round" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>2 players</h2></header>
+  <div id="pAnimals"></div>
+  <div class="next"><h3>Where to play</h3><div id="pPlaces" role="group" aria-label="Where to play"></div><p>Lay the phone flat between you. You each get half of it, and the first to 11 wins.</p><button id="duel" class="main">Play</button></div>
+</section>
+
 <section id="sheet" class="view veil" hidden>
   <div class="card" role="dialog" aria-modal="true" aria-labelledby="shTitle"><h2 id="shTitle"></h2><div id="shBody"></div><div id="shButtons"></div></div>
 </section>
@@ -57,8 +70,10 @@
 <script src="js/flight.js"></script>
 <script src="js/brain.js"></script>
 <script src="js/match.js"></script>
+<script src="js/drill.js"></script>
 <script src="js/cup.js"></script>
 <script src="js/animals.js"></script>
+<script src="js/prizes.js"></script>
 <script src="js/places.js"></script>
 <script src="js/arena.js"></script>
 <script src="js/show.js"></script>

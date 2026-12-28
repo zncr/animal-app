@@ -22,7 +22,7 @@
       const r = this.random, [you, coach] = this.players, side = r() < 0.5 ? -1 : 1;
       this.target = null; you.energy = you.goal = 1;
       if (this.kind === 'serve') {
-        this.score = [r() < 0.5 ? 0 : 1, 0]; this.server = 0; super.toServe(now);
+        this.score = [r() < 0.5 ? 0 : 1, 0]; this.server = 0; super.toServe(now); coach.tx = -this.box * 1.9; coach.tz = -5.6; if (now) { coach.x = coach.tx; coach.z = coach.tz; } // out of the way of the target
         this.target = { x: this.box * (0.55 + r() * 1.5), z: -(2.6 + r() * 3.2), r: 0.6 }; return;
       }
       if (this.kind === 'smash') this.target = { x: side * 1.6, z: -4.55, r: 1.1 };
@@ -48,11 +48,11 @@
     /* Where the shuttle came down decides whether it was on target. */
     land() {
       const s = this.shuttle, t = this.target, mine = s.last === 0, net = s.path.net === 'net';
-      const good = mine && !net && BM.isIn(s.x, s.z, 1, this.kind === 'serve' ? this.box : 0), right = this.kind === 'smash' ? s.kind === 'smash' : this.kind === 'drop' ? s.kind === 'drop' || s.kind === 'net' : true;
+      const low = mine && this.players[0].swing ? this.players[0].swing.low || 0 : 0, good = mine && !net && BM.isIn(s.x, s.z, 1, this.kind === 'serve' ? this.box : 0), right = this.kind === 'smash' ? s.kind === 'smash' : this.kind === 'drop' ? s.kind === 'drop' || s.kind === 'net' : this.kind === 'save' ? low < 0.6 : true;
       const on = good && right && (!t || Math.hypot(s.x - t.x, s.z - t.z) < t.r + 0.05);
       this.tries++; if (on) this.got++; this.streak = on ? this.streak + 1 : 0;
       this.state = 'point'; this.since = this.time; this.server = on ? 0 : 1; this.mark = null; this.players.forEach(p => { p.wait = null; });
-      this.emit('drill', { on, why: on ? 'on' : !mine ? 'missed' : net ? 'net' : !good ? (s.z > 0 ? 'short' : 'out') : !right ? 'other' : 'wide', low: mine && this.players[0].swing ? this.players[0].swing.low || 0 : 0, x: s.x, z: s.z });
+      this.emit('drill', { on, why: on ? 'on' : !mine ? 'missed' : net ? 'net' : !good ? (s.z > 0 ? 'short' : 'out') : !right ? 'other' : 'wide', x: s.x, z: s.z });
     }
   };
 }

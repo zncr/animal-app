@@ -11,7 +11,7 @@
 
   BM.Arena = class {
     constructor(scene) {
-      const { put, ball, paint } = BM.shapes; this.scene = scene; this.title = 'Animal Smash'; this.cheer = 0; this.wind = 0; this.sets = {}; this.look = BM.LOOKS.hall;
+      const { put, ball, paint } = BM.shapes; this.scene = scene; this.title = 'Animal Smash'; this.cheer = 0; this.wind = 0; this.sets = {}; this.look = BM.LOOKS.hall; this.stage = new T.Group(); scene.add(this.stage); // `stage` is everything around the court, which can be turned round
       const flat = (w, d, mat, x, y, z) => { const m = put(scene, new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat, x, y, z); m.receiveShadow = true; return m; };
       this.floor = paint('#fff', { roughness: 0.9 }); flat(70, 70, this.floor, 0, 0, 0);
 
@@ -19,6 +19,8 @@
       const mat = BM.picture(512, 1326, (g, w, h) => {
         g.fillStyle = this.look.mat; g.fillRect(0, 0, w, h);
         const s = w / 5.38, light = g.createRadialGradient(w / 2, h / 2, 60, w / 2, h / 2, h * 0.62); light.addColorStop(0, 'rgba(255,255,230,.17)'); light.addColorStop(1, 'rgba(0,20,40,.2)'); g.fillStyle = light; g.fillRect(0, 0, w, h);
+        if (this.look.style === 'grass') { g.fillStyle = 'rgba(190,255,120,.13)'; for (let i = 0; i < 14; i += 2) g.fillRect(0, i * h / 14, w, h / 14); }
+        if (this.look.style === 'night') { const r = BM.random(12); g.fillStyle = 'rgba(255,240,190,.8)'; for (let i = 0; i < 150; i++) { g.beginPath(); g.arc(r() * w, r() * h, 1 + r() * 3, 0, 7); g.fill(); } }
         for (const f of [-1, 1]) { g.save(); g.translate(w / 2, h / 2 + f * 3.9 * s); g.scale(f * 1.05, f * 1.05); g.fillStyle = 'rgba(255,255,255,.085)'; g.beginPath(); g.ellipse(0, 26, 52, 42, 0, 0, 7); g.fill(); for (const [x, y, r] of [[-58, -22, 20], [-22, -52, 22], [22, -52, 22], [58, -22, 20]]) { g.beginPath(); g.ellipse(x, y, r, r * 1.25, x / 160, 0, 7); g.fill(); } g.restore(); }
       });
       flat(C.halfWidth * 2 + 0.2, C.halfLength * 2 + 0.2, new T.MeshStandardMaterial({ map: mat, roughness: 0.75 }), 0, 0.012, 0);
@@ -56,15 +58,15 @@
         const at = [0.165, 0.5, 0.835]; ['Animal Smash', this.title, 'Animal Smash'].forEach((t, i) => g.fillText(t, w * at[i], h / 2 + 4));
         for (const f of [0.29, 0.71, 0.03, 0.97]) { const x = w * f; g.beginPath(); g.ellipse(x, h / 2 + 12, 20, 16, 0, 0, 7); g.fill(); for (const a of [-1, -0.35, 0.35, 1]) { g.beginPath(); g.ellipse(x + a * 24, h / 2 - 16 + Math.abs(a) * 10, 8, 10, a / 2, 0, 7); g.fill(); } }
       });
-      this.sign = new T.MeshBasicMaterial({ map: this.boards }); put(scene, new T.PlaneGeometry(13.6, 0.85), this.sign, 0, 0.42, -9.4);
+      this.sign = new T.MeshBasicMaterial({ map: this.boards }); put(this.stage, new T.PlaneGeometry(13.6, 0.85), this.sign, 0, 0.42, -9.4);
 
       // The crowd: two kinds of animal in ten colours. Each place says where they sit.
       const r = BM.random(4), fan = new T.Group(), plain = paint('#ffffff', { roughness: 0.95 }), most = 240;
-      put(fan, ball(0.2, 0.26, 0.17, 10), plain, 0, 0.22, 0); put(fan, ball(0.2, 0.19, 0.19, 12), plain, 0, 0.58, 0.02);
-      const shapes = [fan, fan.clone()]; for (const s of [1, -1]) { put(shapes[0], ball(0.075, 0.075, 0.04, 8), plain, s * 0.15, 0.75, 0); put(shapes[1], ball(0.05, 0.16, 0.03, 8), plain, s * 0.09, 0.83, 0, [0, 0, -s * 0.2]); }
+      put(fan, ball(0.2, 0.26, 0.17, 8), plain, 0, 0.22, 0); put(fan, ball(0.2, 0.19, 0.19, 9), plain, 0, 0.58, 0.02);
+      const shapes = [fan, fan.clone()]; for (const s of [1, -1]) { put(shapes[0], ball(0.075, 0.075, 0.04, 5), plain, s * 0.15, 0.75, 0); put(shapes[1], ball(0.05, 0.16, 0.03, 5), plain, s * 0.09, 0.83, 0, [0, 0, -s * 0.2]); }
       const colours = ['#f08a3c', '#fff3df', '#b8794a', '#8c97a8', '#ffd23f', '#fb7f97', '#7cc04f', '#5a3a2e', '#6fb3e0', '#e5533d'];
-      this.crowd = shapes.map(shape => { BM.weld(shape); const m = new T.InstancedMesh(shape.children[0].geometry, plain, most); for (let i = 0; i < most; i++) m.setColorAt(i, new T.Color(colours[Math.floor(r() * colours.length)])); m.frustumCulled = false; scene.add(m); return m; });
-      this.eyes = new T.InstancedMesh(new T.SphereGeometry(0.032, 6, 5), new T.MeshBasicMaterial({ color: '#1b1518' }), most * 4); this.eyes.frustumCulled = false; scene.add(this.eyes);
+      this.crowd = shapes.map(shape => { BM.weld(shape); const m = new T.InstancedMesh(shape.children[0].geometry, plain, most); for (let i = 0; i < most; i++) m.setColorAt(i, new T.Color(colours[Math.floor(r() * colours.length)])); m.frustumCulled = false; this.stage.add(m); return m; });
+      this.eyes = new T.InstancedMesh(new T.SphereGeometry(0.032, 5, 3), new T.MeshBasicMaterial({ color: '#1b1518' }), most * 4); this.eyes.frustumCulled = false; this.stage.add(this.eyes);
 
       // The umpire: an owl on a tall chair
       const u = new T.Group(), wood = paint('#fff3df'), brown = paint('#7a4b2e'), ink = paint('#1b1518', { roughness: 0.3 }), beak = paint('#f2932c');
@@ -72,7 +74,7 @@
       put(u, new T.BoxGeometry(0.5, 0.06, 0.5), wood, 0, 1.6, 0); put(u, new T.BoxGeometry(0.06, 0.55, 0.5), wood, -0.25, 1.9, 0);
       put(u, ball(0.22, 0.28, 0.21), brown, 0, 1.88, 0); put(u, ball(0.24, 0.2, 0.21), brown, 0, 2.2, 0); put(u, ball(0.15, 0.2, 0.15), wood, 0.09, 1.86, 0);
       for (const s of [1, -1]) { put(u, ball(0.04, 0.085, 0.085), wood, 0.19, 2.22, s * 0.085); put(u, ball(0.03, 0.045, 0.045), ink, 0.222, 2.22, s * 0.08); put(u, new T.ConeGeometry(0.06, 0.16, 10), brown, 0.02, 2.4, s * 0.15, [s * 0.4, 0, 0]); }
-      put(u, new T.ConeGeometry(0.035, 0.1, 10), beak, 0.25, 2.15, 0, [0, 0, -1.9]); u.position.set(-4.15, 0, 0); BM.weld(u); scene.add(u); this.owl = u;
+      put(u, new T.ConeGeometry(0.035, 0.1, 10), beak, 0.25, 2.15, 0, [0, 0, -1.9]); u.position.set(-4.15, 0, 0); BM.weld(u); this.stage.add(u); this.owl = u;
 
       // Light
       scene.fog = new T.Fog('#4a1430', 26, 46); this.sky = new T.HemisphereLight('#fff6ea', '#8a4a50', 1.5); scene.add(this.sky);
@@ -81,10 +83,11 @@
       this.dress(0); this.update(0, 0);
     }
 
-    /* Moves the court to a place. Scenery is built the first time it is needed. */
-    dress(cup, title = 'Animal Smash', venue = 'hall') {
-      this.title = title; const look = this.look = venue === 'hall' ? { ...BM.LOOKS.hall, ...HALLS[cup] } : BM.LOOKS[venue];
-      if (!this.sets[venue]) { const set = this.sets[venue] = BM.SCENERY[venue](); this.scene.add(set.group); }
+    /* Moves the court to a place, in a court colour won as a prize if there is one. Scenery is built the first time it is needed. */
+    dress(cup, title = 'Animal Smash', venue = 'hall', color = '') {
+      const won = BM.prize('court', color); this.title = title;
+      const look = this.look = { ...BM.LOOKS[venue], ...(venue === 'hall' ? HALLS[cup] : {}), ...(won ? { mat: won.color, style: won.id } : {}) };
+      if (!this.sets[venue]) { const set = this.sets[venue] = BM.SCENERY[venue](); this.stage.add(set.group); }
       for (const k in this.sets) this.sets[k].group.visible = k === venue;
       const set = this.set = this.sets[venue]; if (set.tint) set.tint(look);
       this.pad.color.set({ pads: look.letters, stripes: '#ffd23f', ice: '#ffffff', logs: '#7dbb3f' }[look.fence]);
@@ -93,6 +96,12 @@
       this.crowd.forEach((m, w) => { m.seats = set.seats.filter((_, i) => i % 2 === w).slice(0, 240); m.count = m.seats.length; }); this.eyes.count = this.crowd[0].count * 2 + this.crowd[1].count * 2;
       BM.lettering();
     }
+
+    /* With two players the scenery casts no shadows, so that both pictures can share one set of them. */
+    plain(on) { this.stage.traverse(o => { if (on) { o.userData.cast = o.castShadow; o.castShadow = false; } else if ('cast' in o.userData) { o.castShadow = o.userData.cast; delete o.userData.cast; } }); }
+
+    /* The scenery is only built behind the far end, so to look the other way it is turned to stand there. */
+    turn(round, time) { this.stage.rotation.y = round ? Math.PI : 0; if (this.set.move) this.set.move(time, 0, round ? -this.wind : this.wind); }
 
     /* The crowd sways, and jumps about when `cheer` is up. */
     update(time, dt) {

@@ -60,11 +60,11 @@ globalThis.BM = globalThis.BM || {};
    * own swing is. The rest describes the computer player: seconds to react, running speed, how far it
    * misjudges a shot (blur), how often it misses or plays a loose shot, how cleanly it hits (touch),
    * how much it looks for the open court (seek), how often it smashes, and how hard, and how fast its
-   * special move fills up (not at all in the very first match). */
+   * special move fills up (not at all in the very first match), and how often it sprints. */
   const LADDER = {
     pace: [0.6, 0.68, 0.76], react: [0.5, 0.37, 0.27], speed: [0.72, 0.85, 0.95], blur: [0.38, 0.22, 0.13], miss: [0.09, 0.05, 0.025],
     loose: [0.09, 0.07, 0.05], touch: [0.55, 0.7, 0.82], seek: [0, 0.35, 0.72], smash: [0.05, 0.22, 0.46], power: [0.5, 0.66, 0.88],
-    lunge: [0.42, 0.36, 0.31], early: [0.55, 0.46, 0.4], special: [0.4, 0.65, 0.9],
+    lunge: [0.42, 0.36, 0.31], early: [0.55, 0.46, 0.4], special: [0.4, 0.65, 0.9], sprint: [0, 0.35, 0.8],
   };
   BM.level = d => {
     const level = { d }, at = Math.max(0, Math.min(1, d)) * 2, i = Math.min(1, Math.floor(at));

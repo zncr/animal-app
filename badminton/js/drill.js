@@ -6,7 +6,7 @@
   BM.DRILLS = {
     serve: { name: 'Serves', line: 'Tap the target to serve onto it' },
     drop: { name: 'Drop shots', line: 'Swipe down, leaning towards the target' },
-    save: { name: 'Saving drops', line: 'Run in early and hit it before it gets low' },
+    save: { name: 'Saving drops', line: 'Double tap to sprint in, and hit it before it gets low' },
     smash: { name: 'Smashes', line: 'Swipe up, leaning towards the target' },
   };
 

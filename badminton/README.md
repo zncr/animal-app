@@ -2,7 +2,7 @@
 
 A 3D badminton game for phones. Pick one of eight animals and win an eight-player knockout cup against the computer. No build step: open `index.html`, or serve this folder.
 
-**Controls.** Tap your half of the court to run there; after each shot your animal runs back to the middle by itself, unless you tap somewhere else. Swipe to hit: there is nothing to aim, as the game sends the shuttle into the open court, or to the side the swipe leaned. Swipe up to jump and smash, sideways for a normal shot, down for a soft drop. A yellow ring shows where to meet the shuttle, and a white ring closes on it to show when. With a keyboard, the arrow keys are swipes and X is the special move.
+**Controls.** Tap your half of the court to run there; after each shot your animal runs back to the middle by itself, unless you tap somewhere else. Double tap to sprint there. Swipe to hit: there is nothing to aim, as the game sends the shuttle into the open court, or to the side the swipe leaned. Swipe up to jump and smash, sideways for a normal shot, down for a soft drop. A yellow ring shows where to meet the shuttle, and a white ring closes on it to show when. With a keyboard, the arrow keys are swipes and X is the special move.
 
 **Special moves.** Every hit fills the star, a clean one a little more, and so does losing a point. Tap the full star to use your animal's move; there is nothing to aim.
 
@@ -20,6 +20,8 @@ A 3D badminton game for phones. Pick one of eight animals and win an eight-playe
 Opponents use theirs too, except in the very first match.
 
 **Stamina.** A point soon starts to use up stamina, faster the longer it lasts. Below nine tenths an animal runs slower, down to about half speed. Most of what is missing comes back after each point. Every animal has its own amount.
+
+**Sprinting.** A double tap runs about a third faster than fresh legs, with a quicker start and stop, however tired the animal is. The ring moves to where the shuttle can now be met sooner and higher. It burns stamina fast and stops when there is none left. Better opponents sprint too.
 
 **Barriers.** They stand a metre outside the court. A gentle bump costs a little stamina; a crash at speed costs more and leaves the player dazed. Tapping past a barrier runs into it, and opponents who are beaten by a wide shot often do. The numbers for both are at the top of `js/match.js`.
 

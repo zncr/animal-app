@@ -6,6 +6,8 @@
   BM.SHOULDER = SHOULDER;
   // Stamina: a rally costs nothing at first and more the longer it goes on. Most of what is missing comes back after the point.
   const FRESH = 1.5, WEARY = 3.5, DRAIN = 0.125, REST = 0.65, SLOWEST = 0.48, FINE = 0.9;
+  // A sprint: how much faster it is, what each second of it costs, the least stamina it can start with, and how much harder they push off and stop.
+  const SPRINT = 1.35, COST = 0.4, PUFFED = 0.12, BURST = 1.8;
   // Barriers: how far a player's middle can go, and the speed at which a bump becomes a crash.
   const EDGE = { x: C.halfWidth + C.barrier - 0.3, z: C.halfLength + C.barrier - 0.3 }, CRASH = 2.6; BM.EDGE = EDGE;
 
@@ -27,11 +29,11 @@
     player(id, animal) {
       const a = BM.ANIMALS[animal], side = id ? -1 : 1, human = !id || this.duo, slow = human ? 1 : this.level.speed;
       return { id, side, animal, a, human, mark: null, x: 0, y: 0, z: side * 3.4, vx: 0, vy: 0, vz: 0, tx: 0, tz: side * 3.4,
-        speed: (3.7 + 2 * a.speed) * slow, leap: Math.sqrt(2 * JUMP_G * (0.38 + 0.5 * a.jump)), reach: a.reach, tired: 0, swing: null, wait: null, chose: false,
+        speed: (3.7 + 2 * a.speed) * slow, leap: Math.sqrt(2 * JUMP_G * (0.38 + 0.5 * a.jump)), reach: a.reach, tired: 0, swing: null, wait: null, chose: false, dash: false,
         meter: 0, armed: '', timed: '', left: 0, stun: 0, sky: null, energy: 1, goal: 1 };
     }
-    /* How fast a player can run now. Tired legs are slower. */
-    quick(p) { return p.speed * (SLOWEST + (1 - SLOWEST) * Math.min(1, p.energy / FINE)); }
+    /* How fast a player can run now. Tired legs are slower, except in a sprint. */
+    quick(p) { return p.dash ? p.speed * (p.timed === 'cheetah' ? 1 : SPRINT) : p.speed * (SLOWEST + (1 - SLOWEST) * Math.min(1, p.energy / FINE)); }
 
     // `mark` is where a person should meet the shuttle: this.mark is yours, and in a two-player match each player has one.
     get mark() { return this.players[0].mark; }
@@ -70,12 +72,21 @@
     held(p) { return { x: p.x + p.side * 0.32, y: 1.05 + p.y, z: p.z - p.side * 0.42 }; }
 
     /* --- what a player can do --- */
-    move(p, x, z) {
-      p.chose = true;
+    move(p, x, z, sprint = false) {
+      const wasX = p.tx, wasZ = p.tz; p.chose = true;
       p.tx = clamp(x, -EDGE.x - 0.9, EDGE.x + 0.9); p.tz = p.side * clamp(p.side * z, 0.45, EDGE.z + 0.9); // past the barrier means running into it
       if (this.state === 'serve') {
         if (p.id === this.server) { p.tx = BM.serveX(p.side, this.score[p.id]) * 0.75; p.tz = p.side * 2.5; return false; }
         p.tx = this.box * clamp(p.tx * this.box, 0.2, C.halfWidth); p.tz = p.side * clamp(p.side * p.tz, C.shortLine + 0.1, C.halfLength);
+      }
+      // A sprint lasts until they get there, and tapping about the same place again does not stop it.
+      const on = this.state === 'rally' && p.energy > PUFFED && (sprint || (p.dash && Math.hypot(p.tx - wasX, p.tz - wasZ) < 0.7));
+      const starts = on && !p.dash; p.dash = on;
+      if (starts) {
+        // Running faster, they can meet the shuttle sooner and higher, so the ring moves there and they run to it.
+        const k = p.mark, near = k && this.shuttle.last !== p.id && Math.hypot(p.tx - k.x, p.tz - k.z) < 0.7, best = near && this.meet(p);
+        if (best && best.y > k.y) { p.mark = best; p.tx = best.x; p.tz = best.z; }
+        this.emit('sprint', { who: p.id });
       }
       return true;
     }
@@ -181,7 +192,7 @@
       s.path = BM.fly(from, v, air); s.i = 0; s.last = p.id; s.kind = kind; s.heavy = false; Object.assign(s, from);
       if (swerve !== null) this.bend(s.path, swerve);
       this.shot++; this.hits++; this.shotAt = this.time;
-      p.wait = null; foe.wait = null; p.tired = kind === 'smash' ? 0.42 : 0.2; p.chose = false; // a smash takes a moment to recover from
+      p.wait = null; foe.wait = null; p.dash = false; p.tired = kind === 'smash' ? 0.42 : 0.2; p.chose = false; // a smash takes a moment to recover from
       p.swing = { at: this.time, kind, ...from };
       if (kind === 'smash') this.stats.fastest[p.id] = Math.max(this.stats.fastest[p.id], kmh);
       if (kind !== 'serve') this.release(p, foe);
@@ -293,6 +304,7 @@
     tire(p, dt) {
       if (this.state === 'rally') p.energy = Math.max(0, p.energy - DRAIN * (1.45 - p.a.stamina) * clamp((this.time - this.began - FRESH) / WEARY, 0, 1) * dt);
       else p.energy = Math.min(p.goal, p.energy + dt); // getting their breath back
+      if (p.dash) p.energy = Math.max(0, p.energy - COST * (1.45 - p.a.stamina) * dt);
     }
     /* Into the barrier at speed `v`: a nudge costs a little stamina, a crash costs more and leaves them dazed. */
     bump(p, v, sx, sz) {
@@ -305,10 +317,10 @@
 
     run(p, dt) {
       const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), air = p.y > 0;
-      p.tired = Math.max(0, p.tired - dt);
+      p.tired = Math.max(0, p.tired - dt); if (p.dash && (d < 0.2 || p.energy <= 0 || p.stun > 0 || this.state !== 'rally')) p.dash = false;
       const iced = this.players[1 - p.id].timed === 'penguin' && this.state === 'rally', grip = this.venue.grip * (iced ? p.human ? 0.3 : 0.17 : 1) * (p.timed === 'cheetah' ? 3 : 1);
-      const top = p.stun > 0 ? 0 : this.quick(p) * (this.state === 'point' || this.state === 'serve' ? 0.7 : p.tired > 0 ? 0.5 : 1), v = Math.min(top, Math.sqrt(2 * BRAKE * Math.sqrt(grip) * d));
-      const wx = d > 0.02 ? dx / d * v : 0, wz = d > 0.02 ? dz / d * v : 0, ex = wx - p.vx, ez = wz - p.vz, e = Math.hypot(ex, ez), most = RUN_UP * grip * (air ? 0.18 : 1) * dt, k = e > most ? most / e : 1;
+      const top = p.stun > 0 ? 0 : this.quick(p) * (this.state === 'point' || this.state === 'serve' ? 0.7 : p.tired > 0 ? 0.5 : 1), v = Math.min(top, Math.sqrt(2 * BRAKE * (p.dash ? BURST : 1) * Math.sqrt(grip) * d));
+      const wx = d > 0.02 ? dx / d * v : 0, wz = d > 0.02 ? dz / d * v : 0, ex = wx - p.vx, ez = wz - p.vz, e = Math.hypot(ex, ez), most = RUN_UP * (p.dash ? BURST : 1) * grip * (air ? 0.18 : 1) * dt, k = e > most ? most / e : 1;
       p.vx += ex * k; p.vz += ez * k; p.x += p.vx * dt; p.z += p.vz * dt;
       if (Math.abs(p.x) > EDGE.x) { const s = Math.sign(p.x), v = Math.abs(p.vx); p.x = s * EDGE.x; p.vx *= -0.3; this.bump(p, v, s, 0); }
       if (p.side * p.z > EDGE.z) { const v = Math.abs(p.vz); p.z = p.side * EDGE.z; p.vz *= -0.3; this.bump(p, v, 0, p.side); }

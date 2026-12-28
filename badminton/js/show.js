@@ -52,11 +52,13 @@
       this.tongue = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 1, 10).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#ff6f91' })); this.tongue.add(new T.Mesh(new T.SphereGeometry(0.1, 14, 10), this.tongue.material)); this.tongue.visible = false;
       const star = new T.Shape(); for (let i = 0; i < 10; i++) { const q = i % 2 ? 0.045 : 0.11, a = i / 10 * Math.PI * 2; star[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, Math.cos(a) * q); }
       this.dizzy = new T.Group(); for (let i = 0; i < 4; i++) this.dizzy.add(new T.Mesh(new T.ShapeGeometry(star), new T.MeshBasicMaterial({ color: YOU, side: T.DoubleSide }))); this.dizzy.visible = false;
+      // Dust from a sprinter's feet
+      this.dust = new T.InstancedMesh(new T.SphereGeometry(0.12, 8, 6), new T.MeshBasicMaterial({ color: '#fff6e6', transparent: true, opacity: 0.8, depthWrite: false }), 28); this.dust.frustumCulled = false; this.dust.visible = false; this.puffs = [...Array(28)].map(() => ({ age: 9, x: 0, z: 0, up: 0 })); this.kick = [0, 0]; this.nextPuff = 0;
       // Stamina bars over the players' heads, and sweat when they are worn out
       const bar = (color, w, h, order) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).translate(w / 2, 0, 0), new T.MeshBasicMaterial({ color, depthTest: false, transparent: true, toneMapped: false })); m.position.x = -w / 2; m.renderOrder = order; return m; };
       this.bars = [0, 1].map(() => { const g = new T.Group(); g.add(bar('#360c22', 0.98, 0.2, 8), bar('#7be05a', 0.9, 0.12, 9)); g.visible = false; return g; });
       const drop = new T.MeshBasicMaterial({ color: '#9fdcff' }); this.sweat = [0, 1].map(() => { const g = new T.Group(); for (let i = 0; i < 4; i++) g.add(new T.Mesh(new T.SphereGeometry(0.05, 8, 6).scale(0.8, 1.3, 0.8), drop)); g.visible = false; return g; });
-      this.game = new T.Group(); this.game.add(...this.bars, ...this.sweat, this.spot, this.feet, this.goal, this.aim, this.box, this.target, this.shade, this.birdie, this.trail, this.burst, ...this.auras, this.wave, this.ice, this.tongue, this.dizzy); this.scene.add(this.game); this.game.visible = false;
+      this.game = new T.Group(); this.game.add(this.dust, ...this.bars, ...this.sweat, this.spot, this.feet, this.goal, this.aim, this.box, this.target, this.shade, this.birdie, this.trail, this.burst, ...this.auras, this.wave, this.ice, this.tongue, this.dizzy); this.scene.add(this.game); this.game.visible = false;
     }
 
     confetti() {
@@ -141,7 +143,7 @@
         a.root.position.set(p.x, p.y + hop, p.z); a.root.rotation.y = a.yaw;
         const air = p.y > 0.02; a.legs[0].rotation.x = air ? 0.75 : swing; a.legs[1].rotation.x = air ? -0.5 : a.hop ? swing : -swing;
         a.body.position.y = air ? 0 : Math.abs(Math.cos(a.step)) * 0.035 * run - (v < 0.4 && !ended ? 0.012 + Math.sin(this.time * 5 + n) * 0.012 : 0);
-        const lean = sad ? 0.3 : 0.1 + Math.max(0, 0.6 - p.energy) * 0.35 + run * 0.12 * Math.sign(-f * p.vz || 1); a.body.rotation.x = ease(a.body.rotation.x, lean, 9, dt); a.body.rotation.z = ease(a.body.rotation.z, 0, 9, dt);
+        const lean = sad ? 0.3 : 0.1 + Math.max(0, 0.6 - p.energy) * 0.35 + run * (p.dash ? 0.38 : 0.12) * Math.sign(-f * p.vz || 1); a.body.rotation.x = ease(a.body.rotation.x, lean, 9, dt); a.body.rotation.z = ease(a.body.rotation.z, 0, 9, dt);
         a.head.rotation.x = ease(a.head.rotation.x, sad ? 0.5 : s.y > 2.4 && !ended ? -0.35 : 0, 7, dt); a.tail.rotation.y = Math.sin(this.time * 3 + n + a.step) * (0.16 + run * 0.25);
 
         const long = p.timed === 'flamingo' ? 1.75 : 1; a.arms[0].scale.y = ease(a.arms[0].scale.y, long, 10, dt); a.arms[0].scale.x = a.arms[0].scale.z = 1 + (a.arms[0].scale.y - 1) * 0.35;
@@ -209,7 +211,7 @@
         this.closing.scale.setScalar(0.45 + left * 1.25); this.closing.material.opacity = left ? 0.95 : Math.max(0, 1 - (m.time - k.at) * 3); this.spotFill.material.color.set(color); this.spotEdge.material.color.set(color); this.spotFill.material.opacity = left ? 0.35 : 0.85;
       }
       this.feet.visible = !this.close; this.feet.position.set(you.x, 0.018, you.z); this.feet.scale.setScalar(1 - Math.min(0.4, you.y * 0.5));
-      this.goal.position.set(goal.x, 0.02, goal.z); this.goal.material.opacity = Math.max(0, 0.9 - goal.age * 1.6); this.goal.scale.setScalar(1 + goal.age * 1.5);
+      this.goal.position.set(goal.x, 0.02, goal.z); this.goal.material.opacity = Math.max(0, 0.9 - goal.age * 1.6); this.goal.scale.setScalar((goal.big ? 1.8 : 1) + goal.age * (goal.big ? 3 : 1.5));
       this.aim.visible = aim.age < 0.9 && !this.close; this.aim.position.set(aim.x, 0, aim.z); this.aim.children.forEach(o => { o.material.opacity = Math.max(0, 1 - aim.age * 1.1); }); this.aim.children[0].scale.setScalar(1.5 - Math.min(0.5, aim.age * 3));
       // Your serve: the box it has to land in lights up.
       this.box.visible = m.state === 'serve' && m.server === who && !!m.ready;
@@ -236,6 +238,12 @@
         const a = this.cast[n], wet = this.sweat[n]; wet.visible = p.energy < 0.4 && m.state !== 'over';
         if (wet.visible) wet.children.forEach((d, i) => { const t = (this.time * 1.3 + i * 0.25) % 1, w = i * 1.57 + 0.6; d.position.set(p.x + Math.cos(w) * (0.22 + t * 0.32), p.y + a.height * 0.86 + t * 0.5 - t * t * 0.85, p.z + Math.sin(w) * (0.22 + t * 0.32)); d.scale.setScalar(1 - t * 0.6); });
       });
+      m.players.forEach((p, n) => {
+        if (!p.dash || p.y > 0 || Math.hypot(p.vx, p.vz) < 1.2 || (this.kick[n] += dt) < 0.04) return;
+        this.kick[n] = 0; Object.assign(this.puffs[this.nextPuff++ % 28], { age: 0, x: p.x - p.vx * 0.05 + (Math.random() - 0.5) * 0.3, z: p.z - p.vz * 0.05 + (Math.random() - 0.5) * 0.3, up: 0.1 + Math.random() * 0.25 });
+      });
+      this.dust.visible = this.puffs.some(f => f.age < 0.45);
+      if (this.dust.visible || dt) { const at = new T.Matrix4(); this.puffs.forEach((f, i) => { f.age += dt; const t = Math.min(1, f.age / 0.45), r = Math.sin(Math.PI * Math.min(1, 0.2 + t * 0.8)) * 1.15; this.dust.setMatrixAt(i, at.makeScale(r, r * 0.8, r).setPosition(f.x, 0.08 + t * f.up, f.z)); }); this.dust.instanceMatrix.needsUpdate = true; }
       const dazed = m.players.find(p => p.stun > 0); this.dizzy.visible = !!dazed; if (dazed) { const top = this.cast[dazed.id].height + 0.12; this.dizzy.children.forEach((s, i) => { const a = this.time * 5 + i * 1.57; s.position.set(dazed.x + Math.cos(a) * 0.36, dazed.y + top + Math.sin(a * 2) * 0.03, dazed.z + Math.sin(a) * 0.36); }); }
       const licker = m.players.find(p => p.swing && p.swing.tongue && m.time - p.swing.at < 0.24); this.tongue.visible = !!licker;
       if (licker) { const w = licker.swing, from = this.cast[licker.id].head.getWorldPosition(V(0, 0, 0)); from.z -= licker.side * 0.2; from.y += 0.05; const way = V(w.x, w.y, w.z).sub(from), t = (m.time - w.at) / 0.24, far = Math.max(0.05, way.length() * (t < 0.35 ? 1 : 1.54 * (1 - t))); this.tongue.position.copy(from); this.tongue.quaternion.setFromUnitVectors(UP, way.normalize()); this.tongue.scale.set(1, far, 1); this.tongue.children[0].position.y = 1; this.tongue.children[0].scale.set(1, 1 / far, 1); }
@@ -247,7 +255,7 @@
       const p = this.match.players[e.who]; this.next = e.animal; if (e.animal !== 'elephant' && e.animal !== 'kangaroo') return;
       this.wave.position.set(p.x, 0.021, p.z); this.wave.material.color.set(GLOW[e.animal]); this.waveAge = 0; this.shake = e.animal === 'elephant' ? 3 : 2;
     }
-    showGoal(x, z, who = 0) { this.marks[who].goal = { x, z, age: 0 }; }
+    showGoal(x, z, who = 0, big = false) { this.marks[who].goal = { x, z, big, age: 0 }; }
     showAim(x, z, who = 0) { this.marks[who].aim = { x, z, age: 0 }; }
     contact(e) { this.might = this.next || ''; this.next = ''; this.burst.position.set(e.x, e.y, e.z); this.burstAge = 0; this.burstSize = this.might ? 2.3 : e.kind === 'smash' ? 1.7 : 0.7 + e.q * 0.3; this.burst.material.color.set(GLOW[this.might] || (e.kind === 'smash' ? '#ffd23f' : '#ffffff')); this.past = []; if (e.kind === 'smash') this.shake = Math.max(this.shake, 1); }
 

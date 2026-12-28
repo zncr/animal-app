@@ -29,6 +29,7 @@ BM.sound = {
     if (q > 0.95 && kind !== 'serve') this.tone({ freq: 1320, loud: 0.05, fall: 0.2, type: 'sine' });
   },
   whoosh() { this.puff({ freq: 700, to: 2200, q: 1.5, loud: 0.12, rise: 0.05, fall: 0.12 }); },
+  dash(mine) { this.puff({ freq: 500, to: 1700, q: 1.2, loud: mine ? 0.2 : 0.08, rise: 0.04, fall: 0.16 }); [0, 0.07, 0.14].forEach(wait => this.puff({ freq: 1900, q: 5, loud: mine ? 0.1 : 0.04, fall: 0.03, wait })); },
   jump() { this.puff({ freq: 2600, to: 3400, q: 9, loud: 0.14, rise: 0.01, fall: 0.07 }); this.tone({ freq: 200, to: 420, loud: 0.08, fall: 0.14, type: 'sine' }); },
   bump(hard) { this.tone({ freq: hard ? 150 : 210, to: 60, loud: hard ? 0.7 : 0.25, fall: hard ? 0.28 : 0.12, type: 'sine' }); this.puff({ freq: hard ? 700 : 500, to: 180, q: 0.7, loud: hard ? 0.6 : 0.2, fall: hard ? 0.2 : 0.1 }); if (hard) [14, 11, 14, 11].forEach((n, i) => this.tone({ freq: 440 * 2 ** (n / 12), loud: 0.06, fall: 0.12, type: 'sine', wait: 0.16 + i * 0.11 })); },
   net() { this.puff({ freq: 420, q: 0.8, loud: 0.35, fall: 0.16 }); },

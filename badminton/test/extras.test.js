@@ -41,3 +41,21 @@ test('cups open prizes in order: one, two and three', () => {
   assert.equal(BM.PRIZES.length, 12); assert.deepEqual(BM.winPrizes(0, 0).map(p => p.id), ['cap']); assert.equal(BM.winPrizes(3, 2).length, 3); assert.equal(BM.winPrizes(11, 2).length, 1); assert.equal(BM.winPrizes(12, 1).length, 0);
   assert.equal(BM.opened([[], [], []]), 0); assert.equal(BM.opened([['fox', 'frog'], ['fox'], []]), 4); assert.equal(BM.opened([['a', 'b', 'c'], ['a', 'b'], ['a', 'b', 'c']]), 12); assert.equal(BM.prize('hat', 'cap').name, 'Cap'); assert.equal(BM.prize('hat', undefined), undefined);
 });
+
+test('a sprint gets there sooner, costs stamina and stops on arrival', () => {
+  const run = (sprint, energy = 1) => { const m = new BM.Match({ seed: 2 }), p = m.players[0]; m.brain.tick = () => {}; m.state = 'rally'; m.began = m.time = 1; m.shuttle.last = 1; p.x = p.tx = -2; p.z = p.tz = 5; p.energy = energy; m.move(p, 1.8, 1.2, sprint); let t = 0; while (Math.hypot(p.x - 1.8, p.z - 1.2) > 0.25 && t < 5) { m.run(p, BM.STEP); m.tire(p, BM.STEP); t += BM.STEP; } for (let i = 0; i < 30; i++) m.run(p, BM.STEP); return { t, p, m }; };
+  const jog = run(false), fast = run(true), tired = run(true, 0.05), weary = run(true, 0.5); assert.ok(fast.t < jog.t * 0.82, `${fast.t} ${jog.t}`); assert.ok(fast.p.energy < jog.p.energy - 0.1); assert.equal(fast.p.dash, false); assert.ok(weary.t < run(false, 0.5).t * 0.7);
+  assert.equal(tired.m.events.filter(e => e.type === 'sprint').length, 0, 'too tired'); assert.equal(fast.m.events.filter(e => e.type === 'sprint').length, 1);
+});
+test('sprinting to the ring moves it to a higher, earlier spot, and tapping again keeps the sprint going', () => {
+  let better = 0, late = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const m = new BM.Match({ seed, level: 0.5 }), p = m.players[0]; m.brain.tick = () => {}; m.state = 'rally'; m.hits = 4; p.x = p.tx = -1; p.z = p.tz = 5; const from = { x: 0, y: 2, z: -2.5 }; m.launch(m.players[1], from, BM.attack(from, { x: 1.4, z: 1.2 }, 22, 0.13), 'drop', 1, ''); const was = p.mark; if (!was.late) continue; late++;
+    m.move(p, was.x, was.z, true); assert.ok(p.dash); assert.ok(p.mark.y >= was.y && p.mark.at <= was.at); assert.equal(p.tx, p.mark.x); if (p.mark.y > was.y + 0.15) better++; m.move(p, p.mark.x + 0.2, p.mark.z); assert.ok(p.dash); m.move(p, -2, 6); assert.ok(!p.dash);
+  }
+  assert.ok(late > 5 && better > late / 2, `${better} of ${late}`);
+});
+test('nobody sprints outside a rally, and practice sprints are free', () => {
+  const m = new BM.Match({ seed: 2, server: 1 }); m.move(m.players[0], 1, 4, true); assert.equal(m.players[0].dash, false);
+  const d = new BM.Drill({ kind: 'save', seed: 2 }); while (!d.mark) d.tick(BM.STEP); d.move(d.players[0], d.mark.x, d.mark.z, true); assert.ok(d.players[0].dash); for (let i = 0; i < 30; i++) d.tick(BM.STEP); assert.equal(d.players[0].energy, 1);
+});

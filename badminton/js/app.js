@@ -140,6 +140,7 @@
     else if (e.type === 'serve') { blows(); aimed = [null, null]; }
     else if (e.type === 'bump') { snd.bump(e.hard); show.crash(e); if (e.hard) { word('Crash!', false, who); show.arena.cheer = Math.max(show.arena.cheer, 0.3); } if (mine && !knows('bump', 3, who)) { learn('bump', who); note('Mind the barriers!', 2.2, who); } }
     else if (e.type === 'miss') { snd.whoosh(); if (mine) word('Too early', false, who); }
+    else if (e.type === 'sprint') { snd.dash(mine); if (mine) { if (!knows('sprint', 4, who)) word('Sprint!', true, who); learn('sprint', who); } }
     else if (e.type === 'jump') { snd.jump(); if (mine) learn('jump', who); }
     else if (e.type === 'net') { snd.net(); show.netHit = show.time; }
     else if (e.type === 'drill') {
@@ -186,11 +187,12 @@
     if (nudges[who] && show.time < nudges[who].until) say = nudges[who].text;
     else if (m.state === 'serve' && m.server === who && m.ready) say = kind ? BM.DRILLS.serve.line : ok('serve', 3) ? m.time - m.since > 3 ? 'Tap the box to serve' : '' : 'Tap where you want to serve';
     else if (m.state === 'rally' && k && m.shuttle.last === 1 - who) {
-      const there = Math.hypot(you.x - k.x, you.z - k.z) < 0.6, left = k.at - m.time, high = k.t > 0.9 && k.y > 1.9;
+      const away = Math.hypot(you.x - k.x, you.z - k.z), there = away < 0.6, left = k.at - m.time, high = k.t > 0.9 && k.y > 1.9;
       if (k.out && m.level.d < 0.5 && !kind) say = 'Going out: leave it!';
       else if (kind) say = there || kind === 'save' ? BM.DRILLS[kind].line : 'Tap the yellow ring to run there';
       else if (ok('hit', 5) && !ok('special', 2) && you.meter >= 1) say = `Tap the star: ${BM.SPECIALS[you.animal].name}`;
       else if (!ok('run', 4) && !there) say = 'Tap the yellow ring to run there';
+      else if (ok('hit', 5) && !ok('sprint', 3) && away > 1.9 && you.energy > 0.3 && !you.dash) say = 'Far away? Double tap to sprint';
       else if (!ok('hit', 5) && there) say = left < 0.25 ? 'Now! Swipe' : 'When the ring closes, swipe to hit';
       else if (ok('hit', 5) && !ok('smash', 3) && high) say = 'Swipe up just before the ring closes to smash';
       else if (ok('smash', 3) && !ok('drop', 2) && Math.abs(m.players[1 - who].z) > 3.6) say = 'Swipe down for a soft drop at the net';
@@ -248,7 +250,7 @@
   const finger = (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="4.5" fill="#fff"/>`, ring = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="10" ry="6" fill="#ffd23f"/>`;
   const arrow = d => `<path d="${d}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
   const how = then => card('How to play', `<div class="steps">
-    <div>${court(ring(48, 60) + finger(48, 58))}<p><b>Tap your side</b> to run there. The yellow ring shows where to meet the shuttle.</p></div>
+    <div>${court(ring(48, 60) + finger(48, 58))}<p><b>Tap your side</b> to run to the yellow ring. <b>Double tap</b> to sprint, which uses up stamina.</p></div>
     <div>${court('<path d="M37 10h13l2 18H37z" fill="#ffd23f"/>' + finger(44, 20))}<p><b>Tap the glowing box</b> to serve to that spot. A swipe serves too: up is long and down is short.</p></div>
     <div>${court(ring(37, 62) + arrow('M20 62h34m-9-8l9 8-9 8'))}<p><b>Swipe</b> as the ring closes to hit it. No need to aim, but you can lean left or right to choose a side.</p></div>
     <div>${court(ring(37, 68) + arrow('M37 66V44m-8 8l8-9 8 9'))}<p><b>Swipe up</b> just before the ring closes to jump and smash. <b>Swipe down</b> for a soft drop, just over the net.</p></div>
@@ -256,12 +258,15 @@
     <p style="margin-top:12px">Get to drop shots early: hit low, they come out short and high. Long points and barriers use up stamina, the green bar, and tired animals run slower.</p>`, [['Got it', then]]);
 
   /* --- fingers --- */
-  const YOUR_SIDE = 0.25, before = [null, null], ran = [0, 0];
+  const YOUR_SIDE = 0.25, TWICE = { time: 0.4, near: 75 }, before = [null, null], tapped = [null, null], ran = [0, 0];
   const half = py => mode === 'duo' && py < innerHeight / 2 ? 1 : 0; // whose finger it is
-  const run = (x, z, who) => {
+  const run = (x, z, who, sprint) => {
     const m = match, p = m.players[who], k = p.mark; let to = { x, z };
     if (k && m.shuttle.last === 1 - who && Math.hypot(k.x - x, k.z - z) < 1.15) to = k; // a thumb is wide, so near the ring is on it
-    if (m.move(p, to.x, to.z)) { show.showGoal(p.tx, p.tz, who); if (to === k && ran[who] !== m.shot) { ran[who] = m.shot; learn('run', who); } }
+    if (m.move(p, to.x, to.z, sprint)) {
+      show.showGoal(p.tx, p.tz, who, p.dash); if (sprint && !p.dash && m.state === 'rally' && p.energy < 0.2) note('Too tired to sprint', 1.6, who);
+      if (to === k && ran[who] !== m.shot) { ran[who] = m.shot; learn('run', who); }
+    }
   };
   const onStar = (x, y, who) => { if (!dials[who]) return false; const r = dials[who].getBoundingClientRect(); return Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) < r.width / 2; };
   const swing = (dx, dy, who = 0) => { const p = match.players[who], { way, lean } = BM.swipeWay(dx * p.side, dy * p.side); match.swing(p, way, lean * p.side); }; // the far player's up is down, and their right is left
@@ -277,8 +282,9 @@
       snd.wake(); if (reel) { endReel(); return; } if (!running) return;
       const who = half(py), p = match.players[who], { x, z } = show.floorAt(px, py, who), k = p.mark, ring = k && match.shuttle.last === 1 - who && Math.hypot(k.x - x, k.z - z) < 1.15;
       if (onStar(px, py, who) && (p.meter >= 1 || !ring)) { before[who] = null; special(who); return; } // the ring can reach the star's corner, where it comes first unless the star is full
-      before[who] = { tx: p.tx, tz: p.tz, chose: p.chose };
-      if (p.side * z > YOUR_SIDE) run(x, z, who); else if (serving(who)) aimServe(x, z, who); else if (match.state === 'rally') note('Swipe to hit. No need to aim', 1.6, who); // taps on the far side do nothing else, so say what does
+      before[who] = { tx: p.tx, tz: p.tz, chose: p.chose, dash: p.dash };
+      const t = tapped[who], twice = !!t && show.time - t.at < TWICE.time && Math.hypot(px - t.px, py - t.py) < TWICE.near; tapped[who] = { at: show.time, px, py }; // two quick taps in about the same place
+      if (p.side * z > YOUR_SIDE) run(x, z, who, twice); else if (serving(who)) aimServe(x, z, who); else if (match.state === 'rally' && !twice) note('Swipe to hit. No need to aim', 1.6, who); // taps on the far side do nothing else, so say what does
     },
     swipe(dx, dy, undo, px, py) { snd.wake(); if (!running) return; const who = half(py); if (undo && before[who]) Object.assign(match.players[who], before[who]); swing(dx, dy, who); },
   };

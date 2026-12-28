@@ -40,6 +40,8 @@
       // Beaten by a wide or deep shot: chases it flat out, too fast to stop before the barrier.
       const dx = plan.x - me.x, dz = plan.z - me.z, d = Math.hypot(dx, dz) || 1;
       if (plan.late && !plan.leave && (Math.abs(plan.x) > 1.5 || Math.abs(plan.z) > 5) && plan.x * dx + plan.z * dz > 0) { plan.x += dx / d * 1.8; plan.z += dz / d * 1.8; }
+      // It sprints for one it would only just miss, more often the better it is.
+      if (plan.late && !plan.leave && d > 1 && me.energy > 0.3 && r() < L.sprint) { m.move(me, plan.x, plan.z, true); const sooner = m.meet(me); if (sooner && sooner.y > plan.y) Object.assign(plan, sooner, { leave: false }); }
       this.plan = plan;
     }
 

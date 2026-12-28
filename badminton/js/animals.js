@@ -147,16 +147,17 @@
     for (let y = 8; y < h; y += 14) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   });
   let mesh;
-  const racket = frame => {
+  const racket = (frame, tint) => {
     const r = new T.Group();
     put(r, new T.CylinderGeometry(0.02, 0.023, 0.17, 10), grip, 0, 0.03, 0); put(r, new T.CylinderGeometry(0.009, 0.009, 0.25, 8), steel, 0, 0.23, 0);
     put(r, new T.TorusGeometry(0.125, 0.0135, 8, 30).scale(1, 1.2, 1), frame, 0, 0.5, 0);
     mesh = mesh || new T.MeshBasicMaterial({ map: strings(), transparent: true, side: T.DoubleSide, depthWrite: false });
-    put(r, new T.CircleGeometry(0.125, 24).scale(1, 1.2, 1), mesh, 0, 0.5, 0); return r;
+    put(r, new T.CircleGeometry(0.125, 24).scale(1, 1.2, 1), tint ? new T.MeshBasicMaterial({ map: mesh.map, color: tint, transparent: true, side: T.DoubleSide, depthWrite: false }) : mesh, 0, 0.5, 0); return r;
   };
+  BM.racket = color => racket(paint(color, { emissive: color, emissiveIntensity: 0.25 }), color);
 
-  /* `team` is the kit colour, `trim` its shorts and headband. */
-  BM.animal = (id, team = '#ffd23f', trim = '#e5533d') => {
+  /* `team` is the kit colour, `trim` its shorts and headband, and `prizes` may hold a hat and a racket. */
+  BM.animal = (id, team = '#ffd23f', trim = '#e5533d', prizes = {}) => {
     const k = KINDS[id], leg = k.leg || 0.34, tall = k.torso || 0.54, girth = k.girth || 0.25, thick = k.limbR || 0.066;
     const fur = k.map ? paint('#ffffff', { map: spots }) : paint(k.fur);
     const m = { fur, limb: k.limb ? paint(k.limb) : fur, sock: paint(k.sock || '#fffaf0'), shoe: paint(k.shoe || '#fffaf0'), pale: paint(k.pale || '#fff3df'), pink: paint('#f0a3a0'), crest: paint(k.crest || '#ffc72e'), kit: paint(team), trim: paint(trim) };
@@ -181,13 +182,14 @@
       const a = new T.Group(); a.position.set(-s * (widthAt(0.72) * girth + 0.03), leg - 0.05 + tall * 0.74, 0); body.add(a); arms.push(a);
       const long = 0.38 * (BM.ANIMALS[id].reach / 1.32), wide = k.flipper ? 1.6 : 1, r = k.limbR ? Math.max(0.045, thick * 0.9) : 0.056;
       put(a, limb(r, r * 0.92, long).scale(wide, 1, 1), m.limb); put(a, limb(r + 0.022, r + 0.03, 0.11).scale(wide, 1, 1), m.kit); put(a, new T.CylinderGeometry(r + 0.012, r + 0.012, 0.05, 14).scale(wide, 1, 1), m.trim, 0, long * 0.78, 0); put(a, ball(r * 1.25 * wide, r * 1.2, r * 1.2), m.limb, 0, long + 0.01, 0);
-      if (s === 1) { const b = racket(m.trim); b.position.y = long + 0.05; a.add(b); a.userData.racket = b; }
+      if (s === 1) { const won = BM.prize('racket', prizes.racket), b = won ? BM.racket(won.color) : racket(m.trim); b.position.y = long + 0.05; a.add(b); a.userData.racket = b; }
     }
     head.position.y = leg - 0.05 + tall + (k.neck || k.size * 0.72); k.head(head, m);
     if (id !== 'flamingo') { // a headband, knotted at the back
       const at = id === 'frog' ? 0.1 : 0.12, r = k.size * (id === 'frog' ? 0.98 : 0.93); put(head, new T.TorusGeometry(r, 0.021, 8, 30).rotateX(Math.PI / 2 - 0.08).scale(id === 'frog' ? 1.08 : id === 'kangaroo' ? 0.88 : 1.02, 1.5, 0.95), m.trim, 0, at, -0.005);
       both(s => put(head, ball(0.018, 0.075, 0.012), m.trim, s * 0.035, at - 0.07, -r * 0.97, [0.3, 0, s * 0.4]));
     }
+    if (prizes.hat) head.add(BM.hat(prizes.hat, id));
     tail.position.set(0, leg + 0.06, -girth * 0.82); k.tail(tail, m);
     weld(root);
     return { id, root, body, head, tail, legs, arms, height: (head.position.y + k.size) * 1.2, headY: head.position.y, hop: id === 'kangaroo' || id === 'frog' };

@@ -1,4 +1,4 @@
-for (const f of ['rules', 'flight', 'brain', 'match', 'cup']) require(`../js/${f}.js`);
+for (const f of ['rules', 'flight', 'brain', 'match', 'drill', 'cup', 'prizes']) require(`../js/${f}.js`);
 const BM = module.exports = globalThis.BM;
 
 /* A stand-in for a person with a phone: sees the ring, taps near it after a delay, then swipes roughly when

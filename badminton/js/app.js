@@ -80,7 +80,7 @@
   const special = () => { const p = match.players[0]; if (p.meter < 1) { if (!p.armed && !p.timed) { note('Keep hitting to fill the star', 1.6); } } else if (match.special(p)) learn('special'); };
   const learn = k => { me.learnt[k] = (me.learnt[k] || 0) + 1; }, knows = (k, n) => (me.learnt[k] || 0) >= n;
 
-  const WHY = { ace: ['Ace!', 'Serve not returned'], smash: ['Smash!', 'Nothing they could do'], winner: ['Point!', 'It landed in'], net: ['Net', ''], out: ['Out', ''], fault: ['Fault', 'The serve missed the box'] };
+  const WHY = { ace: ['Ace!', 'Serve not returned'], smash: ['Smash!', 'Nothing they could do'], winner: ['Point!', 'It landed in'], net: ['Net', ''], out: ['Out', ''], short: ['Too low', 'It did not get over the net'], fault: ['Fault', 'The serve missed the box'] };
   const react = e => {
     const mine = e.who === 0;
     if (e.type === 'hit') {

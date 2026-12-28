@@ -10,28 +10,32 @@
   const EDGE = { x: C.halfWidth + C.barrier - 0.3, z: C.halfLength + C.barrier - 0.3 }, CRASH = 2.6; BM.EDGE = EDGE;
 
   BM.Match = class {
-    constructor({ you = 'fox', foe = 'panda', level = 0, seed = Date.now(), score = [0, 0], server = 0, stats, venue = 'hall', meters = [0.3, level > 0 ? 0.3 : 0], energy = [1, 1] } = {}) {
+    constructor({ you = 'fox', foe = 'panda', level = 0, seed = Date.now(), score = [0, 0], server = 0, stats, venue = 'hall', meters = [0.3, level > 0 ? 0.3 : 0], energy = [1, 1], duo = false } = {}) {
+      this.duo = duo; // two people, with no computer player
       this.setup = { you, foe, level, venue }; this.venue = BM.VENUES[venue]; this.air = { wind: 0, drag: this.venue.drag };
       this.level = BM.level(level); this.random = BM.random(seed | 0);
       this.score = [...score]; this.server = server;
       this.time = 0; this.rest = 0; this.events = []; this.shot = 0; this.hits = 0;
       this.stats = stats || { longest: 0, smashes: [0, 0], fastest: [0, 0] };
       this.players = [this.player(0, you), this.player(1, foe)]; this.players.forEach((p, i) => { p.meter = meters[i]; p.energy = p.goal = energy[i]; }); this.began = 0;
-      this.brain = new BM.Brain(this, this.players[1], this.level);
+      this.brain = duo ? { tick() {} } : new BM.Brain(this, this.players[1], this.level);
       this.shuttle = { x: 0, y: 1, z: 0, path: null, i: 0, last: null };
       this.mark = null;
       this.toServe(true);
     }
 
     player(id, animal) {
-      const a = BM.ANIMALS[animal], side = id ? -1 : 1, slow = id ? this.level.speed : 1;
-      return { id, side, animal, a, x: 0, y: 0, z: side * 3.4, vx: 0, vy: 0, vz: 0, tx: 0, tz: side * 3.4,
+      const a = BM.ANIMALS[animal], side = id ? -1 : 1, human = !id || this.duo, slow = human ? 1 : this.level.speed;
+      return { id, side, animal, a, human, mark: null, x: 0, y: 0, z: side * 3.4, vx: 0, vy: 0, vz: 0, tx: 0, tz: side * 3.4,
         speed: (3.7 + 2 * a.speed) * slow, leap: Math.sqrt(2 * JUMP_G * (0.38 + 0.5 * a.jump)), reach: a.reach, tired: 0, swing: null, wait: null, chose: false,
         meter: 0, armed: '', timed: '', left: 0, stun: 0, sky: null, energy: 1, goal: 1 };
     }
     /* How fast a player can run now. Tired legs are slower. */
     quick(p) { return p.speed * (SLOWEST + (1 - SLOWEST) * Math.min(1, p.energy / FINE)); }
 
+    // `mark` is where a person should meet the shuttle: this.mark is yours, and in a two-player match each player has one.
+    get mark() { return this.players[0].mark; }
+    set mark(v) { this.players.forEach(p => { p.mark = v; }); }
     emit(type, data = {}) { this.events.push({ type, ...data }); }
     normal() { return Math.sqrt(-2 * Math.log(1 - this.random())) * Math.cos(2 * Math.PI * this.random()); }
 
@@ -52,8 +56,8 @@
       const to = { x: this.box * clamp(Math.abs(aim.x * this.box > 0 ? aim.x : 0.4), 0.3, C.halfWidth - 0.3) + this.normal() * fine,
         z: -p.side * (clamp(Math.abs(aim.z), C.shortLine + 0.32, C.halfLength - 0.45) + this.normal() * fine) };
       this.state = 'rally'; this.began = this.time; this.players.forEach(o => { o.energy = o.goal; });
-      const clear = p.id ? 0.4 - 0.28 * this.level.d : 0.12; // low and flat; early opponents give it a little more air
-      this.launch(p, from, this.solve(from, to, t => BM.flat(from, t, clear, this.air), 1), 'serve', 1, '');
+      const clear = p.human ? 0.12 : 0.4 - 0.28 * this.level.d; // low and flat; early opponents give it a little more air
+      this.launch(p, from, this.solve(from, to, t => BM.flat(from, t, clear, this.air), 1), 'serve', 1, '', to);
     }
 
     /* A new breeze for every rally: a side and a strength. */
@@ -151,20 +155,25 @@
     strike(p, aim, q, word = '', power = 1, smash = p.y > 0.06 && this.shuttle.y > 1.95) {
       const s = this.shuttle, a = p.a, deep = Math.abs(aim.z);
       const from = { x: s.x, y: Math.max(0.12, s.y), z: p.side * Math.max(0.1, p.side * s.z) };
-      const spread = (0.1 + 0.62 * (1 - q)) * (1.55 - a.control) * (smash ? 1.7 : 1); // a smash is the riskier shot
-      const slip = Math.abs(this.normal()) * (1 - q) * 0.34 * (1.5 - a.control);
+      // Picked up off the floor: 0 from waist height, 1 just above the ground. A soft shot gives the racket nothing to work with, so it matters most then.
+      const low = clamp((1.05 - from.y) / 0.7, 0, 1) * (s.kind === 'drop' || s.kind === 'net' ? 1 : 0.3); if (word && low > 0.5) word = 'Too low';
+      const spread = (0.1 + 0.62 * (1 - q) + 0.25 * low) * (1.55 - a.control) * (smash ? 1.7 : 1); // a smash is the riskier shot
+      const slip = Math.abs(this.normal()) * (1 - q + 0.35 * low) * 0.34 * (1.5 - a.control);
       const to = { x: aim.x + this.normal() * spread * 0.8, z: -p.side * Math.max(0.35, deep + this.normal() * spread) }, air = p.sky ? METEOR : this.air; // a Moon jump smash cuts straight through the air
       const swerve = p.armed === 'fox' ? clamp(to.x, -2.2, 2.2) : null; // a trick shot starts out towards the other side
       if (swerve !== null) to.x = -(Math.abs(swerve) < 1 ? Math.sign(swerve || 1) * 1.2 : swerve);
       let kind, shot;
       if (s.heavy) { kind = 'lift'; word = word && 'Heavy!'; to.x = (this.random() - 0.5) * 1.6; to.z = -p.side * (2.9 + this.random() * 0.6); shot = t => BM.loft(from, t, 66, 0.3, air); }
       else if (smash && deep > 2.7) { kind = 'smash'; shot = t => BM.attack(from, t, (40 + 30 * a.power) * power * (0.72 + 0.28 * q), 0.07 - slip * 0.5, air); }
-      else if (deep < 2.9) { kind = from.y < 1.4 && Math.abs(from.z) < 3 ? 'net' : 'drop'; shot = t => BM.attack(from, t, 22, 0.13 - slip, air); }
+      else if (deep < 2.9) { kind = from.y < 1.4 && Math.abs(from.z) < 3 ? 'net' : 'drop'; shot = t => BM.attack(from, t, 22, 0.13 + 0.55 * low - slip, air); }
+      else if (low > 0.2) { kind = 'lift'; to.z = -p.side * Math.min(Math.abs(to.z), 6 - 2.9 * low); shot = t => BM.loft(from, t, 58 + 9 * low, 0.3 - slip, air); } // short and high: easy to smash
       else if (deep < 4.9) { kind = 'drive'; shot = t => BM.attack(from, t, (20 + 9 * a.power) * power, 0.12 - slip, air); }
       else { kind = from.y < 1.4 ? 'lift' : 'clear'; shot = t => BM.loft(from, t, from.y < 1.4 ? 58 : 47, 0.3, air); }
-      const v = this.solve(from, to, shot, 0.74, air);
+      let v = this.solve(from, to, shot, 0.74, air);
+      if (!s.heavy && this.random() < 0.6 * low * low * (1.4 - a.control)) v = { x: v.x * 0.2, y: 1.8 + this.random() * 1.4, z: -p.side * 1.6 }; // scooped off the floor, and it does not get over
       this.charge(p, word === 'Perfect' ? 0.1 : q > 0.7 ? 0.085 : 0.065);
       this.launch(p, from, v, kind, q, word, swerve === null ? to : { x: swerve, z: to.z }, swerve, air);
+      p.swing.low = clamp((1 - from.y) / 0.6, 0, 1); p.tired += 0.3 * low; // getting back up from a lunge takes a moment
     }
 
     launch(p, from, v, kind, q, word, to = null, swerve = null, air = this.air) {
@@ -198,33 +207,32 @@
     }
 
     /* --- special moves (see BM.SPECIALS) --- */
-    charge(p, by) { if (!p.armed && !p.timed) p.meter = Math.min(1, p.meter + by * (p.id ? this.level.special : 1)); }
+    charge(p, by) { if (!p.armed && !p.timed) p.meter = Math.min(1, p.meter + by * (p.human ? 1 : this.level.special)); }
     special(p) {
       if (p.meter < 1 || (this.state !== 'rally' && this.state !== 'serve')) return false;
       const { lasts } = BM.SPECIALS[p.animal]; p.meter = 0;
       if (lasts) { p.timed = p.animal; p.left = lasts; } else p.armed = p.animal;
-      if (p.timed === 'cheetah') p.speed *= p.id ? 1.6 : 2.4;
+      if (p.timed === 'cheetah') p.speed *= p.human ? 2.4 : 1.6;
       if (p.timed === 'flamingo') p.reach *= 1.8;
       this.emit('special', { who: p.id, animal: p.animal });
       if (this.state === 'rally' && this.shuttle.last !== p.id) this.plan(p);
       return true;
     }
     // While your Cheetah time lasts the whole match runs at half speed, and you run more than twice as fast.
-    get tempo() { return this.players[0].timed === 'cheetah' && this.state === 'rally' ? 0.5 : 1; }
+    get tempo() { return this.state === 'rally' && this.players.some(p => p.human && p.timed === 'cheetah') ? 0.5 : 1; }
 
     /* What an armed move does as its shot leaves the racket. */
     release(p, foe) {
       const move = p.armed; if (!move || (move === 'frog' && !p.snap) || (move === 'kangaroo' && !p.sky)) return;
       p.armed = ''; p.sky = null;
       if (move === 'panda') this.shuttle.heavy = true;
-      if (move === 'elephant') foe.stun = foe.id ? 1 : 0.5;
+      if (move === 'elephant') foe.stun = foe.human ? 0.5 : 1;
       this.emit('move', { who: p.id, animal: move });
     }
 
     /* A shuttle is on its way to `p`: where to stand, and whether to go up to the moon for it. */
     plan(p) {
-      if (!p.id) this.mark = this.meet(p, 0.38 * this.level.pace + 0.05);
-      else this.mark = null;
+      this.mark = null; if (p.human) p.mark = this.meet(p, 0.38 * this.level.pace + 0.05);
       if (p.armed !== 'kangaroo') return;
       const { path, i } = this.shuttle, rise = 0.8 * MOON / JUMP_G, top = SHOULDER + p.reach * 0.8 + MOON * rise - JUMP_G * rise * rise / 2; let best = null;
       for (let n = i; n < path.pts.length; n++) {
@@ -238,15 +246,15 @@
     power(p, dt) {
       p.stun = Math.max(0, p.stun - dt);
       if (this.state !== 'rally') return;
-      if (p.timed && (p.left -= dt) <= 0) { if (p.timed === 'cheetah') p.speed /= p.id ? 1.6 : 2.4; if (p.timed === 'flamingo') p.reach = p.a.reach; p.timed = ''; p.left = 0; }
+      if (p.timed && (p.left -= dt) <= 0) { if (p.timed === 'cheetah') p.speed /= p.human ? 2.4 : 1.6; if (p.timed === 'flamingo') p.reach = p.a.reach; p.timed = ''; p.left = 0; }
       const s = this.shuttle; if (!s.path || s.last === p.id) return;
       if (p.sky) { // on the way up, and then the smash
         p.tx = p.sky.x; p.tz = p.side * Math.max(0.5, p.side * p.sky.z);
         if (p.sky.leapAt && this.time >= p.sky.leapAt) { p.sky.leapAt = 0; this.jump(p, MOON); }
-        if (s.i >= p.sky.n) this.strike(p, this.place(p, 'up', 0), 1, p.id ? '' : 'Moon jump!', 1.25, true);
+        if (s.i >= p.sky.n) this.strike(p, this.place(p, 'up', 0), 1, p.human ? 'Moon jump!' : '', 1.25, true);
       } else if (p.armed === 'frog' && p.side * s.z > 0.6 && s.y < 2.4 && (s.y < 1.9 || p.side * s.z > 1.5)) {
         const end = s.path.end; if (!BM.isIn(end.x, end.z, -p.side, this.hits === 1 ? this.box : 0) || s.path.net === 'net') return; // lets a bad shot go
-        p.snap = true; this.strike(p, this.place(p, s.y > SMASH ? 'up' : 'side', 0), 1, p.id ? '' : 'Snap!', 1, s.y > SMASH); p.snap = false; p.swing = { at: this.time, tongue: true, x: s.x, y: s.y, z: s.z };
+        p.snap = true; this.strike(p, this.place(p, s.y > SMASH ? 'up' : 'side', 0), 1, p.human ? 'Snap!' : '', 1, s.y > SMASH); p.snap = false; p.swing = { at: this.time, tongue: true, x: s.x, y: s.y, z: s.z };
       }
     }
 
@@ -267,15 +275,15 @@
       this.time += dt;
       if (this.state === 'over') { for (const p of this.players) this.run(p, dt); return; }
       this.brain.tick(dt);
-      const you = this.players[0];
       // After your shot you run back to the middle by yourself, unless you have tapped somewhere else since.
-      if (this.state === 'rally' && this.shuttle.last === 0 && !you.chose && this.time - this.shotAt > 0.15) { you.tx = 0; you.tz = 3.5; }
+      const hitter = this.players[this.shuttle.last ?? 0];
+      if (this.state === 'rally' && this.shuttle.last !== null && hitter.human && !hitter.chose && this.time - this.shotAt > 0.15) { hitter.tx = 0; hitter.tz = hitter.side * 3.5; }
       for (const p of this.players) { this.power(p, dt); this.tire(p, dt); this.run(p, dt); if (p.wait && this.state === 'rally') this.trySwing(p); }
       const s = this.shuttle;
       if (this.state === 'serve') Object.assign(s, this.held(this.players[this.server]));
       else if (s.path && s.i < s.path.pts.length - 1) {
         Object.assign(s, s.path.pts[++s.i]);
-        if (s.i === s.path.reveal) { this.shownAt = this.time; if (s.last === 1) this.plan(you); }
+        if (s.i === s.path.reveal) { this.shownAt = this.time; const p = this.players[1 - s.last]; if (p.human) this.plan(p); }
         if (s.i === s.path.netAt) this.emit('net', { soft: s.path.net === 'cord' });
         if (s.i === s.path.pts.length - 1 && this.state === 'rally') this.land();
       }
@@ -298,7 +306,7 @@
     run(p, dt) {
       const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), air = p.y > 0;
       p.tired = Math.max(0, p.tired - dt);
-      const iced = this.players[1 - p.id].timed === 'penguin' && this.state === 'rally', grip = this.venue.grip * (iced ? p.id ? 0.17 : 0.3 : 1) * (p.timed === 'cheetah' ? 3 : 1);
+      const iced = this.players[1 - p.id].timed === 'penguin' && this.state === 'rally', grip = this.venue.grip * (iced ? p.human ? 0.3 : 0.17 : 1) * (p.timed === 'cheetah' ? 3 : 1);
       const top = p.stun > 0 ? 0 : this.quick(p) * (this.state === 'point' || this.state === 'serve' ? 0.7 : p.tired > 0 ? 0.5 : 1), v = Math.min(top, Math.sqrt(2 * BRAKE * Math.sqrt(grip) * d));
       const wx = d > 0.02 ? dx / d * v : 0, wz = d > 0.02 ? dz / d * v : 0, ex = wx - p.vx, ez = wz - p.vz, e = Math.hypot(ex, ez), most = RUN_UP * grip * (air ? 0.18 : 1) * dt, k = e > most ? most / e : 1;
       p.vx += ex * k; p.vz += ez * k; p.x += p.vx * dt; p.z += p.vz * dt;
@@ -311,7 +319,7 @@
     land() {
       const s = this.shuttle, by = s.last, side = this.players[by].side, service = this.hits === 1 ? this.box : 0;
       const good = !(s.path.net === 'net') && BM.isIn(s.x, s.z, side, service), winner = good ? by : 1 - by;
-      const why = good ? (service ? 'ace' : s.kind === 'smash' ? 'smash' : 'winner') : s.path.net === 'net' ? 'net' : service ? 'fault' : 'out';
+      const why = good ? (service ? 'ace' : s.kind === 'smash' ? 'smash' : 'winner') : s.path.net === 'net' ? 'net' : service ? 'fault' : s.z * side > 0 ? 'short' : 'out';
       if (why === 'smash') this.stats.smashes[by]++;
       this.stats.longest = Math.max(this.stats.longest, this.hits);
       this.score[winner]++; this.server = winner; this.since = this.time; this.mark = null; this.state = 'point';

@@ -122,16 +122,26 @@
         const long = p.timed === 'flamingo' ? 1.75 : 1; a.arms[0].scale.y = ease(a.arms[0].scale.y, long, 10, dt); a.arms[0].scale.x = a.arms[0].scale.z = 1 + (a.arms[0].scale.y - 1) * 0.35;
         if (p.stun > 0) { a.head.rotation.z = Math.sin(this.time * 14) * 0.2; a.body.rotation.z = Math.sin(this.time * 9) * 0.12; } else a.head.rotation.z = 0;
 
+        // A lunge for a low shuttle: one leg far forward, body down, turned towards the shuttle, and held for a moment.
+        const hit = p.swing, after = hit && !hit.miss ? m.time - hit.at : 9, soon = m.state === 'rally' && s.last !== p.id && s.path && s.path.pts[Math.min(s.path.pts.length - 1, s.i + 14)], reach = soon && Math.hypot(soon.x - p.x, soon.z - p.z);
+        const down = !air && !ended && after < 0.42 ? hit.low || 0 : !air && soon && soon.y < 0.95 && soon.z * f > 0 && reach < 2 ? Math.min(1, (1 - soon.y) / 0.6) : 0;
+        a.down = ease(a.down || 0, down, down > (a.down || 0) ? 20 : 7, dt);
+        if (a.down > 0.02) {
+          const l = a.down, at = after < 0.42 ? hit : soon || p, side = Math.atan2(at.x - p.x, at.z - p.z), turn = Math.atan2(Math.sin(side - face), Math.cos(side - face)), tall = a.height / 1.7;
+          a.root.rotation.y += Math.max(-0.95, Math.min(0.95, turn)) * l * 0.8; a.root.position.y -= 0.17 * l * tall;
+          a.legs[0].rotation.x += (-1.05 - a.legs[0].rotation.x) * l; a.legs[1].rotation.x += (0.95 - a.legs[1].rotation.x) * l; a.body.rotation.x += (0.62 - a.body.rotation.x) * l; a.head.rotation.x += (-0.42 - a.head.rotation.x) * l;
+        }
+
         // The racket arm: ready, drawn back as the shuttle arrives, at the shuttle on contact, then through.
         const w = p.swing, since = w ? m.time - w.at : 9, want = V(-0.15, 0.72, 0.62); let rate = 12;
         const mine = m.state === 'rally' && s.last !== p.id && s.path, near = mine && Math.hypot(s.x - p.x, s.y - 1.1, s.z - p.z) < 4.2;
         if (won) want.set(-0.25 + Math.sin(this.time * 9) * 0.25, 1, 0.1); else if (sad) want.set(-0.2, -0.9, 0.35);
-        else if (p.wait || near) want.set(-0.35, 0.72, -0.62);
+        else if (a.down > 0.25) want.set(-0.25, -0.12, 0.95); else if (p.wait || near) want.set(-0.35, 0.72, -0.62);
         if (m.state === 'serve' && m.server === n) want.set(-0.35, -0.45, -0.55);
         if (since < 0.5) {
           const arm = a.arms[0], from = arm.getWorldPosition(V(0, 0, 0)), hitAt = V(w.x, w.y, w.z).sub(from).applyQuaternion(a.body.getWorldQuaternion(new T.Quaternion()).invert()).normalize();
-          if (since < 0.05) { want.copy(hitAt); rate = 200; if (hitAt.x * 1 > -0.2) a.body.rotation.z = -hitAt.x * 0.25; a.body.rotation.x = hitAt.y > 0.5 ? 0.28 : 0.4; }
-          else if (since < 0.28) { want.copy(hitAt.y > 0 ? V(0.75, -0.35, 0.6) : V(0.35, 0.85, 0.5)); rate = 18; }
+          if (since < 0.05) { want.copy(hitAt); rate = 200; if (hitAt.x * 1 > -0.2) a.body.rotation.z = -hitAt.x * 0.25; if (a.down < 0.25) a.body.rotation.x = hitAt.y > 0.5 ? 0.28 : 0.4; }
+          else if (since < 0.28) { want.copy(hitAt.y > 0 ? V(0.75, -0.35, 0.6) : a.down > 0.25 ? V(0.1, 0.5, 0.86) : V(0.35, 0.85, 0.5)); rate = 18; }
         }
         a.dir.lerp(want.normalize(), 1 - Math.exp(-rate * dt)); if (a.dir.lengthSq() < 0.02) a.dir.set(0, 0.2, 1); a.dir.normalize(); this.point(a.arms[0], a.dir.clone());
         const off = won ? V(0.3, 1, 0.1) : sad ? V(0.25, -1, 0.2) : near || p.wait ? V(0.25, 0.85, 0.5) : V(0.62, -0.4 - swing * 0.3, 0.55 + swing * 0.4);

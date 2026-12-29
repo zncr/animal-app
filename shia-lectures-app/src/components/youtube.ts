@@ -11,7 +11,8 @@ export const youtubeUrl = (id: string, start = 0) =>
 
 export function videoProblem(code: number): string {
   if (code === 100) return 'This video has been removed from YouTube.';
-  if (code === 101 || code === 150) return 'The uploader only allows this video on YouTube itself.';
+  // YouTube gives private and removed videos the same codes as ones that may not be embedded.
+  if (code === 101 || code === 150) return 'This video is private, has been removed, or only plays on YouTube itself.';
   if (code === -1) return 'YouTube could not be reached. Check your connection.';
   return 'YouTube could not play this video here.';
 }

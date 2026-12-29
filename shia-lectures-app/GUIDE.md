@@ -16,9 +16,13 @@ You can stop after any step. Step 1 alone gives you a working app on your own ph
 2. Android asks whether to allow installs from the app you opened it with. Allow it, go back, and tap **Install**.
 3. Play Protect may warn that it does not know the developer. That is normal for an app that is not in the Play Store.
 
-From 30 September 2026 Google is adding extra checks to apps installed this way, first in Brazil, Indonesia, Singapore and Thailand, and everywhere from 2027. If your phone refuses the app, the simplest answer is Google's free **limited distribution** account. It covers up to 50 devices and needs no ID check: <https://developer.android.com/developer-verification/guides>.
+From 30 September 2026 Google is adding extra checks to apps installed this way, first in Brazil, Indonesia, Singapore and Thailand, and everywhere from 2027. If your phone refuses the app, the simplest answer is Google's free **limited distribution** account. It covers up to 50 devices and needs no ID check: <https://developer.android.com/developer-verification/guides>. Register the version you build in step 4, because that one is signed with your own key. The file from step 1 uses a shared test key.
 
 An iPhone cannot install an app from a file. It needs the Apple account in step 5.
+
+### Videos that will not play
+
+In a sample of 200 of your videos, 10 were private, removed or blocked from playing outside YouTube, so expect about 1 in 20. The app says so and offers **Open in YouTube**. They will be broken on your website too.
 
 ### Listening to audio straight away
 

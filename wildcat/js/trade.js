@@ -1,6 +1,7 @@
 // What buyers pay and how much they will take. Everything that sells goes through here, so cities, seasons and contracts
 // live here too. The parts that change (local prices, people, contracts) are kept in g.cities and g.contracts.
 import { WANT, SEASON, TASTE } from './data.js';
+import { terms } from './people.js';
 import { curve, date, active } from './money.js';
 
 export const buyerIndex = (g, b) => g.world.buyers.indexOf(b);
@@ -19,7 +20,7 @@ const dirty = (g, good) => g.year >= 1995 && (good === 'petrol' || good === 'die
 // Dollars for one unit today, outside any contract.
 export function bid(g, b, good) {
   if (!b.takes[good]) return 0; const c = cityOf(g, b); if (c && wants(g, b, good) < .005) return 0;
-  return g.price[good] * b.takes[good] * (c?.local[good] ?? 1) * (b.key === 'city' && dirty(g, good) ? .94 : 1);
+  return g.price[good] * b.takes[good] * terms(g).sale * (c?.local[good] ?? 1) * (b.key === 'city' && dirty(g, good) ? .94 : 1);
 }
 // The most you can sell there in a day. A city can be oversupplied by about 15%, and others already fill part of it.
 export function room(g, b, good) {

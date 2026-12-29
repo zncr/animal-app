@@ -3,6 +3,7 @@
 import { N, BLOCK, LAYERS, SURVEYS, ORES, LINE } from './data.js';
 import { at, X, Y, inside, payAt, RES, TIGHT, SALT } from './geology.js';
 import { noise, fbm, hash, clamp } from './rng.js';
+import { skill, quirk } from './people.js';
 
 // The first and last cell of a seismic line, counted along its own direction.
 export const lineSpan = s => { const c = s.dir === 'x' ? X(s.i) : Y(s.i), a = clamp(c - LINE / 2, 0, N - LINE); return [a, a + LINE - 1]; };
@@ -62,15 +63,24 @@ export function bright(w, k, i) {
   return clamp((pay > 3 ? (t.type === 'gas' ? .85 : .5) : fake) + .12 + .22 * (hash(X(i), Y(i), 800 + k) - .5), 0, 1);
 }
 
+// Whether anyone could tell where the faults run here: 3D or a seismic line close by, or a tremor that gave one away.
+export const knowsFault = (g, i) => seen(g, 's3d', i) || done(g, 's2d').some(s => Math.abs(s.dir === 'x' ? Y(i) - Y(s.i) : X(i) - X(s.i)) <= 4 && onLine(s, i)) || !!g.waste?.felt?.some(j => Math.hypot(X(i) - X(j), Y(i) - Y(j)) < 14);
+
 // The geologist's odds for each target under a cell, from what has been seen so far and nothing else.
 export function prospect(g, i) {
-  const w = g.world, { trust, sigma, by } = sight(g, i), h = w.height[i], out = [];
+  const w = g.world, raw = sight(g, i), by = raw.by, h = w.height[i], out = [], geo = skill(g, 'geo'), err = 1 - .5 * geo, sigma = raw.sigma * (by ? err : 1);
+  const trust = by ? raw.trust : 0;
   const near = seen(g, 'walk', i) || trust > .3 ? w.seeps.filter(s => seen(g, 'walk', s.i) && Math.hypot(X(s.i) - X(i), Y(s.i) - Y(i)) < 7).length : 0;
   for (const k of RES) {
     const id = w.trapAt[k][i], t = w.traps[id], room = t ? t.crest + t.closure - w.tops[k][i] : -35, guess = room + wobble(i, k + 40) * sigma * 1.1;
     const shape = 1 / (1 + Math.exp(-(guess - 6) / (sigma * .45)));
-    let p = .1 * (1 - trust) + trust * shape * .62, why = by ? null : 'No scan here yet';
-    if (by === 's3d') p *= bright(w, k, i) > .42 ? 1.3 : .6;
+    // A good geologist knows that a trap is seldom full to its edge, and marks down spots low on its side.
+    let p = (.1 * (1 - trust) + trust * shape * .62) * (by ? 1 - .75 * geo * (1 - clamp(guess / 60, 0, 1)) * (.3 + .7 * trust) : 1), why = by ? null : 'No scan here yet';
+    if (by === 's3d') {
+      const lit = bright(w, k, i) > .42, doubt = lit && payAt(w, k, i) <= 3 && .5 + .8 * noise(X(i) / 9, Y(i) / 9, 1200 + k) < geo;   // the better the geologist, the more false spots are caught
+      p *= doubt ? .45 : lit ? 1.3 : .6; if (doubt) why = 'Your geologist doubts the bright spot here';
+    }
+    p += by ? quirk(g, 'geo', 'bias') : 0;
     if (k === RES[0] && near) { p += .13; why = 'Oil seep close by'; }
     // Wells already drilled into the same fold count for more than any scan.
     const holes = t ? g.wells.filter(o => o.reached > k && w.trapAt[k][o.i] === id && (o.owner === 1 || o.state !== 'drilling')) : [];
@@ -79,7 +89,7 @@ export function prospect(g, i) {
     else if (dry.length && trust > .3) { const up = Math.max(...dry.map(o => w.tops[k][o.i])) - w.tops[k][i]; p *= up > 40 ? .6 : .12; why = 'A dry hole was drilled in this fold'; }
     out.push({ k, name: LAYERS[k].name, depth: Math.max(50, seenTop(w, k, i, sigma) + h), sigma, chance: clamp(p, .02, .95), why, by });
   }
-  const s = clamp(w.sweet[i] + wobble(i, 77) * (.5 - trust * .45), 0, 1);
+  const s = clamp(w.sweet[i] + wobble(i, 77) * (.5 - trust * .45) * err * (1 - quirk(g, 'geo', 'rock')), 0, 1);
   out.push({ k: TIGHT, name: LAYERS[TIGHT].name, depth: seenTop(w, TIGHT, i, sigma) + h, sigma, tight: true, sweet: s, chance: null, by });
   return out;
 }

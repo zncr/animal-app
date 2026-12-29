@@ -1,6 +1,7 @@
 // Money, dates, prices and the news feed. Everything that costs or earns goes through pay and earn.
 import { GOODS, REGIONS, ERAS, CELL, RIVALS, CYCLE, WORLD_OIL, level } from './data.js';
 import { X, Y, biome } from './geology.js';
+import { terms } from './people.js';
 import { clamp } from './rng.js';
 
 export const date = g => new Date(Date.UTC(ERAS[g.era].year, 0, 1 + g.day));
@@ -69,4 +70,4 @@ export function outputDay(g) {
   for (const k in out) g.market.out[k] += (out[k] - g.market.out[k]) / 45;
 }
 // The bank lends against income, plus a little on trust.
-export const credit = g => Math.max(0, cost(g, 2.5e6) + g.earned.reduce((a, b) => a + b, 0) * 4 - g.debt);
+export const credit = g => Math.max(0, (cost(g, 2.5e6) + g.earned.reduce((a, b) => a + b, 0) * 4) * terms(g).loan - g.debt);

@@ -6,6 +6,7 @@ import { clamp } from './rng.js';
 import { cost, pay, earn, lv, stopped } from './money.js';
 import { left, worth, offer, contractFor } from './trade.js';
 import { PRODUCTS, capOf, runOf, made } from './refine.js';
+import { skill, quirk } from './people.js';
 
 const G = 9.81, BBL = .159, DAY = 86400;
 const head = (density, dz) => density * G * dz / 1e5;           // bar needed to climb dz metres
@@ -63,15 +64,19 @@ export function drained(g, w) {
   return Math.min(1, .8 * Math.min(1, out / Math.max(1, vol * ULT[t.type])) + .2 * Math.min(1, taken(g, t) / ULT[t.type]) + Math.max(0, taken(g, t) / ULT[t.type] - .8));
 }
 export const liftOf = (g, w) => { const n = g.nodes.find(n => n.on === w.id && BUILDINGS[n.key].lift); return n ? BUILDINGS[n.key].lift : 0; };
+// A frack loses its grip as cracks close: hold is the share propped open by sand, the rest shuts within a year or so.
+const grip = c => (c.eff ?? c.stages ?? 0) * (c.hold == null ? 1 : c.hold + (1 - c.hold) * Math.exp(-c.age / 200)) * (c.hurt ?? 1);
+// Water that is not from the oil itself: the frack water coming back up in the first weeks, and water let in by cracks that ran too far.
+const extra = c => (c.back || 0) / 25 * Math.exp(-(c.age || 0) / 25) + (c.leak || 0) / (1 + .002 * (c.age || 0));
 // What a well would give today against a back pressure at the surface. note says why it gives little.
 export function potential(g, w, back = 3) {
   const c = w.comp, none = note => ({ oil: 0, gas: 0, water: 0, note }); if (!c || !w.open) return none(w.open ? 'Not opened yet' : 'Shut by you');
-  const W = g.world, col = column(W, w.i)[c.k], deep = col.top, lift = liftOf(g, w), boost = 1 + .16 * Math.min(12, c.stages || 0) + w.side / 900;
+  const W = g.world, col = column(W, w.i)[c.k], deep = col.top, my = w.owner === 1, eng = my ? 1 + .08 * skill(g, 'eng') : 1, lift = liftOf(g, w) * (my ? 1 + .1 * skill(g, 'eng') + quirk(g, 'eng', 'pump') : 1), boost = (1 + .16 * Math.min(12, grip(c)) + w.side / 900) * eng;
   if (c.fluid === 'tight') {
     if (c.how !== 'frac') return none('The black shale is too tight to flow without fracking');
     const near = g.wells.filter(o => o !== w && o.comp?.fluid === 'tight' && Math.hypot(X(o.i) - X(w.i), Y(o.i) - Y(w.i)) < 6).length;
-    const q = c.stages * (15 + 34 * W.sweet[w.i]) * Math.pow(.72, near) / (1 + .0095 * c.age);
-    return { oil: q, gas: q * 1.4, water: q * .35 + c.stages * 90 * Math.exp(-c.age / 9), he: 0, p: 25, note: c.age > 200 ? 'Shale wells fall fast in their first year' : null };
+    const q = (c.q ?? c.stages * (15 + 34 * W.sweet[w.i])) * Math.pow(.72, near) * eng * (c.hurt ?? 1) / (1 + (c.fall ?? .0095) * c.age) + (c.prev || 0) / (1 + .003 * c.age);
+    return { oil: q, gas: q * 1.4, water: q * .35 + extra(c), he: 0, p: 25, note: c.age > 200 ? 'Shale wells fall fast in their first year' : null };
   }
   if (c.fluid === 'brine') {
     const q = lift ? Math.min(18000, lift * 3) : 1500, T = heat(W, w.i, deep);
@@ -80,11 +85,11 @@ export function potential(g, w, back = 3) {
   const t = W.traps[c.trap], x = drained(g, w), P = t.p0 * (1 - .82 * x), pay = col.pay * 3.28;
   if (t.type === 'gas') {
     const a = P * 14.5, b = back * 1.15 * 14.5, q = a > b ? t.perm * pay * boost * (a * a - b * b) / 123000 * .16 : 0;
-    return { oil: q * .004, gas: q, water: q * .004 * (1 + 8 * x), he: q * t.he / 100, p: Math.max(0, P * .8), note: q < 100 ? 'The field has lost its pressure' : null };
+    return { oil: q * .004, gas: q, water: q * .004 * (1 + 8 * x) + (q ? extra(c) : 0), he: q * t.he / 100, p: Math.max(0, P * .8), note: q < 100 ? 'The field has lost its pressure' : null };
   }
   const J = .1027 * t.perm * pay * boost / (t.visc * 12), cut = clamp(.03 + .9 * Math.pow(x, 1.4) + .25 * (1 - Math.min(1, col.pay / 16)), 0, .96), own = P - head(860 + 190 * cut, deep);
   const free = J * Math.max(0, own - back), q = lift ? Math.max(free, Math.min(lift, J * Math.max(0, P * .7 - back * .3))) : free;
-  return { oil: q * (1 - cut), gas: q * (1 - cut) * t.gor, water: q * cut, he: 0, p: lift ? Math.max(own, 30) : Math.max(0, own), note: q < 5 ? 'Not enough pressure to reach the surface. It needs a pump jack' : lift && q >= lift * .98 ? 'The pump is at its limit' : null };
+  return { oil: q * (1 - cut), gas: q * (1 - cut) * t.gor, water: q * cut + (q > 0 ? extra(c) : 0), he: 0, p: lift ? Math.max(own, 30) : Math.max(0, own), note: q < 5 ? 'Not enough pressure to reach the surface. It needs a pump jack' : lift && q >= lift * .98 ? 'The pump is at its limit' : null };
 }
 
 // ---- The network ----

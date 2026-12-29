@@ -8,6 +8,7 @@ import { startWell, drillDay, canDrill, guess, complete as completeWell, fmt } f
 import { flowDay, accepts, gives, end, order, route, pipeCost, pipeLimit, pressures, endName, nearest } from './flow.js';
 import { newMarket, marketDay, pay, earn, cost, tell, year, credit, date, can, arrives, stopped } from './money.js';
 import { bid } from './trade.js';
+import { terms } from './people.js';
 import { cheaper } from './clean.js';
 import { SYSTEMS } from './systems.js';
 
@@ -24,7 +25,7 @@ export const save = g => JSON.stringify(g);
 export const load = text => { const g = JSON.parse(text); if (g.v !== 2) throw new Error('Unknown save'); return wake(g); };
 
 // ---- Land ----
-export const leaseCost = (g, b) => { const c = blockCell(b), W = g.world, near = g.wells.filter(w => w.state === 'flowing' && Math.abs(b % NB - blockOf(w.i) % NB) < 2 && Math.abs((b / NB | 0) - (blockOf(w.i) / NB | 0)) < 2).length; return cost(g, LEASE.cost * (1 + .6 * Math.min(4, near)) * (W.height[c] < 0 ? LEASE.sea : 1), c); };
+export const leaseCost = (g, b) => { const c = blockCell(b), W = g.world, near = g.wells.filter(w => w.state === 'flowing' && Math.abs(b % NB - blockOf(w.i) % NB) < 2 && Math.abs((b / NB | 0) - (blockOf(w.i) / NB | 0)) < 2).length; return cost(g, LEASE.cost * terms(g).lease * (1 + .6 * Math.min(4, near)) * (W.height[c] < 0 ? LEASE.sea : 1), c); };
 export const blockCell = b => at((b % NB) * BLOCK + 4, ((b / NB) | 0) * BLOCK + 4);
 export function lease(g, b) {
   if (g.owner[b] === 1) return 'You already hold this block'; if (g.owner[b]) return 'Another company holds this block';

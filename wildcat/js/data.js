@@ -322,3 +322,51 @@ export const EVENTS = {
     { label: 'Pay your half', text: 'Everything costs 6% less for three years.', bill: 280e3, do: { cost: .94, days: [1095, 1095] }, say: 'Trucks now reach your sites in half the time.' },
     { label: 'Leave it', text: 'The old track will do.', do: {}, say: 'The road was built further north.' }], what: 'The state will build a proper road past your sites if you pay for half of it.' },
 };
+
+
+// ---- Fracking, waste water and people ----
+// Limits and prices of a frack job, for one stage. water in barrels, sand in tonnes, press in bar for each metre of depth.
+// Prices are today's money: set for the crew, pump for the pumps, fresh and used for a barrel of water, sandCost a tonne.
+export const FRACK = { water: [2000, 16000, 500], sand: [40, 400, 10], press: [.15, .27], set: 55e3, pump: 30e3, push: 25e3, fresh: 2.2, used: .3, sandCost: 110, test: 60e3, apart: 100 };
+export const PRESETS = {
+  low: { name: 'Low cost', text: 'Fewer stages, shorter cracks. For when money is tight, or another well or a fault is close.', stages: .75, water: 6500 },
+  mid: { name: 'Balanced', text: 'One stage every 100 m and a normal amount of water. A good first choice.', stages: 1, water: 8000 },
+  big: { name: 'Go big', text: 'Stages close together and a lot of water. Worth it in rich or brittle rock, wasted in poor soft rock.', stages: 1.2, water: 12000 },
+};
+// Salty water. clean: cost of a barrel made fit to use again. haul: cost of a barrel trucked to another of your disposal wells.
+export const WASTE = { rules: 1974, pond: 260e3, hold: 160000, clean: 1.1, cleanDay: 3000, haul: 1.4 };
+// These come from pumping, not drilling, so they have no odds here and belong to no rock.
+Object.assign(TROUBLE, {
+  quake: { name: 'Tremor damage', odds: 0, where: { rock: [] }, days: [0, 0], cost: [0, 0], what: 'The ground shook hard enough to crack walls and break windows.', why: 'Water pumped underground raises the pressure in the rock. In an old crack, called a fault, that pressure pushes the two sides apart so they can slip.', fix: 'You pay for the repairs. Pumping less, or somewhere further from the fault, lets the pressure fall over the next few months.' },
+  hit: { name: 'Cracks reached another well', odds: 0, where: { rock: [] }, days: [0, 0], cost: [0, 0], what: 'Water and sand from the frack burst into a well next door.', why: 'Cracks take the easy way. Rock that has already been drained is weaker, so new cracks run towards it.', fix: 'The other well has to be cleaned out, and it never gives quite as much again. Leave more room, or use less water.' },
+});
+
+// Experts. wage is a year's pay in today's money for someone half way up the scale.
+export const ROLES = {
+  geo: { name: 'Chief geologist', wage: 250e3, text: 'Reads scans better, so the odds are closer to the truth. Can tell some false bright spots from real ones.' },
+  boss: { name: 'Drilling boss', wage: 240e3, text: 'Drills faster, meets less trouble, and puts it right for less money.' },
+  eng: { name: 'Engineer', wage: 270e3, text: 'Gets more out of every well and pump, and knows better how rock will crack.' },
+  deal: { name: 'Dealmaker', wage: 260e3, text: 'Gets land for less, sells for a little more, and is trusted by the bank.' },
+};
+// for: which roles can have it. Numbers are changes to what that person does; people.js and its callers read them.
+export const QUIRKS = {
+  careful: { name: 'Careful but slow', for: ['boss'], speed: -.08, trouble: -.2, text: 'Drills 8% slower, with a fifth less trouble.' },
+  hasty: { name: 'Always in a hurry', for: ['boss'], speed: .1, trouble: .18, text: 'Drills 10% faster, with 18% more trouble.' },
+  calm: { name: 'Calm in a crisis', for: ['boss'], bill: -.2, text: 'Putting trouble right costs a fifth less.' },
+  hopeful: { name: 'Hopeful', for: ['geo'], bias: .035, text: 'Tends to rate the odds a few points too high.' },
+  gloomy: { name: 'Expects the worst', for: ['geo'], bias: -.035, text: 'Tends to rate the odds a few points too low.' },
+  shale: { name: 'Knows shale', for: ['geo', 'eng'], rock: .25, text: 'Judges black shale and how it cracks much better than most.' },
+  thrifty: { name: 'Hates waste', for: ['eng'], frack: -.06, text: 'Frack jobs cost 6% less.' },
+  tinker: { name: 'Never stops tinkering', for: ['eng'], pump: .08, wage: 1.08, text: 'Pumps lift 8% more, but the spare parts add to the pay.' },
+  hard: { name: 'Hard bargainer', for: ['deal'], lease: .06, loan: -.1, text: 'Land costs a further 6% less, but the bank lends 10% less.' },
+  charming: { name: 'Knows every banker', for: ['deal'], loan: .15, text: 'The bank lends 15% more.' },
+  tastes: { name: 'Expensive tastes', for: ['geo', 'boss', 'eng', 'deal'], skill: .1, wage: 1.35, text: 'Better than most at the work, but hotels and dinners add a third to the pay.' },
+  teacher: { name: 'Born teacher', for: ['geo', 'boss', 'eng', 'deal'], teach: .6, text: 'Your other experts learn much faster.' },
+  loyal: { name: 'Loyal', for: ['geo', 'boss', 'eng', 'deal'], leave: .2, text: 'Rarely listens to offers from other companies.' },
+  restless: { name: 'Restless', for: ['geo', 'boss', 'eng', 'deal'], leave: 2.5, wage: .85, text: 'Works for less, but is easily tempted away.' },
+  quick: { name: 'Quick learner', for: ['geo', 'boss', 'eng', 'deal'], learn: 1.9, text: 'Gets better at the work about twice as fast.' },
+};
+export const NAMES = {
+  first: ['Amara', 'Ben', 'Chidi', 'Dolores', 'Elias', 'Farah', 'Gordon', 'Hana', 'Ivor', 'Jaya', 'Kofi', 'Lena', 'Mateo', 'Nell', 'Omar', 'Priya', 'Quentin', 'Rosa', 'Stefan', 'Tala', 'Uma', 'Viktor', 'Wen', 'Ximena', 'Yusuf', 'Zofia'],
+  last: ['Abara', 'Bergstrom', 'Castellano', 'Dhillon', 'Eriksen', 'Fairweather', 'Grzywacz', 'Haddad', 'Iyer', 'Jankowski', 'Kimura', 'Lindqvist', 'MacRae', 'Nwosu', 'Oyelaran', 'Petrov', 'Quispe', 'Rahman', 'Sutherland', 'Tran', 'Ueda', 'Vasquez', 'Whitlock', 'Yilmaz', 'Zhou'],
+};

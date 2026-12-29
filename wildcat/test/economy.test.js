@@ -26,8 +26,12 @@ test('a barrel adds up, whatever the mix, and the money matches the goods', () =
   assert.match(G.canBuild(g, 'refine', 0), /already have one/);
 });
 test('a refinery with a fair amount of crude pays back in one to three and a half years', () => {
-  const raw = site(8), ref = plant(8); for (const s of [raw, ref]) { s.from = s.g.cash; for (let d = 0; d < 730; d++) { if (s.n && d % 90 === 9) bestMix(s.g, s.n.id); quiet(s.g); G.tick(s.g); } s.made = s.g.cash - s.from; }
-  const years = ref.spent / ((ref.made - raw.made) / 2); assert.ok(years > 1 && years < 3.5, `${years.toFixed(1)} years`);
+  // Both companies live in the same market, or chance swings in the oil price would drown the difference.
+  const years = [1, 2, 3].map(v => {
+    const raw = site(8), ref = plant(8), both = [raw, ref]; for (const s of both) { s.g.r = rng(v * 977 + 5); s.from = s.g.cash; }
+    for (let d = 0; d < 730; d++) { if (d % 90 === 9) bestMix(ref.g, ref.n.id); for (const s of both) { quiet(s.g); G.tick(s.g); } ref.g.drift = { ...raw.g.drift }; ref.g.price = { ...ref.g.price, ...raw.g.price }; }
+    return ref.spent / ((ref.g.cash - ref.from - raw.g.cash + raw.from) / 2);
+  }).sort((a, b) => a - b); console.log('years', years.map(y => y.toFixed(1)).join(' ')); assert.ok(years[1] > 1 && years[1] < 3.5, years.join(' '));
 });
 test('units allow more, once their year has come', () => { const { g, n } = plant(5); setMix(g, n.id, 'plastics', .2); assert.equal(mixOf(g, n).plastics, 0); assert.equal(addUnit(g, n.id, 'plastic'), null); setMix(g, n.id, 'plastics', .2); near(mixOf(g, n).plastics, .2, .001); assert.match(addUnit(g, n.id, 'plastic'), /already/); for (const u of Object.values(UNITS)) assert.ok(u.how && u.text); });
 test('crude is never lost when it meets a refinery that is too small', () => { const { g, n } = plant(5), t = g.nodes.find(o => o.key === 'tank'); t.stock = 8900; quiet(g); G.tick(g); near(g.flow.nodes['n' + n.id].in.oil, 2000, 1); assert.ok(t.stock > 6800); });

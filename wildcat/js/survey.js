@@ -1,0 +1,89 @@
+// What scans show. A scan never tells the truth: it gives the truth blurred, with noise,
+// and always the same noise in the same place, so paying twice does not help.
+import { N, BLOCK, LAYERS, SURVEYS, ORES } from './data.js';
+import { at, X, Y, inside, payAt, RES, TIGHT, SALT } from './geology.js';
+import { noise, fbm, hash, clamp } from './rng.js';
+
+// The cells a scan covers, given where it was centred.
+export function covers(s, i) {
+  const a = SURVEYS[s.key].area;
+  if (a === 'point') return i === s.i;
+  if (a === 'line') return s.dir === 'x' ? Y(i) === Y(s.i) : X(i) === X(s.i);
+  const nb = N / BLOCK, lo = v => clamp(((v / BLOCK) | 0) - ((a - 1) >> 1), 0, nb - a) * BLOCK, x0 = lo(X(s.i)), y0 = lo(Y(s.i));
+  return X(i) >= x0 && X(i) < x0 + a * BLOCK && Y(i) >= y0 && Y(i) < y0 + a * BLOCK;
+}
+export const done = (g, key) => g.surveys.filter(s => s.key === key && s.ends <= g.day);
+export const seen = (g, key, i) => done(g, key).some(s => covers(s, i));
+
+const cache = new WeakMap();
+function blur(a, r) {
+  for (let pass = 0; pass < 2; pass++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
+    const b = new Float32Array(a.length), R = Math.round(r);
+    for (let i = 0; i < a.length; i++) { let s = 0, n = 0; for (let k = -R; k <= R; k++) { const x = X(i) + k * dx, y = Y(i) + k * dy; if (inside(x, y)) { s += a[at(x, y)]; n++; } } b[i] = s / n; }
+    a = b;
+  }
+  return a;
+}
+// The whole picture a scan type would give, 0 to 1. Callers must only show the cells that have been scanned.
+export function field(w, key) {
+  let c = cache.get(w); if (!c) cache.set(w, c = {});
+  if (c[key]) return c[key];
+  const S = SURVEYS[key], a = new Float32Array(N * N), seed = 500 + Object.keys(SURVEYS).indexOf(key) * 31;
+  for (let i = 0; i < a.length; i++) {
+    if (key === 'grav') a[i] = .5 + (3150 - w.tops[LAYERS.length - 1][i]) / 900 - ((w.tops[SALT + 1][i] - w.tops[SALT][i]) - 610) / 700;
+    else if (key === 'mt') a[i] = .15 + .45 * (w.warm[i] - 24) / 34 + .4 * w.li[i] / 420;
+    else if (key === 'chem') { const t = w.trapAt[RES[0]][i]; a[i] = .1 + (t >= 0 && w.traps[t].fill ? .22 : 0); }
+    else a[i] = .12 + .12 * fbm(X(i) / 14, Y(i) / 14, seed, 3);
+    if (w.oreAt[i] >= 0) a[i] += (ORES[w.ores[w.oreAt[i]].kind].sign[key] || 0) * .95 * (key === 'rad' ? clamp(1.3 - w.ores[w.oreAt[i]].depth / 260, .15, 1) : 1);
+  }
+  const b = blur(a, S.blur || 1);
+  for (let i = 0; i < b.length; i++) b[i] = clamp(b[i] + S.noise * (noise(X(i) / 2.5, Y(i) / 2.5, seed) + noise(X(i) / 7, Y(i) / 7, seed + 1)) * .7, 0, 1);
+  return c[key] = b;
+}
+
+// The best look anyone has had at the layers under a cell: how far to trust it, and the likely error in metres.
+export function sight(g, i) {
+  let trust = 0, sigma = 90, by = null;
+  const take = (t, s, k) => { if (t > trust) { trust = t; by = k; } sigma = Math.min(sigma, s); };
+  if (seen(g, 'walk', i)) take(SURVEYS.walk.trust, 80, 'walk');
+  if (seen(g, 'grav', i)) take(SURVEYS.grav.trust, 70, 'grav');
+  for (const s of done(g, 's2d')) { const d = Math.abs(s.dir === 'x' ? Y(i) - Y(s.i) : X(i) - X(s.i)); if (d <= 4) take(SURVEYS.s2d.trust * (1 - d * .17), SURVEYS.s2d.sigma + d * 14, 's2d'); }
+  if (seen(g, 's3d', i)) take(SURVEYS.s3d.trust, SURVEYS.s3d.sigma, 's3d');
+  return { trust, sigma, by };
+}
+export const wobble = (i, k) => (noise(X(i) / 6, Y(i) / 6, 900 + k) + noise(X(i) / 2.3, Y(i) / 2.3, 950 + k) * .5) * 1.3;
+export const seenTop = (w, k, i, sigma) => w.tops[k][i] + wobble(i, k) * sigma;
+// Strength of the echo from a reservoir, 0 to 1. Gas is bright, oil less so, and some bright spots mean nothing.
+export function bright(w, k, i) {
+  const pay = payAt(w, k, i), t = w.traps[w.trapAt[k][i]], fake = noise(X(i) / 5, Y(i) / 5, 700 + k) > .62 ? .6 : 0;
+  return clamp((pay > 3 ? (t.type === 'gas' ? .85 : .5) : fake) + .12 + .22 * (hash(X(i), Y(i), 800 + k) - .5), 0, 1);
+}
+
+// The geologist's odds for each target under a cell, from what has been seen so far and nothing else.
+export function prospect(g, i) {
+  const w = g.world, { trust, sigma, by } = sight(g, i), h = w.height[i], out = [];
+  const near = seen(g, 'walk', i) || trust > .3 ? w.seeps.filter(s => seen(g, 'walk', s.i) && Math.hypot(X(s.i) - X(i), Y(s.i) - Y(i)) < 7).length : 0;
+  for (const k of RES) {
+    const id = w.trapAt[k][i], t = w.traps[id], room = t ? t.crest + t.closure - w.tops[k][i] : -35, guess = room + wobble(i, k + 40) * sigma * 1.1;
+    const shape = 1 / (1 + Math.exp(-(guess - 6) / (sigma * .45)));
+    let p = .1 * (1 - trust) + trust * shape * .62, why = by ? null : 'No scan here yet';
+    if (by === 's3d') p *= bright(w, k, i) > .42 ? 1.3 : .6;
+    if (k === RES[0] && near) { p += .13; why = 'Oil seep close by'; }
+    // Wells already drilled into the same fold count for more than any scan.
+    const holes = t ? g.wells.filter(o => o.reached > k && w.trapAt[k][o.i] === id && (o.owner === 1 || o.state !== 'drilling')) : [];
+    const hit = holes.find(o => payAt(w, k, o.i) > 0), dry = holes.filter(o => payAt(w, k, o.i) <= 0);
+    if (hit) { const up = w.tops[k][hit.i] - w.tops[k][i]; p = clamp(.88 + up / 250, .1, .95); why = 'Same fold as a well that found it'; }
+    else if (dry.length && trust > .3) { const up = Math.max(...dry.map(o => w.tops[k][o.i])) - w.tops[k][i]; p *= up > 40 ? .6 : .12; why = 'A dry hole was drilled in this fold'; }
+    out.push({ k, name: LAYERS[k].name, depth: Math.max(50, seenTop(w, k, i, sigma) + h), sigma, chance: clamp(p, .02, .95), why, by });
+  }
+  const s = clamp(w.sweet[i] + wobble(i, 77) * (.5 - trust * .45), 0, 1);
+  out.push({ k: TIGHT, name: LAYERS[TIGHT].name, depth: seenTop(w, TIGHT, i, sigma) + h, sigma, tight: true, sweet: s, chance: null, by });
+  return out;
+}
+// What the core holes have proved: ore id to the cells drilled.
+export function proved(g) {
+  const w = g.world, m = {};
+  for (const s of done(g, 'core')) if (w.oreAt[s.i] >= 0) (m[w.oreAt[s.i]] ||= []).push(s.i);
+  return m;
+}
+export const SURVEY_SIGMA = SURVEYS.s3d.sigma;

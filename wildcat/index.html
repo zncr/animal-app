@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wildcat</title>
+<meta name="claude:search" content="A 3D oil and resources tycoon game. You start a small company on randomly made land, scan the ground with seismic lines and other surveys, lease blocks, drill wells that may hit oil, gas or nothing, frack shale, then build separators, tanks, pumps and pipelines over real hills to reach buyers. Rival companies drill on the same map. Low-poly landscape with a see-through underground view. Similar to Turmoil or an oil field simulator.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700&family=Saira+Semi+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The land in 3D. Drag to move, pinch or scroll to zoom, two fingers or right drag to turn."></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header id="top" hidden>
+  <button id="toMenu" aria-label="Menu"><strong id="coName"></strong><span id="date"></span></button>
+  <p><span>Cash</span><strong id="cash"></strong></p>
+  <p class="opt"><span id="oilL">Oil</span><strong id="oil"></strong></p>
+  <div class="seg" role="group" aria-label="Speed"><button data-speed="0" aria-label="Pause">Pause</button><button data-speed="1">1x</button><button data-speed="4">4x</button><button data-speed="14">14x</button></div>
+</header>
+
+<div id="toasts" aria-live="polite"></div>
+<div id="key" hidden></div>
+
+<nav id="tools" aria-label="Tools" hidden>
+  <button data-tool="spot">Look</button><button data-tool="scan">Scan</button><button data-tool="build">Build</button><button data-tool="pipe">Pipes</button><button data-tool="money">Money</button><button data-tool="news">News</button>
+  <button id="under" aria-pressed="false">Underground</button>
+</nav>
+<section id="panel" aria-label="Details" hidden><p id="hint"></p><div id="body"></div></section>
+
+<main id="menu">
+  <div class="sheet">
+    <h1>Wildcat</h1>
+    <p class="lead">A wildcat is a well drilled where nobody has found oil before. Scan the ground, take the lease, make the bet.</p>
+    <div id="cont"></div>
+    <form id="found">
+      <label for="fName">Company name</label><input id="fName" maxlength="24" value="Wildcat Resources" autocomplete="off">
+      <fieldset><legend>When</legend><div id="fEra" class="pick"></div></fieldset>
+      <fieldset><legend>Where</legend><div id="fReg" class="pick"></div></fieldset>
+      <button class="main" id="fGo">Start the company</button>
+    </form>
+    <p id="load" role="status">Loading the 3D view</p>
+  </div>
+</main>
+<script type="module" src="js/ui.js"></script>
+</body>
+</html>

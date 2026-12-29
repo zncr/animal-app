@@ -12,7 +12,7 @@ import { N, RIVALS, BUILDINGS } from './data.js';
 import { X, Y, at, inside, RES } from './geology.js';
 import { done, covers } from './survey.js';
 import { hash, noise, clamp } from './rng.js';
-import { U, up, calm, grainTile, relief, mat, box, can, rod, set, pad, ball, lamp, roof, lying, turn, part } from './view/kit.js';
+import { down, U, up, calm, grainTile, relief, mat, box, can, rod, set, pad, ball, lamp, roof, lying, turn, part } from './view/kit.js';
 import { makeLand } from './view/land.js';
 import { makeWays } from './view/ways.js';
 import { makePlants } from './view/plants.js';

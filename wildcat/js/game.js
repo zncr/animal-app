@@ -14,7 +14,7 @@ import { has } from './influence.js';
 import { cheaper } from './clean.js';
 import { buildDays, pipeDays } from './engineer.js';
 import { meaning } from './helper.js';
-import { SYSTEMS } from './systems.js';
+import { SYSTEMS, CALM } from './systems.js';
 import { whyNotLease } from './auctions.js';
 
 const hide = (g, k, v) => Object.defineProperty(g, k, { value: v, enumerable: false, writable: true, configurable: true });
@@ -122,7 +122,7 @@ export function tick(g) {
   for (const w of g.wells) if (w.owner === 1 && w.state === 'drilling') drillDay(g, w, r);
   const cashIn = Object.values(g.month.in).reduce((a, b) => a + b, 0); hide(g, 'flow', flowDay(g, true)); minesDay(g);
   g.earned.push(Object.values(g.month.in).reduce((a, b) => a + b, 0) - cashIn); if (g.earned.length > 90) g.earned.shift();
-  for (const s of SYSTEMS) s.day?.(g, r);
+  for (const s of g.lesson ? CALM : SYSTEMS) s.day?.(g, r);
   for (const k in g.flow?.sold) g.total[k] = (g.total[k] || 0) + g.flow.sold[k];
   const held = g.owner.filter(o => o === 1).length; if (held) pay(g, held * cost(g, LEASE.rent), 'Land');
   if (g.debt > 0) pay(g, g.debt * .09 / 365, 'Interest'); let km = 0; for (const p of g.pipes) km += p.km; if (km) pay(g, km * cost(g, 6), 'Running costs');

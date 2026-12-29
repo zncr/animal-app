@@ -66,6 +66,7 @@ function enter(g, w, c) {
   else if (c.k === TIGHT) w.found.push({ k: c.k, pay: 30, fluid: 'tight', sweet: g.world.sweet[w.i] });
 }
 function trouble(g, w, c, r, dose = 1) {
+  if (g.lesson) return;
   if (w.state !== 'drilling') return;
   const R = RIGS[w.rig], M = MUD[w.mud], C = CASING[w.casing], B = crew(g);
   for (const [key, T] of Object.entries(TROUBLE)) {

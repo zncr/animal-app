@@ -10,6 +10,7 @@ import { extra as extraOil } from './revive.js';
 import { skill, quirk } from './people.js';
 
 const G = 9.81, BBL = .159, DAY = 86400;
+import { holding, shutPipe, collectPrice, COLLECT } from './selling.js';
 export const head = (density, dz) => density * G * dz / 1e5;           // bar needed to climb dz metres
 
 // ---- Pipes ----
@@ -148,7 +149,7 @@ function pass(g, ord, hold, real) {
   // Sends a flow down the pipe of its kind. Returns the share that got away.
   const send = (id, kind, s) => {
     const p = out[id + kind], want = size(kind, s); if (!p) return want > .01 ? 0 : 1;
-    const { pIn, pOut } = pressures(g, p.from, p.to, kind), lim = pipeLimit(W, p.path, kind, p.size, pIn, pOut), shut = stopped(g, 'p' + p.id) || stopped(g, p.to), k = shut ? 0 : want > 0 ? Math.min(1, lim.cap / want, (kind === 'raw' ? Infinity : fits(p.to, kind)) / want) : 1, got = times(s, k, PARTS[kind]);
+    const { pIn, pOut } = pressures(g, p.from, p.to, kind), lim = pipeLimit(W, p.path, kind, p.size, pIn, pOut), shut = shutPipe(g, p) || stopped(g, 'p' + p.id) || stopped(g, p.to), k = shut ? 0 : want > 0 ? Math.min(1, lim.cap / want, (kind === 'raw' ? Infinity : fits(p.to, kind)) / want) : 1, got = times(s, k, PARTS[kind]);
     pipes[p.id] = { flow: want * k, cap: lim.cap, stop: lim.stop, fluid: got }; add(came[p.to] ||= {}, got, PARTS[kind]); return k;
   };
   // Loads trucks for whoever pays best after the drive, then the next best, until q is gone. floor: do not go for less than this.
@@ -188,7 +189,12 @@ function pass(g, ord, hold, real) {
       if (e.key === 'tank') {
         let have = (e.stock || 0) + s.oil; const p = out[id + 'oil']; let gone = 0;
         if (p) gone = have * send(id, 'oil', { oil: have });
-        else if (e.trucks !== false) { const h = haul('oil', e.i, Math.min(have, TRUCK.cap)); gone = h.q; if (h.q) { n.truck = h.q; n.fee = h.fee / h.q; n.to = h.to; } }
+        else if (e.trucks !== false && !holding(g)) {
+          // Buyers fetch it if that is what you asked for, or if it leaves more than the drive would
+          const by = g.sell?.by || 'trucks', far = truckTo(g, e.i, 'oil', bought), fetch = by === 'collect' || by === 'auto' && (far?.net ?? 0) < collectPrice(g);
+          if (fetch) { const q = Math.min(have, COLLECT.cap); gone = q; n.collect = q; sold.oil = (sold.oil || 0) + q; if (real && q) earn(g, q * collectPrice(g), 'Collected oil'); }
+          if (by !== 'collect' && have - gone > .01) { const h = haul('oil', e.i, Math.min(have - gone, TRUCK.cap - gone)); gone += h.q; if (h.q) { n.truck = h.q; n.fee = h.fee / h.q; n.to = h.to; } }
+        }
         have -= gone; const over = Math.max(0, have - B.keep); if (over) take[id] = s.oil ? Math.max(0, 1 - over / s.oil) : 1; n.stock = Math.min(have, B.keep); n.full = n.stock / B.keep; if (real) e.stock = n.stock;
         continue;
       }

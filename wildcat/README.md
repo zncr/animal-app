@@ -29,6 +29,7 @@ No build step. Serve this folder (`python3 -m http.server`) and open it; opening
 | `js/game.js` | The company: every action a player can take, and one day of time |
 | `js/section.js` | Flat drawings: seismic slice, cut through the ground, pipe profile |
 | `js/view3d.js` | The 3D scene. Reads the game and never changes it |
+| `js/view/` | Its parts: land, sky, towns, roads and traffic, buildings, pipes, ships, effects, underground |
 | `js/ui.js` | The page: start screen, tools, panels, clock, saving |
 | `vendor/` | Three.js r182 and its map controls (MIT). Their imports of `three` were changed to a relative path |
 

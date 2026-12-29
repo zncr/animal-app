@@ -45,4 +45,5 @@ Rules that keep the parts apart: everything except `section.js`, `view3d.js` and
 - Leases have a fixed price. Rivals do not bid against you, and cannot be bought.
 - Fracking has stages only: no choice of sand, water or pressure.
 - One pipe for each fluid from each building, with no splitting.
-- 1900 games run at a day a second, so reaching 2025 takes hours even at 14x.
+- 1900 games run at one day a second at 1x: about 13 hours of play to reach 2025, or just under an hour non-stop at 14x.
+- The helium, lithium and geothermal plants and the gas main are built but have no tests yet, and their balance is a first guess.

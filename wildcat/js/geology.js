@@ -146,3 +146,5 @@ export function column(w, i) {
   });
 }
 export const heat = (w, i, depth) => 11 + w.warm[i] * depth / 1000;   // degrees C
+// Metres to the nearest fault, near enough. The player must not be told unless survey.js knowsFault says so.
+export const faultAt = (w, i) => { let d = 1e9; for (const f of w.faults) d = Math.min(d, Math.abs((X(i) - f.x) * f.nx + (Y(i) - f.y) * f.ny + 5 * noise(X(i) / 26, Y(i) / 26, f.bend))); return d * CELL; };

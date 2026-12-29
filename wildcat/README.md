@@ -1,8 +1,8 @@
 # Wildcat
 
-A 3D oil and resources tycoon. You lease land, scan it, drill, and build what it takes to get the stuff out and to a buyer. The ground, the wells and the pipes follow simplified versions of the real rules. This is the skeleton: the whole loop plays from scan to sale, and each part is ready to be deepened.
+A 3D oil and resources tycoon. You lease land, scan it, drill, and build what it takes to get the stuff out and to a buyer. The ground, the wells and the pipes follow simplified versions of the real rules.
 
-No build step. Serve this folder (`python3 -m http.server`) and open it; opening the file straight from disk does not work, because browsers refuse modules there. Tests: `npm test` (a few seconds).
+No build step. Serve this folder (`python3 -m http.server`) and open it; opening the file straight from disk does not work, because browsers refuse modules there. Tests: `npm test` (about a minute).
 
 ## Files
 
@@ -15,7 +15,17 @@ No build step. Serve this folder (`python3 -m http.server`) and open it; opening
 | `js/drill.js` | Well plans, drilling day by day, trouble, opening a well |
 | `js/flow.js` | Reservoir pressure, well flow, pipe physics, routes, and the daily run through the network |
 | `js/money.js` | Dates, price levels, the market, the bank, the news feed |
-| `js/rivals.js` | The other companies |
+| `js/trade.js`, `js/cities.js`, `js/refine.js` | What each buyer pays and takes, city demand and contracts, the refinery |
+| `js/events.js` | Events, accidents and upkeep. The table itself is in `data.js` |
+| `js/rivals.js`, `js/auctions.js`, `js/shares.js` | The other companies, land auctions, share prices and takeovers |
+| `js/reserves.js`, `js/stats.js` | Estimates of what is in the ground, monthly history, tables and forecasts |
+| `js/research.js`, `js/people.js`, `js/unlock.js` | Tools brought forward, named experts, pages that open step by step |
+| `js/waste.js`, `js/blowout.js`, `js/oldwells.js`, `js/revive.js` | Wastewater and tremors, wells out of control, leaking old wells, floods that revive fields |
+| `js/partners.js`, `js/hedges.js`, `js/influence.js` | Shared wells, locked prices, lobbying and dirty tricks |
+| `js/seas.js`, `js/clean.js` | Other countries, tankers and giants; wind, solar, batteries and the carbon price |
+| `js/paper.js`, `js/sound.js` | The yearly front page; all sound, made in code |
+| `js/systems.js` | The list of parts that run by themselves each day, in order |
+| `js/panels/`, `js/kit.js` | One file for each page or group of questions, and the helpers they share. `panels/index.js` says what a panel may export |
 | `js/game.js` | The company: every action a player can take, and one day of time |
 | `js/section.js` | Flat drawings: seismic slice, cut through the ground, pipe profile |
 | `js/view3d.js` | The 3D scene. Reads the game and never changes it |
@@ -34,16 +44,21 @@ Rules that keep the parts apart: everything except `section.js`, `view3d.js` and
 
 **Pipes.** At every point along the route, the pressure left must beat the height still to climb, plus friction. One bar lifts oil about 12 m. A tank gives almost no pressure, so oil leaves it only downhill; a pump station gives 45 bar. Gas ignores hills but needs a compressor to reach the gas main.
 
-**Prices.** Everything follows one price level by year, so 1900 plays in 1900 dollars.
+**Prices.** Everything follows one price level by year, so 1900 plays in 1900 dollars. Finds, output on the map, world demand and events move the market, and each city has its own price on top.
+
+**Fracking.** Stages, sand, water and pressure are chosen against rock the player only partly knows. Too little pressure and nothing cracks, too much and the cracks reach water or a fault.
+
+**Reserves.** Estimates use only what has been scanned, drilled and produced, and narrow as more is known. Rivals publish their own figures, and some boast.
+
+**Forecasts.** They use only what the player could know, and the tests check them against what the simulation then does.
 
 ## Simplified on purpose, or not done yet
 
 - Geothermal output is about four times what the heat would really give, or it would never pay.
-- Mines are one building with a fixed rate. No pits that grow, trucks, crushers or waste.
-- Offshore wells pay a flat price for a platform. No storms.
-- No regulators, tremors, spills, wastewater rules, staff, contracts, roads or refining.
-- Leases have a fixed price. Rivals do not bid against you, and cannot be bought.
-- Fracking has stages only: no choice of sand, water or pressure.
+- Mines are one building with a fixed rate. No pits that grow, trucks, crushers or waste. Contracts do not cover ore.
+- The world beyond the map is a list of invented countries with prices, not a simulation.
+- Regulator limits on disposal wells are enforced by charging for the extra water, so the well's page can show more water in than taken.
+- Forecasts for shale, gas and brine wells have not been checked against outcomes, and assume no new pumps.
 - One pipe for each fluid from each building, with no splitting.
 - 1900 games run at one day a second at 1x: about 13 hours of play to reach 2025, or just under an hour non-stop at 14x.
-- The helium, lithium and geothermal plants and the gas main are built but have no tests yet, and their balance is a first guess.
+- The helium, lithium and geothermal plants have no tests of their own yet.

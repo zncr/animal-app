@@ -166,7 +166,15 @@ function toast(n, life = 11000) {
   d.querySelector('button').onclick = () => d.remove(); $('toasts').prepend(d); while ($('toasts').children.length > (innerWidth < 860 ? 1 : 3)) $('toasts').lastChild.remove();
   const go = () => d.querySelector('details')?.open ? setTimeout(go, 4000) : d.remove(); setTimeout(go, life);
 }
-function newsNow() { const fresh = g.news.filter(n => n.id > lastNews).reverse(); if (!fresh.length) return; lastNews = Math.max(...fresh.map(n => n.id)); const loud = fresh.find(n => n.tone === 'bad') || fresh.find(n => n.tone === 'good'); if (loud) sound.play(loud.more?.ask ? 'alarm' : loud.tone); for (const n of fresh) { if (n.tone !== 'rival') toast(n); if (n.more?.ask || n.title.startsWith('You are overdrawn')) run(0); if (n.more?.ask) { choose(n.i); refresh('top'); } } paintMap(); }
+// Shows on the map what the news describes: fires, storms, shaking ground.
+const SHOWN = { storm: 'storm', freeze: 'snow', dust: 'dust', wildfire: 'fire', fire: 'fire', plant: 'fire', burst: 'spill', leak: 'spill', casing: 'spill', truck: 'spill' }; let seenPast = null, seenShake = 0, seenBlow = null;
+function showEvents() {
+  if (!view?.effect) return; const p = g.past?.[0], s = g.shakes?.at(-1), b = g.blow && `${g.blow.w}.${g.blow.step}`;
+  if (p && p !== seenPast) { seenPast = p; if (p.day >= g.day - 1 && SHOWN[p.ev]) view.effect(SHOWN[p.ev], p.i ?? null, 14); }
+  if (s && s.day !== seenShake) { seenShake = s.day; if (s.day >= g.day - 1) view.effect('tremor', s.i, 1 + s.size * .6); }
+  if (b !== seenBlow) { seenBlow = b; if (b) view.effect(g.blow.step > 1 ? 'fire' : 'blowout', g.wells.find(w => w.id === g.blow.w).i, 20); }
+}
+function newsNow() { showEvents(); const fresh = g.news.filter(n => n.id > lastNews).reverse(); if (!fresh.length) return; lastNews = Math.max(...fresh.map(n => n.id)); const loud = fresh.find(n => n.tone === 'bad') || fresh.find(n => n.tone === 'good'); if (loud) sound.play(loud.more?.ask ? 'alarm' : loud.tone); for (const n of fresh) { if (n.tone !== 'rival') toast(n); if (n.more?.ask || n.title.startsWith('You are overdrawn')) run(0); if (n.more?.ask) { choose(n.i); refresh('top'); } } paintMap(); }
 
 const sync = () => view.sync(PANELS.flatMap(p => p.scene?.(g) || []));
 // ---- The clock ----

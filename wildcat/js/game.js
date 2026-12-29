@@ -6,7 +6,7 @@ import { rng } from './rng.js';
 import { covers, proved } from './survey.js';
 import { startWell, drillDay, canDrill, guess, complete as completeWell, fmt } from './drill.js';
 import { flowDay, accepts, gives, end, order, route, pipeCost, pipeLimit, pressures, endName, nearest } from './flow.js';
-import { newMarket, marketDay, pay, earn, cost, tell, year, credit, date, can, arrives } from './money.js';
+import { newMarket, marketDay, pay, earn, cost, tell, year, credit, date, can, arrives, stopped } from './money.js';
 import { bid } from './trade.js';
 import { SYSTEMS } from './systems.js';
 
@@ -67,7 +67,7 @@ export const buildCost = (g, key, i) => cost(g, BUILDINGS[key].cost * (1 + (i ==
 export function canBuild(g, key, i) {
   const B = BUILDINGS[key]; if (!can(g, key, B)) return `This arrives in ${arrives(g, key, B)}`;
   if (B.onWell) { const w = g.wells.find(w => w.i === i && w.owner === 1 && w.state === 'flowing'); if (!w) return 'Choose one of your open wells'; if (g.nodes.some(n => n.on === w.id)) return 'This well already has a pump'; return null; }
-  if (busy(g, i)) return 'Something is already built here'; if (!mine(g, i) && !['pump', 'comp'].includes(key) && !B.anywhere) return 'You need the lease here';
+  if (B.one && g.nodes.some(n => n.key === key)) return 'You already have one. Tap it to add units'; if (busy(g, i)) return 'Something is already built here'; if (!mine(g, i) && !['pump', 'comp'].includes(key) && !B.anywhere) return 'You need the lease here';
   if (g.world.height[i] < 0 && key !== 'sep' && key !== 'pump' && key !== 'comp') return 'This has to be on land';
   if (B.onOre) { const o = g.world.oreAt[i]; if (o < 0 || !proved(g)[o]) return 'Prove an ore body with a core hole first'; if (g.nodes.some(n => n.ore === o)) return 'This ore body already has a mine'; }
   if (slopeAt(g.world, i) > .45) return 'The ground is too steep'; return null;
@@ -117,7 +117,7 @@ export function tick(g) {
   g.rnd = r.state();
 }
 function minesDay(g) {
-  for (const n of g.nodes) if (n.key === 'mine') {
+  for (const n of g.nodes) if (n.key === 'mine' && !stopped(g, 'n' + n.id)) {
     const o = g.world.ores[n.ore], O = ORES[o.kind], left = o.tonnes - (g.mined[o.id] || 0), t = Math.min(O.rate, left); if (t <= 0) continue;
     g.mined[o.id] = (g.mined[o.id] || 0) + t; const q = t * o.grade; pay(g, cost(g, t * O.cost, n.i), 'Mining');
     g.flow.sold[o.kind] = (g.flow.sold[o.kind] || 0) + q; g.flow.nodes['n' + n.id] = { dug: t, made: q, good: o.kind, left }; const b = nearest(g, n.i, o.kind); earn(g, q * bid(g, b, o.kind), GOODS[o.kind].name); pay(g, q * g.price[o.kind] * .04, 'Trucks');

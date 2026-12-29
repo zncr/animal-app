@@ -60,6 +60,10 @@ export function level(year) {
 export const GOODS = {
   oil:     { name: 'Oil', unit: 'bbl', units: 'barrels', price: 70, swing: .3, colour: '#2a2320' },
   gas:     { name: 'Gas', unit: 'mcf', units: 'thousand cubic feet', price: 3.6, swing: .5, colour: '#e0a82e' },
+  petrol:  { name: 'Petrol', unit: 'bbl', units: 'barrels', price: 107, swing: .08, follow: ['oil', .8], colour: '#d9822b' },   // follow: moves with that good by that much
+  diesel:  { name: 'Diesel', unit: 'bbl', units: 'barrels', price: 107, swing: .08, follow: ['oil', .8], colour: '#8a6d3b' },
+  heating: { name: 'Heating oil', unit: 'bbl', units: 'barrels', price: 97, swing: .08, follow: ['oil', .8], colour: '#b5523b' },
+  plastics:{ name: 'Plastics', unit: 't', units: 'tonnes', price: 1450, swing: .12, follow: ['oil', .45], colour: '#4f86c6' },
   helium:  { name: 'Helium', unit: 'mcf', units: 'thousand cubic feet', price: 420, swing: .15, colour: '#a072d6' },
   lithium: { name: 'Lithium carbonate', unit: 't', units: 'tonnes', price: 14000, swing: .45, colour: '#46b4a6' },
   power:   { name: 'Electricity', unit: 'MWh', units: 'megawatt hours', price: 75, swing: .15, colour: '#f2d84b' },
@@ -73,6 +77,9 @@ export const FLUIDS = {
   raw:   { name: 'Raw well fluid', colour: '#7a5a3a', density: 880 },
   oil:   { name: 'Oil', colour: '#3a2d28', density: 850 },
   gas:   { name: 'Gas', colour: '#e0a82e', density: 0 },
+  petrol:  { name: 'Petrol', colour: '#d9822b', density: 745 },
+  diesel:  { name: 'Diesel', colour: '#8a6d3b', density: 840 },
+  heating: { name: 'Heating oil', colour: '#b5523b', density: 830 },
   water: { name: 'Salty water', colour: '#3f8fc4', density: 1050 },
   brine: { name: 'Hot brine', colour: '#46b4a6', density: 1100 },
 };
@@ -144,12 +151,13 @@ export const BUILDINGS = {
   esp: { name: 'Electric pump', from: 1960, cost: 340e3, run: 900, onWell: true, lift: 6000, text: 'A motor and pump down the hole. Up to 6,000 barrels a day.' },
   sep: { name: 'Separator', from: 1900, cost: 180e3, run: 220, takes: ['raw'], gives: ['oil', 'gas', 'water'], out: 6, cap: 9000, text: 'Splits what comes up into oil, gas and water. Gas with nowhere to go is burned; water is carted away.' },
   tank: { name: 'Tank battery', from: 1900, cost: 120e3, run: 90, takes: ['oil'], gives: ['oil'], keep: 9000, out: .6, text: 'Holds 9,000 barrels. Trucks collect from it. Oil leaves by pipe with almost no pressure, so only downhill.' },
-  pump: { name: 'Pump station', from: 1900, cost: 420e3, run: 700, takes: ['oil', 'water', 'brine'], gives: 'same', out: 45, cap: 60000, text: 'Pushes liquid up to about 45 bar. That is enough to climb roughly 500 m.' },
+  pump: { name: 'Pump station', from: 1900, cost: 420e3, run: 700, takes: ['oil', 'petrol', 'diesel', 'heating', 'water', 'brine'], gives: 'same', out: 45, cap: 60000, text: 'Pushes liquid up to about 45 bar. That is enough to climb roughly 500 m.' },
   comp: { name: 'Compressor', from: 1920, cost: 650e3, run: 1100, takes: ['gas'], gives: 'same', out: 70, cap: 60000, text: 'Squeezes gas so it can travel a long way through a pipe.' },
   inject: { name: 'Disposal well', from: 1930, cost: 900e3, run: 500, takes: ['water'], gives: [], cap: 12000, text: 'Puts salty water back deep underground, which is much cheaper than carting it away.' },
   helium: { name: 'Helium plant', from: 1920, cost: 5.5e6, run: 5200, takes: ['gas'], gives: ['gas'], out: 25, cap: 20000, makes: 'helium', text: 'Freezes gas until only the helium is left. Worth it if the gas holds more than about 0.5%.' },
   lith: { name: 'Lithium plant', from: 1975, cost: 9e6, run: 9000, takes: ['brine'], gives: ['water'], out: 4, cap: 30000, makes: 'lithium', text: 'Takes lithium out of brine from deep wells.' },
   geo: { name: 'Geothermal plant', from: 1960, cost: 7e6, run: 2600, takes: ['brine'], gives: ['water'], out: 4, cap: 40000, makes: 'power', text: 'Uses the heat of deep brine to make electricity.' },
+  refine: { name: 'Your refinery', from: 1900, cost: 3.6e6, run: 1500, takes: ['oil'], gives: ['petrol', 'diesel', 'heating'], out: 25, cap: 2000, one: true, text: 'Boils up to 2,000 barrels of crude a day into petrol, diesel and heating oil, which cities pay more for. Bring crude by pipe. You can add units later.' },
   mine: { name: 'Mine', from: 1900, cost: 6e6, run: 3000, onOre: true, text: 'Digs a proved ore body. Trucks take the product to the rail yard.' },
 };
 
@@ -163,15 +171,16 @@ export const PIPES = {
 
 // Places at the edge of the map that buy. diff: their price against the market. tie: cost to connect a pipe.
 export const BUYERS = [
-  { key: 'rail', name: 'North rail yard', takes: { oil: .9, coal: 1, copper: 1, gold: 1, uranium: 1, lithium: 1 }, cap: { oil: 6000 }, tie: 60e3, side: 0, from: 1900, text: 'Pays 10% under the market for oil, but the connection is cheap. All ore goes from here.' },
+  { key: 'rail', name: 'North rail yard', takes: { oil: .9, coal: 1, copper: 1, gold: 1, uranium: 1, lithium: 1, petrol: .9, diesel: .9, heating: .9, plastics: .92 }, cap: { oil: 6000, petrol: 2500, diesel: 2000, heating: 1500, plastics: 80 }, tie: 60e3, side: 0, from: 1900, text: 'Pays 10% under the market for oil and fuel, but the connection is cheap. All ore goes from here.' },
   { key: 'refinery', name: 'Refinery', takes: { oil: 1.03 }, cap: { oil: 40000 }, tie: 450e3, side: 1, from: 1900, text: 'Pays 3% over the market, with room for all you can send.' },
   { key: 'gasline', name: 'South gas main', takes: { gas: 1, helium: 1 }, cap: { gas: 200000 }, tie: 350e3, side: 2, from: 1900, text: 'The national gas network. It will not take gas that arrives at under 20 bar.', need: 20 },
-  { key: 'rail', name: 'South rail yard', takes: { oil: .9, coal: 1, copper: 1, gold: 1, uranium: 1, lithium: 1 }, cap: { oil: 6000 }, tie: 60e3, side: 2, from: 1900, text: 'Pays 10% under the market for oil, but the connection is cheap. All ore goes from here.' },
+  { key: 'rail', name: 'South rail yard', takes: { oil: .9, coal: 1, copper: 1, gold: 1, uranium: 1, lithium: 1, petrol: .9, diesel: .9, heating: .9, plastics: .92 }, cap: { oil: 6000, petrol: 2500, diesel: 2000, heating: 1500, plastics: 80 }, tie: 60e3, side: 2, from: 1900, text: 'Pays 10% under the market for oil and fuel, but the connection is cheap. All ore goes from here.' },
   { key: 'gasline', name: 'North gas main', takes: { gas: 1, helium: 1 }, cap: { gas: 200000 }, tie: 350e3, side: 0, from: 1900, text: 'The national gas network. It will not take gas that arrives at under 20 bar.', need: 20 },
 ];
 
 // Cities, two in each kind of country. people is a range. They are buyers too, placed by geology.js.
-export const CITIES = { each: 2, people: [[60e3, 160e3], [6e3, 40e3]], tie: 90e3, takes: { gas: 1.2, oil: .97, power: 1 }, cap: { gas: 4000, oil: 1500 }, names: ['Harrow', 'Millbrook', 'Port Selby', 'Cold Bay', 'Red Mesa', 'Fairlight', 'Easton', 'Norwick', 'Dunmore', 'Saltash', 'Bellamy', 'Copper Hill', 'Whitford', 'Sandy Cross', 'Larkspur', 'Ironwood'] };
+// What they really want each day comes from WANT below; cap here only says which goods have a limit.
+export const CITIES = { each: 2, people: [[60e3, 160e3], [6e3, 40e3]], tie: 90e3, takes: { gas: 1.2, power: 1, petrol: 1.03, diesel: 1.03, heating: 1.03, plastics: 1, oil: .97 }, cap: { gas: 4000, power: 4000, petrol: 3000, diesel: 1500, heating: 1500, plastics: 40, oil: 1500 }, names: ['Harrow', 'Millbrook', 'Port Selby', 'Cold Bay', 'Red Mesa', 'Fairlight', 'Easton', 'Norwick', 'Dunmore', 'Saltash', 'Bellamy', 'Copper Hill', 'Whitford', 'Sandy Cross', 'Larkspur', 'Ironwood'] };
 
 export const RIVALS = [
   { name: 'Halloran Oil', colour: '#c0392b', nerve: .7 },
@@ -184,3 +193,126 @@ export const TRUCK = { perKm: .55, base: 2.2, cap: 900 };   // dollars a barrel,
 export const CART = 3.4;       // a barrel of water taken away by truck
 export const FLARE = .35;      // fine for a thousand cubic feet of gas burned
 export const LEASE = { cost: 110e3, rent: 34, sea: 2.6 };   // to sign, then rent a day per block
+
+// ---- Cities, refining, upkeep and events ----
+// What one person uses in a day, by year. Units as in GOODS. Between the years it changes evenly.
+export const WANT = {
+  oil:      [[1900, .004], [1930, .004], [1960, 0]],
+  petrol:   [[1900, .0002], [1910, .0015], [1930, .012], [1960, .025], [2025, .026], [2060, .012]],
+  diesel:   [[1912, 0], [1925, .001], [1950, .008], [2000, .013], [2025, .013], [2060, .009]],
+  heating:  [[1900, .008], [1950, .01], [1980, .006], [2025, .0035], [2060, .001]],
+  gas:      [[1900, .008], [1930, .02], [1970, .06], [2025, .055], [2060, .04]],
+  power:    [[1900, .0003], [1930, .002], [1970, .013], [2025, .021], [2060, .034]],
+  plastics: [[1939, 0], [1950, .00001], [1980, .00015], [2025, .00028]],
+};
+// Seasons: the share by which use rises in the middle of winter and falls in the middle of summer. Petrol is the other way round.
+export const SEASON = { gas: .55, heating: .6, petrol: -.14, power: .08 };
+// How each kind of country differs from the average.
+export const TASTE = { plains: {}, coast: { heating: .9 }, desert: { gas: .5, heating: .3, power: 1.35, petrol: 1.1 }, arctic: { gas: 1.6, heating: 1.8, petrol: .9, power: 1.2 } };
+// World oil use in millions of barrels a day. A find matters less to the price in a larger world.
+export const WORLD_OIL = [[1900, .4], [1930, 4], [1950, 10], [1973, 56], [2000, 76], [2025, 103], [2060, 90]];
+// How strongly each good feels good and bad times in the world.
+export const CYCLE = { oil: 1.7, gas: 1, coal: 1.1, copper: 1.7, lithium: 1.3, uranium: .3, gold: -.7, power: .5, plastics: .8 };
+
+// The refinery. most: the largest share of a barrel each product can be. all: how much of a barrel can become products.
+// The rest is heavy leftovers, sold cheaply for road tar and boiler fuel, and a little is burned to heat the still.
+export const REFINE = { most: { petrol: .3, diesel: .35, heating: .45, plastics: 0 }, all: .7, lost: .05, left: .5, perBbl: 2.2, tonne: .13, trucks: 1500 };
+export const UNITS = {
+  still: { name: 'Second still', from: 1900, cost: 2.2e6, run: 1000, cap: 3000, text: 'Takes 3,000 more barrels a day.', how: 'Crude is boiled in a tall tower. Light parts rise to the top and heavy parts stay low, so each product is drawn off at its own height.' },
+  crack: { name: 'Cracker', from: 1913, cost: 2.8e6, run: 900, most: { petrol: .25, diesel: .1 }, all: .15, text: 'Turns heavy leftovers into more petrol and diesel.', how: 'Heavy oil is made of long molecules. Heat and a catalyst snap them into shorter ones, and short ones are petrol.' },
+  sulphur: { name: 'Sulphur remover', from: 1950, cost: 1.5e6, run: 500, most: { diesel: .15 }, all: .02, clean: true, text: 'Allows more diesel. From 1995 cities pay 6% less for petrol and diesel that still have sulphur in them.', how: 'Hydrogen is mixed with hot fuel. It grabs the sulphur, which would otherwise come out of exhausts and make acid rain.' },
+  plastic: { name: 'Plastics unit', from: 1940, cost: 4.6e6, run: 1500, most: { plastics: .25 }, all: .02, text: 'Turns up to a quarter of each barrel into plastic pellets, which leave by truck.', how: 'Steam as hot as 850 degrees breaks light oil into small gas molecules. A second step joins them into very long chains, and that is plastic.' },
+};
+
+// How well you look after things. cost multiplies the running costs of buildings. wear is where the state of the kit settles, 0 good to 1 bad.
+export const UPKEEP = {
+  low: { name: 'Low', cost: .75, wear: .9, text: 'Saves a quarter of running costs. Things break about twice as often.' },
+  normal: { name: 'Normal', cost: 1, wear: .4, text: 'What most companies do.' },
+  high: { name: 'High', cost: 1.45, wear: .08, text: 'Costs 45% more to run. Prevents most accidents.' },
+};
+// How rough events are. odds and size are for bad ones. warn: the chance that serious trouble shows signs first.
+// gap: fewest days between two serious ones. insure: the largest bill, as a share of the cash you hold.
+export const HARSH_RULES = {
+  gentle: { odds: .5, good: 1.4, size: .35, warn: 1, gap: 120, insure: .06 },
+  fair: { odds: 1, good: 1, size: 1, warn: 1, gap: 60, insure: .2 },
+  brutal: { odds: 1.6, good: .8, size: 2.2, warn: .4, gap: 12, insure: 9 },
+};
+
+// Events. odds: chance in a year. from, to: years. months: 0 is January. where: kinds of country.
+// need: what you must own for it to happen; it strikes one of those, or all of them in one kind of country if wide is set.
+// hard: serious, so there are signs first, and prep is what you can do about it. rate 'wear' means upkeep decides the odds.
+// do: price (share up or down), demand (times), tax (share of sales), cost (times), slump (world demand), bill and gift
+// (today's dollars), shut (days), rigs (days lost), wear, wreck (can destroy the building when brutal). days: how long the rest lasts.
+// ask: a question with answers. Each answer has its own do, and may have a price, bill, that must be paid at once.
+export const EVENTS = {
+  // The economy
+  slump: { group: 'world', name: 'Hard times', odds: .1, days: [350, 600], do: { slump: -.09 }, what: 'Factories are laying people off and everyone is buying less.', how: 'When people earn less they drive less and buy less. Oil and copper prices fall further than most, because wells and mines keep producing all the same.' },
+  boom: { group: 'world', name: 'Good times', good: true, odds: .1, days: [300, 500], do: { slump: .06 }, what: 'Factories are busy and wages are rising. The world wants more of almost everything.', how: 'New wells and mines take years to open, so when demand rises quickly the price has to rise too.' },
+  stores: { group: 'world', name: 'Storage is filling up', odds: .12, days: [150, 280], do: { price: { oil: -.2 } }, what: 'Oil tanks across the country are nearly full, and buyers are in no hurry.', how: 'Oil that cannot be stored must be sold today, whatever it fetches.' },
+  bitter: { group: 'world', name: 'Bitter winter', good: true, odds: .22, months: [10, 11, 0], days: [60, 100], do: { price: { gas: .35, heating: .2 }, demand: { gas: 1.3, heating: 1.35 } }, what: 'Homes are burning far more gas and heating oil than usual.', how: 'Most gas and heating oil is burned to keep people warm, so the weather moves the price more than anything else.' },
+  mild: { group: 'world', name: 'Mild winter', odds: .2, months: [10, 11, 0], days: [70, 120], do: { price: { gas: -.25, heating: -.15 }, demand: { gas: .75, heating: .7 } }, what: 'Gas stores are still nearly full in the middle of winter.', how: 'Gas is stored in summer for the cold months. If the cold never comes, the stores have to be sold off.' },
+  motors: { group: 'world', name: 'Cars for everyone', good: true, odds: .14, from: 1908, to: 1960, days: [400, 700], do: { demand: { petrol: 1.35 }, price: { petrol: .12 } }, what: 'Cheap cars are rolling off the lines, and every one of them needs petrol.', how: 'Petrol was once poured away as waste from making lamp oil. The car made it the most wanted part of the barrel.' },
+  electric: { group: 'world', name: 'Electric cars sell out', odds: .16, from: 2012, days: [400, 700], do: { demand: { petrol: .85, power: 1.12 }, price: { lithium: .3 } }, what: 'Drivers are switching. Cities want less petrol and more electricity, and battery makers want lithium.', how: 'A car battery holds about 8 kg of lithium. The power to charge it still has to be made somewhere.' },
+  wiring: { group: 'world', name: 'Building boom', good: true, odds: .12, days: [200, 350], do: { price: { copper: .22 } }, what: 'New wiring everywhere, and not enough copper.', how: 'A house holds about 100 kg of copper in its wires and pipes. A new mine takes ten years to open.' },
+  battery: { group: 'world', name: 'Battery rush', good: true, odds: .16, from: 1995, days: [200, 400], do: { price: { lithium: .4 } }, what: 'Factories are signing for lithium years ahead.', how: 'Lithium is the lightest metal, so it stores more power for its weight than anything else in a battery.' },
+  reactors: { group: 'world', name: 'New reactors ordered', good: true, odds: .1, from: 1955, days: [300, 500], do: { price: { uranium: .35 } }, what: 'Power companies are stocking up on uranium.', how: 'A reactor runs for a year or two on one load of fuel, so companies buy it long before they need it.' },
+  nervous: { group: 'world', name: 'Nervous investors', good: true, odds: .12, days: [150, 300], do: { price: { gold: .18 } }, what: 'Shares are falling and gold is rising.', how: 'Gold does not rust or go bankrupt, so people buy it when they trust nothing else.' },
+  steel: { group: 'world', name: 'Steel mills at full heat', good: true, odds: .12, to: 1975, days: [200, 350], do: { price: { coal: .25 } }, what: 'Railways and steelworks are buying all the coal they can get.', how: 'It takes most of a tonne of coal to make a tonne of steel.' },
+  plastic: { group: 'world', name: 'Everything is plastic', good: true, odds: .16, from: 1950, to: 1990, days: [300, 600], do: { demand: { plastics: 1.5 }, price: { plastics: .2 } }, what: 'Buckets, toys, bags and chairs: shops cannot get enough plastic.', how: 'Plastic is light, cheap and can be moulded into any shape, so it replaced wood, tin and glass.' },
+  helium: { group: 'world', name: 'Helium runs short', good: true, odds: .1, from: 1955, days: [200, 400], do: { price: { helium: .35 } }, what: 'A large helium plant has closed, and hospitals are looking for more.', how: 'Hospital scanners are cooled with liquid helium. Only a few gas fields hold enough to be worth taking out.' },
+
+  // Nature
+  storm: { group: 'nature', name: 'Storm at sea', hard: true, wide: true, need: 'sea', odds: .5, months: [6, 7, 8, 9], where: ['coast'], do: { shut: [8, 25], bill: [250e3, 1.1e6], rigs: true }, warn: { days: 9, name: 'A storm is building at sea', text: 'It should reach your platforms in about nine days.' }, prep: { text: 'Fly the crews off and close the valves', bill: 110e3, cut: .2 }, what: 'Waves have battered your platforms.', how: 'Warm sea water feeds the wind. Waves hit the legs of a platform with the weight of a loaded lorry, and the wells are shut so that nothing leaks if a pipe snaps.' },
+  freeze: { group: 'nature', name: 'Deep freeze', hard: true, wide: true, need: 'site', odds: .4, months: [11, 0, 1], where: ['arctic', 'plains'], do: { shut: [4, 14], bill: [40e3, 200e3], price: { gas: .15 } }, days: [20, 40], warn: { days: 7, name: 'A deep freeze is on the way', text: 'Forecasters expect record cold in about a week.' }, prep: { text: 'Wrap the valves and put heaters on the wells', bill: 35e3, cut: .15 }, what: 'Ice has blocked your wells.', how: 'Water comes up with the oil and gas. In great cold it freezes in the valves and plugs them, as it does in a garden tap.' },
+  flood: { group: 'nature', name: 'Flood', hard: true, wide: true, need: 'site', odds: .3, months: [2, 3, 4, 9], where: ['plains', 'coast'], do: { shut: [6, 18], bill: [60e3, 320e3] }, warn: { days: 8, name: 'The rivers are rising', text: 'Heavy rain is running down towards your sites. The water should peak in about eight days.' }, prep: { text: 'Build earth banks round the sites', bill: 45e3, cut: .2 }, what: 'Water has covered your sites.', how: 'Tanks can float off their bases when flood water is higher than the oil inside. Electric motors have to be dried out before they can run again.' },
+  dust: { group: 'nature', name: 'Dust storm', hard: true, wide: true, need: 'site', odds: .55, months: [2, 3, 4, 5, 6], where: ['desert'], do: { shut: [3, 9], bill: [30e3, 140e3], rigs: true }, warn: { days: 5, name: 'A wall of dust is coming', text: 'It is about five days away.' }, prep: { text: 'Cover the engines and change every filter', bill: 20e3, cut: .15 }, what: 'Sand is in everything, and nobody can see to work.', how: 'Fine sand gets past the filters and grinds down engines from the inside, so it is cheaper to stop them than to run them.' },
+  wildfire: { group: 'nature', name: 'Wildfire', hard: true, wide: true, need: 'site', odds: .2, months: [6, 7, 8], where: ['plains', 'coast'], do: { shut: [5, 15], bill: [50e3, 260e3] }, warn: { days: 6, name: 'Smoke on the horizon', text: 'A grass fire is moving towards your sites.' }, prep: { text: 'Clear a wide strip of bare earth', bill: 30e3, cut: .15 }, what: 'Fire has crossed your land and burned the power lines.', how: 'Fire cannot cross ground with nothing to burn. That is why oil sites are kept as bare gravel.' },
+  slide: { group: 'nature', name: 'Landslide', hard: true, need: 'pipe', odds: .1, do: { shut: [18, 40], bill: [40e3, 180e3] }, warn: { days: 12, name: 'Cracks in a hillside', text: 'The ground above one of your pipes is moving slowly.' }, prep: { text: 'Drain the slope and pin it with steel', bill: 50e3, cut: .1 }, what: 'A slope has slipped and taken a pipe with it.', how: 'Rain fills the gaps in the soil and lets the grains slide over each other. Pipes that cross steep ground are most at risk.' },
+  thaw: { group: 'nature', name: 'The ice roads melt early', need: 'site', odds: .3, months: [3, 4], where: ['arctic'], days: [40, 80], do: { cost: 1.12 }, what: 'Trucks are stuck, and everything has to come the long way round.', how: 'In the far north, frozen lakes and bogs are the roads. When they melt there is only mud.' },
+  calm: { group: 'nature', name: 'A fine dry season', good: true, need: 'site', odds: .25, months: [3, 4, 5, 6], days: [80, 150], do: { cost: .92 }, what: 'Tracks are dry and crews are ahead of time. Work costs 8% less for a while.', how: 'Mud and rain cause more lost days than machines do.' },
+
+  // Accidents
+  burst: { group: 'accident', name: 'Pipe burst', hard: true, rate: 'wear', need: 'liquid', odds: .3, do: { shut: [14, 35], bill: [70e3, 420e3] }, warn: { days: 14, name: 'A pipe is wearing thin', text: 'A gauge run through the pipe found rust eating into the wall.' }, prep: { text: 'Cut out the thin length and weld in new pipe', bill: 40e3, cut: 0 }, what: 'A pipe has split and spilled its load across the ground.', how: 'Salty water rusts steel from the inside. The wall gets thinner until the pressure tears it open. The soil has to be dug up and cleaned.' },
+  fire: { group: 'accident', name: 'Tank fire', hard: true, rate: 'wear', need: 'tank', odds: .12, do: { shut: [20, 50], bill: [120e3, 650e3], wreck: true }, warn: { days: 10, name: 'Fumes round a tank', text: 'Workers can smell oil vapour. A vent is not sealing.' }, prep: { text: 'Empty the tank and replace the vents', bill: 35e3, cut: 0 }, what: 'A tank battery caught fire.', how: 'Oil gives off vapour, and vapour burns far more easily than oil. One spark, often from lightning or static, is enough.' },
+  plant: { group: 'accident', name: 'Fire at the refinery', hard: true, rate: 'wear', need: 'refine', odds: .14, do: { shut: [18, 45], bill: [250e3, 1.2e6], wreck: true }, warn: { days: 12, name: 'A hot spot at the refinery', text: 'One of the furnace tubes is glowing brighter than the others.' }, prep: { text: 'Shut the furnace and fit new tubes', bill: 90e3, cut: .1 }, what: 'A furnace tube split and set fire to the still.', how: 'Carbon builds up inside the tubes, like fur in a kettle. The steel under it overheats, goes soft and bursts.' },
+  strike: { group: 'accident', name: 'Strike', hard: true, rate: 'wear', wide: true, need: 'site', odds: .14, do: { shut: [8, 24] }, warn: { days: 15, name: 'The crews are angry', text: 'Pay is late and the kit is poor, they say. They will vote in about two weeks.' }, prep: { text: 'Pay a bonus and mend what they ask for', bill: 90e3, cut: 0 }, what: 'Your workers have walked out in one part of the map, and the sites there are shut.', how: 'A strike costs the workers their wages and costs you your sales. Both sides lose money each day, and that is what brings them back to talk.' },
+  injury: { group: 'accident', name: 'A worker is hurt', rate: 'wear', need: 'node', odds: .28, do: { shut: [3, 7], bill: [30e3, 150e3] }, what: 'Someone was caught by a moving part. They will recover, and you pay for their care.', how: 'Most injuries happen when a guard is missing or someone is tired. Work stops until the cause is found.' },
+  pumpjam: { group: 'accident', name: 'Pump failure', rate: 'wear', need: 'lift', odds: .4, do: { shut: [5, 12], bill: [15e3, 70e3] }, what: 'The pump in a well has stopped, so nothing comes up.', how: 'Sand comes in with the oil and wears the pump until it jams. All of the rods have to be pulled out to reach it.' },
+  leak: { group: 'accident', name: 'Gas leak', rate: 'wear', need: 'sep', odds: .2, do: { shut: [4, 10], bill: [25e3, 120e3] }, what: 'A seal gave way on a separator, and the site was cleared until the gas blew away.', how: 'Seals are rubber, and rubber goes hard with age. Gas is invisible, so the crew find leaks with detectors or soapy water.' },
+  roof: { group: 'accident', name: 'Rock fall at the mine', hard: true, rate: 'wear', need: 'mine', odds: .2, do: { shut: [15, 40], bill: [80e3, 420e3] }, warn: { days: 9, name: 'The mine wall is creaking', text: 'Small stones are falling from one side of the mine.' }, prep: { text: 'Bolt the rock and cut the wall back', bill: 45e3, cut: .1 }, what: 'Part of the mine wall came down across the road out.', how: 'Digging takes away what held the rock up. Water in the cracks pushes it out further, so falls often follow rain.' },
+  casing: { group: 'accident', name: 'Leaking well casing', rate: 'wear', need: 'well', odds: .16, do: { shut: [6, 16], bill: [40e3, 190e3] }, what: 'Salty water is getting into a well through a hole in its steel lining.', how: 'The lining rusts from outside where the cement is thin. The crew squeeze fresh cement through the hole and let it set.' },
+  truck: { group: 'accident', name: 'Truck in a ditch', rate: 'wear', need: 'tank', odds: .22, do: { bill: [20e3, 90e3] }, what: 'A loaded oil truck slid off the road. The driver is fine, the oil is not.', how: 'A half-full tanker is harder to steer than a full one, because the oil sloshes from side to side.' },
+  praise: { group: 'accident', name: 'A clean safety check', good: true, need: 'site', upkeep: 'high', odds: .5, do: { gift: [40e3, 160e3] }, what: 'Inspectors found nothing wrong, and your insurer has sent some money back.', how: 'Insurers charge by how likely you are to cost them money. Good upkeep makes that less likely.' },
+
+  // Politics
+  oiltax: { group: 'politics', name: 'A new tax on oil and gas', odds: .2, from: 1913, ask: [
+    { label: 'Accept it', text: 'Pay 4% of your sales for two years.', do: { tax: .04, days: [730, 730] }, say: 'The tax is 4% of sales for two years.' },
+    { label: 'Pay lawyers to fight it', text: 'You may win, and then pay nothing. If you lose, the tax is 6%.', bill: 160e3, chance: .55, do: {}, say: 'The court struck the tax down.', or: { tax: .06, days: [730, 730] }, orSay: 'The court let the tax stand, and it is 6% for two years.' }], what: 'The state wants a share of what comes out of the ground, to pay for roads and schools.' },
+  taxcut: { group: 'politics', name: 'A tax break for drillers', good: true, odds: .12, do: { gift: [120e3, 420e3] }, what: 'The state wants more wells and has sent back part of what you paid.', how: 'States compete for companies, because wells bring jobs and tax for years.' },
+  protest: { group: 'politics', name: 'Protest at the gates', need: 'site', odds: .3, from: 1965, ask: [
+    { label: 'Pay for what they ask', text: 'Plant trees, muffle the engines and move the road away from the houses.', bill: 110e3, do: {}, say: 'People can sleep again, and the road is open.' },
+    { label: 'Talk, and work shorter hours', text: 'Everything costs 6% more for half a year.', do: { cost: 1.06, days: [180, 180] }, say: 'Night work has stopped for six months.' },
+    { label: 'Wait for them to go home', text: 'They may leave tomorrow, or block the road for weeks.', chance: .45, do: {}, say: 'It rained, and they went home.', or: { shut: [10, 22], wide: true }, orSay: 'The road is blocked, and the sites there are shut.' }], what: 'People who live near one of your sites are sitting in the road. They are tired of the noise, the trucks and the lights.' },
+  flare: { group: 'politics', name: 'New rules on burning gas', need: 'sep', odds: .2, from: 1970, ask: [
+    { label: 'Fit cleaner burners', text: 'A single cost now.', bill: 130e3, do: { wear: -.1 }, say: 'The new burners passed their first check.' },
+    { label: 'Pay the charge', text: '3% of sales for a year and a half.', do: { tax: .03, days: [550, 550] }, say: 'You pay 3% of sales for eighteen months.' }], what: 'Burning gas at a well lights the sky and dirties the air. The state now wants it done cleanly, or paid for.' },
+  school: { group: 'politics', name: 'The mayor asks for a school', odds: .25, city: true, ask: [
+    { label: 'Pay for the school', text: 'Families move in, so the city grows and buys more.', bill: 180e3, do: { grow: .05, trust: 2 }, say: 'The school opens in the autumn with your name over the door.' },
+    { label: 'Give a little', text: 'Books and a bus.', bill: 35e3, do: { grow: .01 }, say: 'The bus is yellow, and everybody waves at it.' },
+    { label: 'Say no', text: 'It costs nothing, but cities will be slower to offer you contracts.', do: { trust: -2 }, say: 'The mayor thanked you for your time.' }], what: 'The old school is too small. The mayor thinks an oil company could pay for a new one.' },
+  backer: { group: 'politics', name: 'A backer offers cash', odds: .22, ask: [
+    { label: 'Take the money', text: 'Get it today, and hand over 5% of your sales for two years.', do: { gift: [650e3, 650e3], tax: .05, days: [730, 730] }, say: 'The money is in the bank. The backer gets 5% of sales for two years.' },
+    { label: 'Turn it down', text: 'Keep all that you earn.', do: {}, say: 'The backer shook your hand and left a card.' }], what: 'A wealthy investor likes your company and wants a share of what it sells.' },
+  boundary: { group: 'politics', name: 'A quarrel over a fence', need: 'site', odds: .2, ask: [
+    { label: 'Settle', text: 'Pay the farmer and shake hands.', bill: 60e3, do: {}, say: 'The fence stays where it is.' },
+    { label: 'Go to court', text: 'You will probably win. If not, it costs a good deal more.', chance: .65, do: {}, say: 'The old maps proved you right.', or: { bill: [150e3, 260e3] }, orSay: 'The old maps proved the farmer right, and you pay for both lawyers.' }], what: 'A farmer says one of your sites is ten metres over the line.' },
+  checks: { group: 'politics', name: 'Inspectors want every site checked', need: 'site', odds: .22, from: 1935, ask: [
+    { label: 'Do the full check', text: 'Worn parts are found and changed.', bill: 95e3, do: { wear: -.3 }, say: 'The crews found more worn parts than they liked, and changed them.' },
+    { label: 'Do the least they allow', text: 'It costs nothing now, but worn parts stay in place.', do: { wear: .15 }, say: 'The forms are filled in.' }], what: 'After an accident at another company, the state wants proof that yours is safe.' },
+  hours: { group: 'politics', name: 'Workers ask for shorter days', need: 'site', odds: .2, from: 1905, to: 1975, ask: [
+    { label: 'Agree', text: 'Work costs 4% more for two years, and rested crews make fewer mistakes.', do: { cost: 1.04, wear: -.2, days: [730, 730] }, say: 'The day is eight hours long from Monday.' },
+    { label: 'Refuse', text: 'It costs nothing now, but tired and angry crews are careless.', do: { wear: .25 }, say: 'The crews went back to work without a word.' }], what: 'Twelve hours a day is too long, the crews say. They are asking for eight.' },
+  road: { group: 'politics', name: 'A road to share', good: true, need: 'site', odds: .18, ask: [
+    { label: 'Pay your half', text: 'Everything costs 6% less for three years.', bill: 280e3, do: { cost: .94, days: [1095, 1095] }, say: 'Trucks now reach your sites in half the time.' },
+    { label: 'Leave it', text: 'The old track will do.', do: {}, say: 'The road was built further north.' }], what: 'The state will build a proper road past your sites if you pay for half of it.' },
+};

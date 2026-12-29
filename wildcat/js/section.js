@@ -4,7 +4,8 @@ import { at, X, Y, column, RES, payAt } from './geology.js';
 import { lineSpan, sight, seenTop, bright } from './survey.js';
 import { hash, clamp } from './rng.js';
 
-export const SKY = { plains: ['#a9cfe3', '#dfeefa'], desert: ['#e9cfa6', '#fbeed6'], arctic: ['#c3d6e0', '#eef6fb'], coast: ['#93c6da', '#dff0f7'] };
+// The sky over each kind of country: haze at the horizon, light from above, and the blue overhead.
+export const SKY = { plains: ['#cfe3ec', '#dcecfa', '#5f9fd0'], desert: ['#f0dcb8', '#fbeed6', '#6fa6c8'], arctic: ['#dbe7ee', '#e6f1fb', '#7faccb'], coast: ['#c5e2ea', '#dbeef8', '#4a96c6'] };
 const GAP = { cover: 0, aquifer: .35, coal: .8, seal1: -.4, sandA: .6, seal2: -.5, limeB: .95, salt: -.8, sandC: .75, source: -.6, base: 1 };   // strength of the echo from the top of each layer
 const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
 // Echoes along a line, in the usual red, white and blue. Depths run from the surface to MAXDEPTH - 300 at every point.

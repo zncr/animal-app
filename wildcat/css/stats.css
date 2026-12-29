@@ -1,0 +1,24 @@
+/* Statistics, auctions and research. Colours come from style.css. */
+.sheet:has(.wide){width:min(1180px,100%);align-self:start}
+.wide>header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.tools{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap}.tools>button{margin-left:auto}
+.grid{overflow:auto;max-height:52vh;margin-top:10px;border:1px solid var(--rule);border-radius:5px;overscroll-behavior-x:contain}.wide .grid{max-height:60vh}.wide .grid tbody th{max-width:240px}
+.grid:focus-visible,.chart svg:focus-visible{outline:3px solid var(--flow);outline-offset:2px}
+.grid table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;line-height:1.25;font-variant-numeric:tabular-nums}
+.grid th,.grid td{padding:8px 10px;white-space:nowrap;text-align:left;border-bottom:1px solid var(--rule);background:var(--panel);font-weight:400}
+.grid .n{text-align:right}.grid small{display:block;color:var(--mute);font-size:12px}
+.grid thead th{position:sticky;top:0;z-index:2;background:var(--tint);font-weight:600}
+.grid tbody th,.grid tfoot th,.grid thead th:first-child{position:sticky;left:0;border-right:1px solid var(--rule)}.grid tbody th{z-index:1;font-weight:600;max-width:136px;overflow:hidden;text-overflow:ellipsis}.grid thead th:first-child{z-index:3}
+.grid tfoot th,.grid tfoot td{position:sticky;bottom:0;background:var(--tint);font-weight:700;border-top:1px solid var(--rule);border-bottom:0;z-index:1}.grid tfoot th{z-index:2}
+.grid tr:last-child>*{border-bottom:0}.grid thead tr>*{border-bottom:1px solid var(--rule)}
+.grid thead th:has(button){padding:0}.grid thead button{width:100%;border:0;border-radius:0;background:none;font-size:14px;text-align:inherit;padding:6px 10px;white-space:nowrap}.grid thead i{font-style:normal;font-size:10px;margin-left:5px}.grid thead button:focus-visible{outline-offset:-3px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:4px 26px}
+.chart{margin:0}.chart svg{display:block;width:100%;height:auto;touch-action:pan-y;border-radius:4px}.chart output{display:block;font-size:14px;font-weight:600;min-height:20px;margin-top:2px}
+.chart text{font:500 11.5px Saira,system-ui,sans-serif;fill:var(--mute)}.chart text.m{fill:var(--ink);font-weight:700}
+.chart .g{stroke:var(--rule);stroke-width:1;fill:none}.chart .now{stroke:var(--mute);stroke-width:1;fill:none}.chart .b{fill:var(--flow);opacity:.2}.chart .l{fill:none;stroke:var(--flow);stroke-width:2;stroke-linejoin:round}
+.chart .c path{stroke:var(--ink);stroke-width:1;fill:none}.chart .c circle{fill:var(--flow);stroke:var(--panel);stroke-width:2}.chart .c[hidden]{display:none}
+.step{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;margin-top:8px;font-size:15px}.step b{display:block;font-size:17px}
+.bignum{font-size:24px}.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px}
+.bids{list-style:none;margin:8px 0 0;padding:0}.bids li{display:grid;grid-template-columns:11px 1fr auto;gap:9px;align-items:center;padding:7px 0;border-top:1px solid var(--rule);font-size:15px}.bids i{width:11px;height:11px;border-radius:50%}
+.bar{height:9px;border-radius:5px;background:var(--tint);overflow:hidden}.bar b{display:block;height:100%;background:var(--flow);border-radius:0 5px 5px 0}
+.news .link.tall{min-height:44px;padding:6px 13px}

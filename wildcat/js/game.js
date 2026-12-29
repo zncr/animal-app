@@ -9,6 +9,7 @@ import { flowDay, accepts, gives, end, order, route, pipeCost, pipeLimit, pressu
 import { newMarket, marketDay, pay, earn, cost, tell, year, credit, date, can, arrives } from './money.js';
 import { bid } from './trade.js';
 import { SYSTEMS } from './systems.js';
+import { whyNotLease } from './auctions.js';
 
 const hide = (g, k, v) => Object.defineProperty(g, k, { value: v, enumerable: false, writable: true, configurable: true });
 export function newGame({ seed = 1, region = 'plains', era = 'modern', name = 'Wildcat Resources', harsh = 'fair' } = {}) {
@@ -27,7 +28,8 @@ export const leaseCost = (g, b) => { const c = blockCell(b), W = g.world, near =
 export const blockCell = b => at((b % NB) * BLOCK + 4, ((b / NB) | 0) * BLOCK + 4);
 export function lease(g, b) {
   if (g.owner[b] === 1) return 'You already hold this block'; if (g.owner[b]) return 'Another company holds this block';
-  const c = leaseCost(g, b); if (c > g.cash) return 'Not enough cash'; pay(g, c, 'Land'); g.owner[b] = 1; return null;
+  const no = whyNotLease(g, b); if (no) return no;
+  const c = leaseCost(g, b); if (c > g.cash) return 'Not enough cash'; pay(g, c, 'Land'); g.owner[b] = 1; (g.deeds ||= {})[b] = [g.day, Math.round(c)]; return null;
 }
 export function dropLease(g, b) { if (g.owner[b] !== 1) return 'Not yours'; if ([...g.wells.filter(w => w.owner === 1 && w.state !== 'plugged'), ...g.nodes].some(o => blockOf(o.i) === b)) return 'Plug the wells and clear the site first'; g.owner[b] = 0; return null; }
 export const mine = (g, i) => g.owner[blockOf(i)] === 1;

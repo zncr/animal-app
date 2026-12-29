@@ -173,10 +173,14 @@ export const BUYERS = [
 // Cities, two in each kind of country. people is a range. They are buyers too, placed by geology.js.
 export const CITIES = { each: 2, people: [[60e3, 160e3], [6e3, 40e3]], tie: 90e3, takes: { gas: 1.2, oil: .97, power: 1 }, cap: { gas: 4000, oil: 1500 }, names: ['Harrow', 'Millbrook', 'Port Selby', 'Cold Bay', 'Red Mesa', 'Fairlight', 'Easton', 'Norwick', 'Dunmore', 'Saltash', 'Bellamy', 'Copper Hill', 'Whitford', 'Sandy Cross', 'Larkspur', 'Ironwood'] };
 
+// nerve: how ready to bid, borrow and drill. skill: how well they read the ground. puff: how far they talk up their own
+// reserves. hostile: how likely to try to buy you. home: the country they work in; null means wherever you started.
 export const RIVALS = [
-  { name: 'Halloran Oil', colour: '#c0392b', nerve: .7 },
-  { name: 'Meridian Energy', colour: '#7d4bb3', nerve: .45 },
-  { name: 'Bluestem Resources', colour: '#1f7fa8', nerve: .3 },
+  { name: 'Halloran Oil', colour: '#c0392b', nerve: .8, skill: .4, puff: 1.55, hostile: 1, home: 'desert', cash: 11e6, about: 'Loud and in a hurry. Drills on a hunch and boasts about the result.' },
+  { name: 'Meridian Energy', colour: '#7d4bb3', nerve: .6, skill: .8, puff: 1, hostile: .7, home: 'coast', cash: 22e6, about: 'Large, careful and well paid. Its scientists are the best of the five.' },
+  { name: 'Bluestem Resources', colour: '#1f7fa8', nerve: .4, skill: .65, puff: .8, hostile: .2, home: 'plains', cash: 10e6, about: 'A cautious family firm. It tends to find more than it admits to.' },
+  { name: 'Northlight Petroleum', colour: '#3f7d3a', nerve: .55, skill: .55, puff: 1.2, hostile: .5, home: 'arctic', cash: 16e6, about: 'Used to the cold and to long waits. Patient, but it will pay for land it likes.' },
+  { name: 'Caddo and Sons', colour: '#b06a12', nerve: .7, skill: .5, puff: 1.3, hostile: .4, home: null, cash: 8e6, about: 'Small, local and quick. It follows other people\'s luck.' },
 ];
 export const YOU = '#f4f4f0';
 
@@ -184,3 +188,31 @@ export const TRUCK = { perKm: .55, base: 2.2, cap: 900 };   // dollars a barrel,
 export const CART = 3.4;       // a barrel of water taken away by truck
 export const FLARE = .35;      // fine for a thousand cubic feet of gas burned
 export const LEASE = { cost: 110e3, rent: 34, sea: 2.6 };   // to sign, then rent a day per block
+
+// Land auctions. every: days between sales. notice: days from the news to the sale. floor: opening price against the normal lease price.
+export const AUCTION = { first: 165, every: [100, 150], notice: 45, lots: 5, floor: .6, asks: 3 };
+// Shares are counted in per cent of a company. A firm is in shares of 100,000 so that prices look like prices.
+export const SHARES = { count: 1e5, fee: .01, cut: .6 };   // cut: what taken-over wells earn through their old buyer, against the market
+// How rough takeovers are. notice: days from warning to the end. debt: a raid on your loan can start when the company is worth less than this share of what it owes. chance: a week.
+export const RAID = { gentle: { notice: 180, debt: .2, chance: .015 }, fair: { notice: 120, debt: .5, chance: .035 }, brutal: { notice: 60, debt: .9, chance: .1 } };
+
+// What a geologist would expect a region of this size to hold in all, low, middle and high: oil in million barrels
+// that can be got out, gas in thousand million cubic feet. Averages over many maps, so they say nothing about this one.
+export const EXPECT = {
+  plains: { oil: [25, 60, 125], gas: [10, 90, 310] },
+  desert: { oil: [20, 65, 215], gas: [5, 80, 280] },
+  arctic: { oil: [8, 45, 95], gas: [20, 80, 290] },
+  coast:  { oil: [15, 75, 200], gas: [20, 100, 300] },
+};
+
+// Research. Bringing a tool forward costs base (today's money) plus more for each year it is early.
+export const RESEARCH = { ahead: 10, base: { SURVEYS: 1.1e6, RIGS: 1.8e6, COMPLETE: 2.2e6, BUILDINGS: 1e6, PIPES: .7e6 }, perYear: .14, days: 200, daysPerYear: 40 };
+// Lasting improvements for when no tool is left to bring forward. step: what each level multiplies by, up to max levels.
+export const PERKS = {
+  scan:   { name: 'Cheaper scans', step: .92, max: 3, cost: 1.4e6, days: 240, text: 'Lighter recorders and smaller crews. Each level takes 8% off the price of every scan.' },
+  drill:  { name: 'Faster drilling', step: 1.08, max: 3, cost: 2.4e6, days: 300, text: 'Better bits and sensors. Each level drills 8% faster, so you pay for fewer rig days.' },
+  calm:   { name: 'Calmer holes', step: .88, max: 3, cost: 2e6, days: 280, text: 'Computers watch the mud for early signs. Each level makes trouble while drilling 12% less likely.' },
+  frac:   { name: 'Longer-lasting fracks', step: .9, max: 3, cost: 3e6, days: 330, text: 'Stronger sand keeps the cracks open. Each level makes fracked wells fall 10% more slowly.' },
+  run:    { name: 'Leaner sites', step: .94, max: 3, cost: 1.8e6, days: 260, text: 'Pumps and valves run from the office. Each level takes 6% off the daily cost of buildings.' },
+  ground: { name: 'Sharper ground models', step: .88, max: 3, cost: 1.6e6, days: 260, text: 'Better computer models of each field. Each level narrows your reserve estimates by 12%.' },
+};

@@ -22,6 +22,7 @@ import { makePipes } from './view/pipes.js';
 import { makeTraffic, MOVERS } from './view/traffic.js';
 import { makeEffects } from './view/effects.js';
 import { makeUnder } from './view/under.js';
+import { taken } from './flow.js';
 import { city, PLACES } from './view/town.js';
 
 // ---- Models, all from simple shapes ----
@@ -78,7 +79,9 @@ const MODELS = {
   ccs() { return set(pad(1.7), can(.13, .08, '#7c8688', -.45, .05, .3), can(.075, .46, '#2f7fc4', -.45, .1, .3), box(.34, .07, .07, '#2f7fc4', -.45, .26, .3), box(.07, .07, .34, '#2f7fc4', -.45, .38, .3), box(.7, .4, .44, '#e9edec', .3, .05, -.35, WIN), box(.76, .05, .5, '#2f7fc4', .3, .45, -.35), can(.05, .45, '#7c8688', .55, .5, -.35), lying(can(.16, .7, '#dfe4e2'), .25, .28, .4), ball(.16, '#dfe4e2', -.1, .28, .4, undefined, 9, 6), ball(.16, '#dfe4e2', .6, .28, .4, undefined, 9, 6), rod([-.1, .28, .4], [-.45, .3, .3], .03, '#2f7fc4'), rod([.3, .3, -.1], [.3, .3, .3], .03, '#2f7fc4')); },
   refine() { const o = PLACES.refinery(), g = set(...o.children.slice()); g.scale.setScalar(.92); const w = set(g); w.userData.puffs = o.userData.puffs.map(p => ({ ...p, at: p.at.map(v => v * .92), when: 'busy' })); return w; },
 };
-const EXTRA = { stop: () => set(new THREE.Mesh(new THREE.OctahedronGeometry(.45), mat('#ff2d1a', { fx: 3 }))), cap: () => set(box(.7, .5, .7, '#8f8674', 0, -.44), box(.3, .16, .3, '#6d6557', 0, .04), box(.05, .34, .05, '#c8391f', .22, .04, .22)) };
+const EXTRA = {
+  // A building going up: a frame of steel, a crane and what is still to be used
+  works: () => set(pad(1.7), ...[-.45, .15].flatMap(x => [-.4, .3].map(z => box(.05, .62, .05, '#c9862b', x, .05, z))), ...[.3, .62].flatMap(y => [box(.65, .04, .04, '#c9862b', -.15, y, -.4), box(.65, .04, .04, '#c9862b', -.15, y, .3), box(.04, .04, .7, '#c9862b', -.45, y, -.05), box(.04, .04, .7, '#c9862b', .15, y, -.05)]), box(.34, .16, .22, '#e8b92e', .55, .06, .35), rod([.55, .2, .35], [.05, 1.35, 0], .025, '#d8391f'), rod([.05, 1.35, 0], [.05, .75, 0], .008, '#222'), box(.12, .1, .12, '#8f9a9c', .05, .66, 0), box(.3, .12, .2, '#a8703c', .5, .05, -.5)), stop: () => set(new THREE.Mesh(new THREE.OctahedronGeometry(.45), mat('#ff2d1a', { fx: 3 }))), cap: () => set(box(.7, .5, .7, '#8f8674', 0, -.44), box(.3, .16, .3, '#6d6557', 0, .04), box(.05, .34, .05, '#c8391f', .22, .04, .22)) };
 const model = key => MODELS[key] || (/flood/.test(key) ? MODELS.inject : MODELS.sep), TURBINES = ['wind', 'seawind'];
 
 export function createView(canvas, labels, onPick) {
@@ -91,7 +94,7 @@ export function createView(canvas, labels, onPick) {
   const stuff = new THREE.Group(), below = new THREE.Group(), ghost = new THREE.Group(), sky = makeSky(scene, sun, hemi), effects = makeEffects(scene), fleet = makeFleet(stuff), pipes = makePipes(stuff), traffic = makeTraffic(scene, fleet, effects); scene.add(stuff, below, ghost); below.visible = false;
   // One picture for the whole time the page is open, never put into the page itself: leases, scan results and the chosen spot are painted on it and laid over the land.
   const paint = document.createElement('canvas'); paint.width = paint.height = 2048; const drape = new THREE.CanvasTexture(paint); drape.flipY = false; drape.premultiplyAlpha = true; drape.anisotropy = 4;
-  let g = null, land = null, ways = null, plants = null, under3 = null, rel = null, low = false, lit = '', litAt = 0, made = new Map(), moving = [], tags = [], deepTags = [], xray = 0, dirty = true, thinned = false, ghosted = '', seen = new Set(), cycle = true;
+  let mode = 'oil', g = null, land = null, ways = null, plants = null, under3 = null, rel = null, low = false, lit = '', litAt = 0, made = new Map(), moving = [], tags = [], deepTags = [], xray = 0, dirty = true, thinned = false, ghosted = '', seen = new Set(), cycle = true;
   const h = (x, y) => rel.h(x, y), ground = i => up(g.world.height[i]), deck = i => Math.max(ground(i), 0);
 
   // ---- A new game ----
@@ -130,13 +133,17 @@ export function createView(canvas, labels, onPick) {
     for (const n of g.nodes) if (!n.on) {
       const id = 'n' + n.id, f = F[id] || {}, B = BUILDINGS[n.key] || {}, sea = g.world.height[n.i] < 0, e = {}; settle(id, n.i, { mine: 2, port: 1.9, wind: .6, solar: 2.1, office: 1.2 }[n.key] || 1.25, !sea, n.key === 'mine' ? 1.24 : 0);
       if (n.key === 'port') { const b = traffic.berth(n.i); e.r = b.a; e.reach = b.reach; } if (sea) e.legs = 2.2 - ground(n.i); if (n.key === 'wind') e.y = ground(n.i); if (TURBINES.includes(n.key)) e.speed = still ? 0 : f.made != null && B.mw ? .25 + 3.2 * clamp(f.made / (B.mw * 24), 0, 1) : .9;
-      const busy = f.made > 0 || Object.values(f.in || {}).some(v => v > 1) || n.key === 'mine', o = spot(MODELS[n.key] ? n.key : 'sep', n.i, { ...e, on: busy && !still }); puffing.add(id); smoke(id, fleet.shape(o.key, o.make).puffs, o, f, busy);
+      const busy = f.made > 0 || Object.values(f.in || {}).some(v => v > 1) || n.key === 'mine', building = n.ready > g.day, o = building ? spot('works', n.i, { make: EXTRA.works, legs: e.legs }) : spot(MODELS[n.key] ? n.key : 'sep', n.i, { ...e, on: busy && !still }); if (building) continue; puffing.add(id); smoke(id, fleet.shape(o.key, o.make).puffs, o, f, busy);
     }
     for (const p of g.pipes) { const f = g.flow?.pipes[p.id]; if (f && f.stop >= 0 && f.cap === 0) spot('stop', p.path[f.stop], { make: EXTRA.stop, y: deck(p.path[f.stop]) + 1.3 }); if (!seen.has('p' + p.id)) { seen.add('p' + p.id); for (const i of p.path) ways.clear(X(i), Y(i), .3); laid = true; } }
     for (const k of [...ways.sites.keys()]) if (k[0] === 'n' && !g.nodes.some(n => 'n' + n.id === k)) { ways.fill(k, 1.33); seen.delete(k); }
     if (laid) { plants.prune(); dirty = true; } if (fleet.show(list)) dirty = true; if (pipes.sync(g, rel.top)) dirty = true; for (const k of smoking) if (!puffing.has(k)) effects.puffs(k, null); smoking = puffing; traffic.sync(g);
     g.world.buyers.forEach((b, k) => { const m = keep(`town${k}-${b.key === 'city' ? Math.round(Math.log(Math.max(1, b.people)) * 6) : 0}`, stuff, () => { const m = whole(b.key === 'city' ? city(b, rel, ways.size(b)) : (PLACES[b.key] || PLACES.rail)()); m.position.set(X(b.i), deck(b.i), Y(b.i)); return m; }); smoke('town' + k, m.userData.puffs, m.position); });
-    for (const s of done(g, 's2d')) keep('s' + s.id, below, () => under3.curtain(s)); for (const s of done(g, 's3d')) for (const k of RES) keep(`h${s.id}-${k}`, below, () => under3.horizon(s, k));
+    // One cut-open picture for each field, round the well with the most rock to show, and more for wells too far off to be in it
+    const proved = {}; for (const w of g.wells) if (w.owner === 1 && w.state !== 'drilling') for (const f of w.found) if (f.pay > 0 && f.trap != null && f.fluid !== 'tight') (proved[f.trap] ||= []).push({ w, f });
+    if (mode !== 'rock') for (const l of Object.values(proved)) { const shown = [], open = g.wells.filter(w => w.comp?.trap === l[0].f.trap && w.owner === 1); for (const o of l.sort((a, b) => b.f.pay - a.f.pay || a.w.id - b.w.id)) { if (shown.some(w => Math.hypot(X(w.i) - X(o.w.i), Y(w.i) - Y(o.w.i)) < 12)) continue; shown.push(o.w); const t = g.world.traps[o.f.trap]; keep(`f${o.w.id}-${o.f.k}-${mode}-${Math.round(taken(g, t) * 120)}-${open.filter(w => w.state === 'flowing' && w.open).map(w => w.id)}`, below, () => under3.field({ ...o, all: open, mode })); } }
+    else for (const w of g.wells) if (w.owner === 1 && w.depth > 5) keep(`r${w.id}-${w.reached}-${g.surveys.filter(s => s.ends <= g.day).length}`, below, () => under3.wall(w.i));
+    if (mode !== 'rock') for (const s of done(g, 's2d')) keep('s' + s.id, below, () => under3.curtain(s)); for (const s of done(g, 's3d')) for (const k of RES) keep(`h${s.id}-${k}`, below, () => under3.horizon(s, k));
     for (const s of done(g, 'walk')) for (const e of g.world.seeps) if (covers(s, e.i)) keep('seep' + e.i, stuff, () => seep(e.i));
     for (const s of g.surveys) if (s.ends > g.day) { const kind = { s2d: 'vibro', s3d: 'vibro', mag: 'plane', rad: 'plane', core: 'coring' }[s.key] || 'jeep', fly = kind === 'plane', m = keep('v' + s.id, stuff, () => { const o = new THREE.Group(), geo = fleet.shape(kind, MOVERS[kind]).geo; for (let k = 0; k < (kind === 'vibro' ? 3 : 1); k++) { const c = new THREE.Mesh(geo, fleet.skin); c.userData.shared = true; c.scale.setScalar(1.5); o.add(c); } if (kind === 'coring') o.position.set(X(s.i), deck(s.i), Y(s.i)); return o; });
       if (kind !== 'coring') moving.push(t => m.children.forEach((c, k) => { const v = fly ? .32 : .16, a = (still ? 0 : t * v) + s.id - k * .16, R = fly ? 13 : 7, x = clamp(X(s.i) + Math.cos(a) * R, 1, N - 2), y = clamp(Y(s.i) + Math.sin(a) * R, 1, N - 2); c.position.set(x, rel.top(x, y) + (fly ? 5 : .02), y); c.rotation.set(fly ? .35 : 0, -a - Math.PI / 2, 0, 'YXZ'); })); }
@@ -155,11 +162,14 @@ export function createView(canvas, labels, onPick) {
     if (o.i != null) { const c = o.bad ? red : white, p = new THREE.Mesh(pole, c), r = new THREE.Mesh(hoop, c); p.position.set(X(o.i), deck(o.i) + 3, Y(o.i)); p.visible = !o.flat; r.position.set(X(o.i), deck(o.i) + .3, Y(o.i)); ghost.add(p, r); }
     if (o.path) { const m = pipes.ghost(o.path, o.kind, o.size, rel.top); m.userData.own = true; ghost.add(m); if (o.stop >= 0) { const s = fleet.ghost('stop', EXTRA.stop), i = o.path[o.stop]; s.position.set(X(i), deck(i) + 1.3, Y(i)); ghost.add(s); } }
   }
+  function showing(v) { mode = v; if (g) sync(); }
   function under(v) {
     xray = v; const on = v > 0; if (still || !U.now.value) U.xray.value = v; below.visible = on; land.under(on ? v : U.xray.value > .01 ? U.xray.value : 0); plants.show(!on); dirty = true; if (!on) deepTags = []; else marksNow(); tagsNow();
     if (on && cam.position.y > 30) ctl.target.y = -8; else if (!on && ctl.target.y < 0) ctl.target.y = 0;
   }
   const marksNow = () => { const m = under3.marks(ctl.target, cam); if (m) { deepTags = m; tagsNow(); } };
+  // Down to the rock that holds the oil, looking into the cut. The rest of the view follows from there.
+  const dive = (_, w) => { const f = w.found.filter(f => f.pay > 0).sort((a, b) => b.pay - a.pay)[0]; if (!f) return; const y = -down(g.world.tops[f.k][w.i]); ctl.target.set(X(w.i), y, Y(w.i)); cam.position.set(X(w.i) + 6.5, y + 4.6, Y(w.i) + 9); };
   const look = (i, near = 26) => { const d = cam.position.clone().sub(ctl.target).setLength(near), t = new THREE.Vector3(X(i), ground(i), Y(i)); d.y = Math.max(d.y, near * .55); d.setLength(near); ctl.target.copy(t); cam.position.copy(t).add(d); };
   // Starts something that lasts for some seconds. i: the cell where it happens, which weather and tremors do not need.
   // kind: blowout, fire, spill, storm, snow, dust or tremor. No seconds, or 0, ends what is going on of that kind.
@@ -195,5 +205,5 @@ export function createView(canvas, labels, onPick) {
   }
   // How much of the screen the panel covers, right and bottom, so the view can centre on what is left.
   const cover = (r, b) => { goal = [r, b]; };
-  return { cover, quality, setGame, sync, repaint, showGhost, under, look, frame, cam, ctl, pick, effect, daylight, get xray() { return xray; } };
+  return { dive, showing, cover, quality, setGame, sync, repaint, showGhost, under, look, frame, cam, ctl, pick, effect, daylight, get xray() { return xray; } };
 }

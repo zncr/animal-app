@@ -19,4 +19,5 @@ import * as hedges from './hedges.js';
 import * as oldwells from './oldwells.js';
 import * as paper from './paper.js';
 import * as events from './events.js';
-export const SYSTEMS = [people, research, clean, cities, reserves, rivals, auctions, shares, waste, seas, blowout, partners, revive, hedges, oldwells, events, paper, influence, unlock];
+import * as engineer from './engineer.js';
+export const SYSTEMS = [people, research, clean, cities, reserves, rivals, auctions, shares, waste, seas, blowout, partners, revive, hedges, oldwells, events, engineer, paper, influence, unlock];

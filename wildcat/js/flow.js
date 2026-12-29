@@ -10,7 +10,7 @@ import { extra as extraOil } from './revive.js';
 import { skill, quirk } from './people.js';
 
 const G = 9.81, BBL = .159, DAY = 86400;
-const head = (density, dz) => density * G * dz / 1e5;           // bar needed to climb dz metres
+export const head = (density, dz) => density * G * dz / 1e5;           // bar needed to climb dz metres
 
 // ---- Pipes ----
 export function pathLength(w, path) { let l = 0; for (let k = 1; k < path.length; k++) l += Math.hypot((X(path[k]) - X(path[k - 1])) * CELL, (Y(path[k]) - Y(path[k - 1])) * CELL, w.height[path[k]] - w.height[path[k - 1]]); return l; }
@@ -65,7 +65,7 @@ export function drained(g, w) {
   for (const o of g.wells) if (o !== w && o.comp?.trap === trap && Math.hypot(X(o.i) - X(w.i), Y(o.i) - Y(w.i)) < 4) out += (o.comp.cum || 0) * .5;
   return Math.min(1, .8 * Math.min(1, out / Math.max(1, vol * ult(g, t))) + .2 * Math.min(1, taken(g, t) / ult(g, t)) + Math.max(0, taken(g, t) / ult(g, t) - .8));
 }
-export const liftOf = (g, w) => { const n = g.nodes.find(n => n.on === w.id && BUILDINGS[n.key].lift); return n ? BUILDINGS[n.key].lift : 0; };
+export const liftOf = (g, w) => { const n = g.nodes.find(n => n.on === w.id && BUILDINGS[n.key].lift && !(n.ready > g.day)); return n ? BUILDINGS[n.key].lift : 0; };
 // A frack loses its grip as cracks close: hold is the share propped open by sand, the rest shuts within a year or so.
 const grip = c => (c.eff ?? c.stages ?? 0) * (c.hold == null ? 1 : c.hold + (1 - c.hold) * Math.exp(-c.age / 200)) * (c.hurt ?? 1);
 // Water that is not from the oil itself: the frack water coming back up in the first weeks, and water let in by cracks that ran too far.

@@ -12,7 +12,10 @@ export function dear(g, i) { let d = 1e9; for (const n of g.nodes) if (n.key ===
 // Things that last a while: events, warnings, shut sites. All live in g.effects = [{ id, kind, ends, ... }].
 export const active = (g, kind) => (g.effects || []).filter(e => e.kind === kind);
 // Why a well (w3), building (n5) or pipe (p7) is standing still today, or undefined if it is not.
-export const stopped = (g, id) => (g.effects || []).find(e => e.kind === 'shut' && e.ids.includes(id));
+export const stopped = (g, id) => (g.effects || []).find(e => e.kind === 'shut' && e.ids.includes(id)) || unbuilt(g, id);
+// Things ordered but not finished. ready is the day the builders leave.
+export const unbuilt = (g, id) => { const o = id[0] === 'n' ? g.nodes.find(n => 'n' + n.id === id) : id[0] === 'p' ? g.pipes.find(p => 'p' + p.id === id) : null; return o?.ready > g.day ? { kind: 'build', name: 'Still being built', ends: o.ready, ids: [id] } : undefined; };
+export const up = (g, n) => !(n.ready > g.day);
 const costNow = g => { let k = 1; for (const e of g.effects || []) if (e.kind === 'cost') k *= e.by; return k; };
 // Turns a price in today's money into what it costs this year, at a cell if one is given.
 export const cost = (g, base, i = null) => base * lv(g) * costNow(g) * (i == null ? 1 : dear(g, i));

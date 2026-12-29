@@ -9,7 +9,7 @@ export const extra = (g, id) => 1 + (g.flood?.[id] || 0);
 // The oil field under a cell, if one of your wells has opened it.
 export function fieldAt(g, i) { for (const w of g.wells) if (w.owner === 1 && w.comp?.trap != null && g.world.traps[w.comp.trap].type === 'oil' && g.world.trapAt[w.comp.k][i] === w.comp.trap) return w.comp.trap; return null; }
 export const kits = (g, trap) => g.nodes.filter(n => BUILDINGS[n.key].lifts && n.trap === trap);
-export const most = (g, trap) => { let water = 0, gas = 0; for (const n of kits(g, trap)) n.key === 'flood' ? water += .45 : gas += .35; return Math.min(.7, water) + Math.min(.55, gas); };
+export const most = (g, trap) => { let water = 0, gas = 0; for (const n of kits(g, trap)) if (!(n.ready > g.day)) n.key === 'flood' ? water += .45 : gas += .35; return Math.min(.7, water) + Math.min(.55, gas); };
 export function day(g) {
   if (!g.flood) return; const price = carbonPrice(g);
   for (const n of g.nodes) if (BUILDINGS[n.key].lifts) {

@@ -32,8 +32,8 @@ export function day(g, r) {
   const C = g.clean; if (!C || !g.flow) return; const W = g.world, price = carbonPrice(g);
   C.gust = C.gust * .7 + r.norm() * .22; C.cloud = C.cloud * .6 + r.norm() * .12; C.made = C.sold = 0;
   // A battery keeps the midday glut for the evening, when power is dearer. Each covers so much a day.
-  let cover = g.nodes.filter(n => n.key === 'battery').length * BUILDINGS.battery.keep;
-  for (const n of g.nodes) if (FARM.includes(n.key) || n.key === 'ccs') {
+  let cover = g.nodes.filter(n => n.key === 'battery' && !(n.ready > g.day)).length * BUILDINGS.battery.keep;
+  for (const n of g.nodes) if (!(n.ready > g.day) && (FARM.includes(n.key) || n.key === 'ccs')) {
     const B = BUILDINGS[n.key];
     if (n.key === 'ccs') { const left = burySpace(g, n), q = Math.min(B.buries, left); C.buried[n.id] = (C.buried[n.id] || 0) + q; const sum = q * price; if (sum) earn(g, sum, 'Carbon storage'); g.flow.nodes['n' + n.id] = { buried: q, left: left - q, sum }; if (q > 0 && left - q <= 0) tell(g, 'info', 'A carbon store is full', 'The old field has taken back as much as it can safely hold.'); continue; }
     const share = n.key === 'solar' ? sunAt(W, n.i) * (1 - .45 * season(g)) * clamp(1 + C.cloud, .3, 1.3) : windAt(W, n.i) * (1 + .18 * season(g)) * clamp(1 + C.gust, .05, 1.9), q = B.mw * 24 * Math.min(.95, share);

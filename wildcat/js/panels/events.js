@@ -7,7 +7,7 @@ import { esc, big, day, dl, press, pct } from '../kit.js';
 const left = (g, e) => { const d = e.ends - g.day; return d > 120 ? `${Math.round(d / 30)} months` : `${d} ${d === 1 ? 'day' : 'days'}`; };
 const shut = (g, e) => `<div class="row"><button data-do="rush" data-v="${e.id}" ${e.rushed ? 'disabled' : ''}>${e.rushed ? 'Working day and night' : `Halve the wait, ${big(rushCost(g, e))}`}</button></div>`;
 const says = e => e.kind === 'price' ? `${GOODS[e.good].name} price ${e.by > 0 ? 'up' : 'down'} ${pct(Math.abs(Math.exp(e.by) - 1))}` : e.kind === 'demand' ? `Cities use ${pct(Math.abs(e.by - 1))} ${e.by > 1 ? 'more' : 'less'} ${GOODS[e.good].name.toLowerCase()}` : e.kind === 'tax' ? `You pay ${pct(e.by)} of your sales` : e.kind === 'cost' ? `All work costs ${pct(Math.abs(e.by - 1))} ${e.by > 1 ? 'more' : 'less'}` : `The world wants ${e.by > 0 ? 'more' : 'less'} of most things`;
-const halted = (g, id) => { const e = stopped(g, id); return e ? `<p class="warn">Shut: ${e.name.toLowerCase()}. ${left(g, e)} left.</p>${shut(g, e)}` : ''; };
+const halted = (g, id) => { const e = stopped(g, id); return e?.kind === 'build' ? `<p class="note">Still being built. Ready in ${left(g, e)}.</p>` : e ? `<p class="warn">Shut: ${e.name.toLowerCase()}. ${left(g, e)} left.</p>${shut(g, e)}` : ''; };
 export default {
   tab: 'Events',
   html(g) {

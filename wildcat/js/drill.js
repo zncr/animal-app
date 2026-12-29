@@ -9,6 +9,7 @@ import { startBlow, slips } from './blowout.js';
 import { join, split } from './partners.js';
 import { skill, quirk, crew } from './people.js';
 import { shake, banned } from './waste.js';
+import { ON, stiff, siteAt, cutting, bitOf, tripHours, caseHours, logHours, shoeBetween, schedule, expected } from './engineer.js';
 
 export const fmt = n => Math.round(n).toLocaleString('en-GB');
 // A plan is { i, k: target layer, rig, mud, casing, side: metres to run sideways, dir }.
@@ -26,34 +27,36 @@ export function canDrill(g, p) {
 // The price and time a sensible crew would quote, before any trouble.
 export function guess(g, p) {
   const R = RIGS[p.rig], M = MUD[p.mud], C = CASING[p.casing], see = prospect(g, p.i).find(o => o.k === p.k), deep = see.depth + 60;
-  const metres = deep + (p.side || 0), rop = R.rop * M.drill * crew(g).speed * (g.perks?.drill || 1), days = deep / rop * 1.02 + (p.side || 0) / (rop * .8) + 3;
-  return { deep, days, cost: cost(g, R.move + days * R.day + metres * C.perM, p.i) };
+  const metres = deep + (p.side || 0), time = schedule(g, p, expected(g, p.i, p.k, see.depth), deep, p.side || 0, crew(g).speed), site = siteAt(g, p.i);
+  return { deep, days: time.days, time, site, cost: cost(g, R.move * (1 + site.extra) + (time.days - site.days) * R.day + metres * C.perM, p.i) };
 }
 export function startWell(g, p) {
   const id = g.next++;
   const w = { id, owner: 1, i: p.i, k: p.k, rig: p.rig, mud: p.mud, casing: p.casing, side: p.side || 0, dir: p.dir || 0, state: 'drilling', depth: 0, run: 0, wait: 0, reached: 0, days: 0, spent: 0, log: [], found: [], open: true, comp: null, partner: null, name: `Well ${g.wells.filter(o => o.owner === 1).length + 1}` };
-  g.wells.push(w); join(g, w, p.part || 0); spend(g, w, cost(g, RIGS[p.rig].move, p.i)); return w;
+  g.wells.push(w); join(g, w, p.part || 0); const s = siteAt(g, p.i); w.site = s.days; w.clock = { site: 0 }; w.worn = 0; spend(g, w, cost(g, RIGS[p.rig].move * (1 + s.extra), p.i)); return w;
 }
 const spend = (g, w, c) => { w.spent += c; pay(g, c, 'Drilling'); split(g, w, c); };
 
+// One day is 24 hours, shared between cutting rock and the jobs in between. w.job is the job in hand, { what, h: hours left }.
 export function drillDay(g, w, r) {
-  const R = RIGS[w.rig], M = MUD[w.mud], C = CASING[w.casing], col = column(g.world, w.i), rop = R.rop * M.drill * crew(g).speed * (g.perks?.drill || 1);
-  if (g.blow?.w === w.id) return; w.days++; spend(g, w, cost(g, R.day, w.i));
-  if (w.wait > 0) { w.wait--; return; }
-  let left = 1;
-  while (left > 0) {
-    const c = col[w.reached], hard = c.rock.hard;
+  const R = RIGS[w.rig], C = CASING[w.casing], col = column(g.world, w.i), tough = stiff(g.world, w.i), v = cutting(g, w, crew(g).speed), life = bitOf(w.rig, g.year).life, T = w.clock ||= {}, note = (what, h) => T[what] = (T[what] || 0) + h;
+  if (g.blow?.w === w.id) return; w.days++;
+  if (w.site > 0) { w.site--; note('site', 24); return; }
+  spend(g, w, cost(g, R.day, w.i)); if (w.wait > 0) { w.wait--; note('wait', 24); return; }
+  let left = 24, dose = 0; w.worn ||= 0;
+  while (left > 1e-6) {
+    if (w.job) { const h = Math.min(left, w.job.h); w.job.h -= h; left -= h; note(w.job.what, h); if (w.job.h > 1e-6) break; const what = w.job.what; w.job = what === 'last' ? { what: 'log', h: logHours(w.depth) } : null; if (what === 'last') { T.case = (T.case || 0) + T.last; delete T.last; } if (what === 'log') { finish(g, w); return; } continue; }
+    if (w.worn >= life) { w.worn = 0; w.job = { what: 'trip', h: tripHours(g, w, w.depth + w.run) }; continue; }
+    const c = col[w.reached], hard = c.rock.hard * (c.k ? tough : 1), end = () => { w.job = { what: 'last', h: caseHours(w, w.depth + w.run) }; };
+    const cut = (speed, far) => { const m = Math.min(far, left * speed, (life - w.worn) * speed + .01), h = m / speed; left -= h; w.worn += h; note('bit', h); dose += h / 24 * ON; spend(g, w, cost(g, m * C.perM, w.i)); return m; };
     if (w.reached === w.k + 1 || (w.side && w.reached === w.k && w.depth >= c.top + 25)) {   // at the target
-      if (w.run < w.side) { const m = Math.min(w.side - w.run, left * rop * .8 / hard); w.run += m; spend(g, w, cost(g, m * C.perM, w.i)); if (w.run >= w.side) finish(g, w); return trouble(g, w, c, r); }
-      return finish(g, w);
+      if (w.run < w.side) w.run += cut(v * .8 / hard, w.side - w.run); if (w.run >= (w.side || 0) - .01) end(); continue;
     }
-    if (!w.log.length || w.log[w.log.length - 1].k !== c.k) enter(g, w, c);
-    const end = w.side && c.k === w.k ? c.top + 26 : c.bottom, speed = rop / hard, m = Math.min(end - w.depth, left * speed);
-    w.depth += m; left -= m / speed; spend(g, w, cost(g, m * C.perM, w.i));
-    if (w.depth >= end - .01 && !(w.side && c.k === w.k)) w.reached++;
-    if (m <= 0 && left > 0 && w.reached > col.length - 1) return finish(g, w);
+    if (!w.log.length || w.log.filter(l => !l.trouble).at(-1)?.k !== c.k) enter(g, w, c);
+    const stop = w.side && c.k === w.k ? c.top + 26 : c.bottom, was = w.depth; if (stop > was) w.depth += cut(v / hard, stop - was); const s = shoeBetween(was, w.depth); if (s) w.job = { what: 'case', h: caseHours(w, s) };
+    if (w.depth >= stop - .01 && !(w.side && c.k === w.k)) { if (++w.reached > col.length - 1) end(); }
   }
-  trouble(g, w, col[Math.min(w.reached, col.length - 1)], r);
+  if (dose > 0) trouble(g, w, col[Math.min(w.reached, col.length - 1)], r, dose);
 }
 function enter(g, w, c) {
   const e = { k: c.k, depth: Math.round(c.top), rock: c.rockKey, name: c.name, pay: Math.round(c.pay), fluid: c.fluid };
@@ -62,12 +65,12 @@ function enter(g, w, c) {
   else if (LAYERS[c.k].reservoir) { w.found.push({ k: c.k, pay: 0, fluid: 'water' }); if (c.k === w.k) tell(g, 'bad', `${w.name}: ${c.name} is wet`, `The rock is good but its pores hold only salty water. Either the trap was never filled, or it leaked, or this spot is too far down its side.`, w.i); }
   else if (c.k === TIGHT) w.found.push({ k: c.k, pay: 30, fluid: 'tight', sweet: g.world.sweet[w.i] });
 }
-function trouble(g, w, c, r) {
+function trouble(g, w, c, r, dose = 1) {
   if (w.state !== 'drilling') return;
   const R = RIGS[w.rig], M = MUD[w.mud], C = CASING[w.casing], B = crew(g);
   for (const [key, T] of Object.entries(TROUBLE)) {
     if (T.where.pay ? !(c.pay > 0) : !T.where.rock.includes(c.rockKey)) continue;
-    const over = c.trap ? c.trap.over ** 4 : 1, odds = T.odds * R.risk * B.trouble * (g.perks?.calm || 1) * (T.by === 'kick' ? M.kick * over : T.by === 'loss' ? M.loss : 1) * (T.bad ? C.bad * C.bad : 1);
+    const over = c.trap ? c.trap.over ** 4 : 1, odds = T.odds * R.risk * B.trouble * (g.perks?.calm || 1) * (T.by === 'kick' ? M.kick * over : T.by === 'loss' ? M.loss : 1) * (T.bad ? C.bad * C.bad : 1) * dose;
     if (r() > odds) continue; if (key === 'blow' || key === 'kick' && r() < slips(g, w)) return startBlow(g, w, key === 'blow' ? 1 : 0);
     const k = r() ** 1.5, days = Math.max(1, Math.round((T.days[0] + k * (T.days[1] - T.days[0])) * (1 - .25 * skill(g, 'boss')))), bill = cost(g, (T.cost[0] + k * (T.cost[1] - T.cost[0])) * C.bad * B.bill, w.i);
     w.wait += days; spend(g, w, bill);

@@ -8,6 +8,7 @@ import { hash } from '../rng.js';
 import { seismic } from '../section.js';
 import { U, up, down, col, rod, set, mat } from './kit.js';
 import { melt, scrap } from './fleet.js';
+import { reservoir, rockWall } from './field.js';
 
 const steelMat = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, vertexShader: 'attribute vec3 color,fx; varying vec3 vC,vF; varying float vR; void main(){ vC=color; vF=fx; vec4 p=modelViewMatrix*vec4(position,1.); vR=abs(normalize(normalMatrix*normal).z); gl_Position=projectionMatrix*p; }', fragmentShader: 'varying vec3 vC,vF; varying float vR; void main(){ gl_FragColor=vec4(vF.x>.5?vC:vC*(.45+.65*vR),1.); }' });
 const crackMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }), haloMat = new THREE.MeshBasicMaterial({ color: '#7fd4e6', transparent: true, opacity: .13, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -15,7 +16,7 @@ const sheetMat = (opacity, shine) => new THREE.ShaderMaterial({ transparent: tru
   vertexShader: 'attribute vec3 color; attribute float rim; varying vec3 vC,vP,vN; varying float vRim; void main(){ vC=color; vRim=rim; vP=position; vN=normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: `varying vec3 vC,vP,vN; varying float vRim; uniform float uNow,uA,uShine; uniform sampler2D uGrain; void main(){ vec3 V=normalize(cameraPosition-vP), n0=normalize(vN); float f=1.-abs(dot(V,n0)), n=texture2D(uGrain,vP.xz*.06+uNow*.006).r, edge=smoothstep(0.,1.,vRim), lit=.55+.45*abs(dot(n0,normalize(vec3(-.5,.7,-.3))));
     float depth=vP.y*4., line=1.-smoothstep(.0,1.4,abs(fract(depth)-.5)/max(fwidth(depth),1e-4)); vec3 c=vC*(.62+.5*n+.4*f)*lit; c+=vC*uShine*(.3+.9*smoothstep(.55,.8,n)+(1.-edge)*.9)+vec3(.9,1.,1.)*line*(.12+uShine*.12); gl_FragColor=vec4(c,uA*mix(.35+uShine*.6,1.,edge)*(.8+.35*f)); }` });
-const poolMat = sheetMat(.92, .5), layerMat = sheetMat(.5, 0), KEEP = [steelMat, crackMat, haloMat, poolMat, layerMat];   // shared, so never thrown away with a shape
+const poolMat = sheetMat(.92, .5), layerMat = sheetMat(.5, 0), KEEP = [steelMat, crackMat, haloMat, layerMat];   // shared, so never thrown away with a shape
 
 export function makeUnder(g, group) {
   const w = g.world, ground = i => up(w.height[i]);
@@ -24,8 +25,6 @@ export function makeUnder(g, group) {
     for (const i of cells) { pos.push(X(i), y(i), Y(i)); t.set(c(i)).convertLinearToSRGB(); cl.push(t.r, t.g, t.b); rim.push([i + 1, i - 1, i + N, i - N].every(j => id.has(j)) ? 1 : 0); if (X(i) < N - 1 && [i + 1, i + N, i + N + 1].every(j => id.has(j))) ix.push(id.get(i), id.get(i + N), id.get(i + 1), id.get(i + 1), id.get(i + N), id.get(i + N + 1)); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); geo.setAttribute('rim', new THREE.Float32BufferAttribute(rim, 1)); geo.setIndex(ix); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, skin); m.renderOrder = 1; return m;
   }
-  // The part of a field a well has proved, drawn as a sheet at the top of the oil or gas.
-  const pool = (f, i0) => sheet(i => Math.hypot(X(i) - X(i0), Y(i) - Y(i0)) < 9 && payAt(w, f.k, i) > 0 && w.trapAt[f.k][i] === f.trap, i => -down(w.tops[f.k][i]) + .05, () => f.fluid === 'gas' ? '#ffc23d' : '#35b063', poolMat);
   const horizon = (s, k) => sheet(i => covers(s, i), i => -down(seenTop(w, k, i, SURVEY_SIGMA)), i => bright(w, k, i) > .42 ? '#fff0a8' : LAYERS[k].rock === 'limestone' ? '#5b9bd0' : '#e8c468', layerMat);
 
   function bore(o) {
@@ -41,7 +40,7 @@ export function makeUnder(g, group) {
       for (let k = 0; k < o.comp.stages; k++) { const d = (k + .5) / o.comp.stages * side, x0 = x + Math.cos(a) * d, z0 = z + Math.sin(a) * d, P = (e, f) => p.push(x0 - Math.sin(a) * e, y + f, z0 + Math.cos(a) * e); for (let q = 0; q < 11; q++) { const A = q * .571 + hash(k, q, 5) * .5; let u = 0, v = 0, wide = .05; for (let s = 0; s < 3; s++) { const l = .22 + hash(k * 9 + s, q, 6) * .2, B = A + (hash(k * 7 + s, q, 7) - .5) * 1.1, u2 = u + Math.cos(B) * l, v2 = v + Math.sin(B) * l * .85, nx = -Math.sin(B) * wide, ny = Math.cos(B) * wide; P(u + nx, v + ny); P(u - nx, v - ny); P(u2, v2); for (const m of [s, s, s + 1]) { t.copy(hot).lerp(cool, m / 3); c.push(t.r, t.g, t.b); } u = u2; v = v2; wide *= .7; } } }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); const m = new THREE.Mesh(geo, crackMat); m.renderOrder = 3; all.add(m);
     }
-    for (const f of o.found) if (f.pay > 0 && f.fluid !== 'tight') all.add(pool(f, o.i)); return all;
+    return all;
   }
   // A seismic line stood on edge under the land it was shot across. Strong echoes are solid, quiet rock is see-through.
   function curtain(s) {
@@ -58,5 +57,5 @@ export function makeUnder(g, group) {
     const y = Math.max(0, ground(i)), c = at(x + (wide ? sx : -sx) * HALF, z + (wide ? -sz : sz) * HALF); frame.position.set(x, y, z); return [1, 2, 3].map(d => ({ key: 'km' + d, i: c, y: y - Math.max(0, ground(c)) - down(d * 1000) + .1, text: `${d} km down`, cls: 'seep', deep: true }));
   }
   const drop = o => o.traverse(m => { m.geometry?.dispose(); if (m.userData.own) m.userData.own.forEach(t => t.dispose()); else if (m.material && !KEEP.includes(m.material)) m.material.dispose(); });
-  return { bore, curtain, horizon, marks, drop };
+  return { bore, field: o => reservoir(g, o), wall: i => rockWall(g, i), curtain, horizon, marks, drop };
 }

@@ -4,7 +4,7 @@ import { X, Y, BIOMES } from './geology.js';
 import { BUILDINGS, CELL } from './data.js';
 import { clamp } from './rng.js';
 import { pay, earn, tell, date } from './money.js';
-import { bid, room } from './trade.js';
+import { left, worth } from './trade.js';
 
 const SUN = { plains: .21, desert: .3, arctic: .12, coast: .19 }, GUST = { plains: .03, desert: 0, arctic: .06, coast: .07 };
 const mix = (w, i, T) => BIOMES.reduce((a, b, k) => a + T[b] * w.share[k][i], 0);
@@ -24,7 +24,7 @@ const FARM = ['wind', 'seawind', 'solar'];
 // Sells power to the nearest city that still needs it, then the next.
 function sellPower(g, i, q) {
   const F = g.flow, W = g.world, by = W.buyers.map((b, id) => ({ b, id, km: Math.hypot(X(b.i) - X(i), Y(b.i) - Y(i)) * CELL / 1000 })).filter(o => o.b.takes.power).sort((a, b) => a.km - b.km); let sum = 0, sold = 0, first = null;
-  for (const { b, id, km } of by) { if (q < .01) break; const got = F.bought[id] ||= {}, keep = 1 - Math.min(.5, km * LOSS), s = Math.min(q * keep, Math.max(0, room(g, b, 'power') - (got.power || 0))); if (s <= 0) continue; got.power = (got.power || 0) + s; q -= s / keep; sold += s; sum += s * bid(g, b, 'power'); first ||= b.name; }
+  for (const { b, id, km } of by) { if (q < .01) break; const got = F.bought[id] ||= {}, keep = 1 - Math.min(.5, km * LOSS), s = Math.min(q * keep, Math.max(0, left(g, id, 'power', got.power || 0))); if (s <= 0) continue; sum += worth(g, id, 'power', s, got.power || 0); got.power = (got.power || 0) + s; q -= s / keep; sold += s; first ||= b.name; }
   F.sold.power = (F.sold.power || 0) + sold; return { sum, sold, to: first, spare: q };
 }
 export function day(g, r) {

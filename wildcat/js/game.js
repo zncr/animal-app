@@ -6,7 +6,7 @@ import { rng } from './rng.js';
 import { covers, proved } from './survey.js';
 import { startWell, drillDay, canDrill, guess, complete as completeWell, fmt } from './drill.js';
 import { flowDay, accepts, gives, end, order, route, pipeCost, pipeLimit, pressures, endName, nearest } from './flow.js';
-import { newMarket, marketDay, pay, earn, cost, tell, year, credit, date, can, arrives } from './money.js';
+import { newMarket, marketDay, pay, earn, cost, tell, year, credit, date, can, arrives, stopped } from './money.js';
 import { bid } from './trade.js';
 import { cheaper } from './clean.js';
 import { SYSTEMS } from './systems.js';
@@ -73,7 +73,7 @@ export function canBuild(g, key, i) {
   if (B.onOld) { const w = g.wells.find(w => w.i === i && w.owner === 1); if (!w || w.state !== 'plugged' || !w.comp) return 'Choose one of your old wells that has produced and been plugged'; if (g.nodes.some(n => n.i === i && n.key === key)) return 'This well already stores carbon'; return null; }
   if (B.apart && g.nodes.some(n => n.key === key && Math.hypot(X(n.i) - X(i), Y(n.i) - Y(i)) < B.apart)) return 'Too close to your other farm. They need room between them';
   if (B.atSea) { const z = g.world.height[i]; return z >= 0 ? 'This has to stand in the sea' : z < -B.atSea ? `Too deep here. The limit is ${B.atSea} m` : !mine(g, i) ? 'You need the lease here' : busy(g, i) ? 'Something is already built here' : null; }
-  if (busy(g, i)) return 'Something is already built here'; if (!mine(g, i) && !['pump', 'comp'].includes(key) && !B.anywhere) return 'You need the lease here';
+  if (B.one && g.nodes.some(n => n.key === key)) return 'You already have one. Tap it to add units'; if (busy(g, i)) return 'Something is already built here'; if (!mine(g, i) && !['pump', 'comp'].includes(key) && !B.anywhere) return 'You need the lease here';
   if (g.world.height[i] < 0 && key !== 'sep' && key !== 'pump' && key !== 'comp') return 'This has to be on land';
   if (B.onOre) { const o = g.world.oreAt[i]; if (o < 0 || !proved(g)[o]) return 'Prove an ore body with a core hole first'; if (g.nodes.some(n => n.ore === o)) return 'This ore body already has a mine'; }
   if (B.shore && !shore(g.world, i)) return 'This has to stand by the sea, on the side where the water is deep';
@@ -124,7 +124,7 @@ export function tick(g) {
   g.rnd = r.state();
 }
 function minesDay(g) {
-  for (const n of g.nodes) if (n.key === 'mine') {
+  for (const n of g.nodes) if (n.key === 'mine' && !stopped(g, 'n' + n.id)) {
     const o = g.world.ores[n.ore], O = ORES[o.kind], left = o.tonnes - (g.mined[o.id] || 0), t = Math.min(O.rate, left); if (t <= 0) continue;
     g.mined[o.id] = (g.mined[o.id] || 0) + t; const q = t * o.grade; pay(g, cost(g, t * O.cost, n.i), 'Mining');
     g.flow.sold[o.kind] = (g.flow.sold[o.kind] || 0) + q; g.flow.nodes['n' + n.id] = { dug: t, made: q, good: o.kind, left }; const b = nearest(g, n.i, o.kind); earn(g, q * bid(g, b, o.kind), GOODS[o.kind].name); pay(g, q * g.price[o.kind] * .04, 'Trucks');
@@ -142,8 +142,8 @@ export function nextStep(g) {
   if (my.some(w => w.state === 'drilling')) return 'The rig is turning. Trouble shows up here with what it costs and why.';
   const loose = flow.find(w => !linked('w' + w.id)); if (loose && !has('sep')) return 'Oil comes up mixed with gas and water. Build a separator near the well.';
   if (loose) return `Lay a pipe from ${loose.name} to the separator.`;
-  if (flow.length && !has('tank')) return 'Build a tank battery near the separator. Trucks can sell from it.';
-  const sep = g.nodes.find(n => n.key === 'sep' && !g.pipes.some(p => p.from === 'n' + n.id && p.kind === 'oil')); if (flow.length && sep) return 'Pipe the oil from the separator to the tank.';
+  if (flow.length && !has('tank') && !has('refine')) return 'Build a tank battery near the separator. Trucks can sell from it.';
+  const sep = g.nodes.find(n => n.key === 'sep' && !g.pipes.some(p => p.from === 'n' + n.id && p.kind === 'oil')); if (flow.length && sep) return `Pipe the oil from the separator to ${has('tank') ? 'the tank' : 'your refinery'}.`;
   const weak = flow.find(w => g.flow?.nodes['w' + w.id]?.note?.includes('pump jack')); if (weak) return `${weak.name} has lost its push. Put a pump jack on it.`;
   if (flow.length && g.nodes.some(n => n.key === 'tank' && g.flow?.nodes['n' + n.id]?.truck >= 890)) return 'Your trucks are full. A pipeline to a buyer would carry more and cost less.';
   return flow.length ? 'Scan for the next field, or try the other resources.' : 'That hole was dry. Scan more before you spend again.';

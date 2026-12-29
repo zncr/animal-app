@@ -125,7 +125,7 @@ function traps(w, k, r) {
     const closure = spill[crestAt] - crest; if (closure < 14 || cells.length < 9) continue;
     const id = w.traps.length, fill = r() < .32 ? 0 : r.in(.4, 1), type = r() < res.gas ? 'gas' : 'oil', contact = crest + closure * fill;
     const t = { id, layer: k, crestAt, crest, closure, fill, type, contact, perm: res.perm * Math.exp(r.in(-.8, .7)), poro: res.poro * r.in(.85, 1.15), he: type === 'gas' && r() < .4 ? r.in(.8, 4.2) : r.in(.02, .2), gor: r.in(.25, 1.1), over: r() < .25 ? r.in(1.12, 1.4) : 1, visc: k === RES[0] ? r.in(2, 7) : r.in(.6, 2), cells: 0, inPlace: 0 };
-    t.p0 = (crest + w.height[crestAt]) * .1 * t.over;   // bar: the weight of water down to that depth, sometimes more
+    t.p0 = (crest + Math.max(0, w.height[crestAt])) * .1 * t.over;   // bar: the weight of water down to that depth, counted from the sea's surface when the field is under it, sometimes more
     for (const i of cells) { map[i] = id; const m = payAt(w, k, i, t); if (m > 0) { t.cells++; t.inPlace += CELL * CELL * m * t.poro * .7 * (type === 'oil' ? 6.29 / 1.25 : 35.3 / 1000 * t.p0 * .95); } }
     w.traps.push(t);
   }

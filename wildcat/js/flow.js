@@ -17,18 +17,20 @@ export const head = (density, dz) => density * G * dz / 1e5;           // bar ne
 export function pathLength(w, path) { let l = 0; for (let k = 1; k < path.length; k++) l += Math.hypot((X(path[k]) - X(path[k - 1])) * CELL, (Y(path[k]) - Y(path[k - 1])) * CELL, w.height[path[k]] - w.height[path[k - 1]]); return l; }
 // The most a pipe can carry when fed at pIn and needing pOut at the far end. Every point on the way must keep
 // some pressure, so a hill in the middle can stop the flow even when the end is lower than the start.
+// Metres a second. Faster than this, pipes wear away and shake, so nobody runs them harder however strong the pump.
+export const FAST = { liquid: 3, gas: 20 };
 export function pipeLimit(w, path, kind, size, pIn, pOut) {
   const d = PIPES[size].d, z0 = w.height[path[0]]; let l = 0, best = Infinity, stop = -1;
   if (kind === 'gas') {
     const miles = Math.max(.05, pathLength(w, path) / 1609), a = (pIn + 1) * 14.5, b = (pOut + 1) * 14.5;
-    return a <= b ? { cap: 0, stop: path.length - 1 } : { cap: .877 * Math.sqrt((a * a - b * b) / miles) * Math.pow(d * 39.37, 2.667), stop: -1 };
+    return a <= b ? { cap: 0, stop: path.length - 1 } : { cap: Math.min(.877 * Math.sqrt((a * a - b * b) / miles) * Math.pow(d * 39.37, 2.667), FAST.gas * Math.PI * d * d / 4 * (pIn + pOut) / 2 * 86400 * 35.3 / 1000), stop: -1 };
   }
   const rho = FLUIDS[kind].density, area = Math.PI * d * d / 4;
   for (let k = 1; k < path.length; k++) {
     l += Math.hypot((X(path[k]) - X(path[k - 1])) * CELL, (Y(path[k]) - Y(path[k - 1])) * CELL);
     const spare = pIn - head(rho, w.height[path[k]] - z0) - (k === path.length - 1 ? pOut : 0);
     if (spare <= 0) return { cap: 0, stop: k };
-    const v = Math.sqrt(spare * 1e5 / (.028 * l / d * rho / 2)), q = v * area * DAY / BBL;
+    const v = Math.min(FAST.liquid, Math.sqrt(spare * 1e5 / (.028 * l / d * rho / 2))), q = v * area * DAY / BBL;
     if (q < best) { best = q; stop = k; }
   }
   return { cap: best, stop: -1, tight: stop };
@@ -90,7 +92,7 @@ export function potential(g, w, back = 3) {
     const a = P * 14.5, b = back * 1.15 * 14.5, q = a > b ? t.perm * pay * boost * (a * a - b * b) / 123000 * .16 : 0;
     return { oil: q * .004, gas: q, water: q * .004 * (1 + 8 * x) + (q ? extra(c) : 0), he: q * t.he / 100, p: Math.max(0, P * .8), note: q < 100 ? 'The field has lost its pressure' : null };
   }
-  const J = .1027 * t.perm * pay * boost / (t.visc * 12), cut = clamp(.03 + .9 * Math.pow(x, 1.4) + .25 * (1 - Math.min(1, col.pay / 16)), 0, .96), own = P - head(860 + 190 * cut, deep);
+  const J = .1027 * t.perm * pay * boost / (t.visc * 12), cut = clamp(.03 + .9 * Math.pow(x, 1.4) + .25 * (1 - Math.min(1, col.pay / 16)), 0, .96), own = P - head(860 + 190 * cut, deep + Math.max(0, -W.height[w.i]));
   const free = J * Math.max(0, own - back), q = lift ? Math.max(free, Math.min(lift, J * Math.max(0, P * .7 - back * .3))) : free;
   return { oil: q * (1 - cut), gas: q * (1 - cut) * t.gor, water: q * cut + (q > 0 ? extra(c) : 0), he: 0, p: lift ? Math.max(own, 30) : Math.max(0, own), note: q < 5 ? 'Not enough pressure to reach the surface. It needs a pump jack' : lift && q >= lift * .98 ? 'The pump is at its limit' : null };
 }

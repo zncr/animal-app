@@ -14,6 +14,7 @@ import { has } from './influence.js';
 import { cheaper } from './clean.js';
 import { buildDays, pipeDays } from './engineer.js';
 import { meaning } from './helper.js';
+import { dryMoney, rules } from './rescue.js';
 import { SYSTEMS, CALM } from './systems.js';
 import { whyNotLease } from './auctions.js';
 
@@ -67,7 +68,7 @@ export function drill(g, plan) {
 }
 export const complete = (g, id, k, how, stages) => completeWell(g, g.wells.find(w => w.id === id), k, how, stages);
 export const plugCost = g => cost(g, 85e3);
-export function plug(g, id) { const w = g.wells.find(w => w.id === id); if (plugCost(g) > g.cash) return 'Not enough cash'; pay(g, plugCost(g), 'Drilling'); w.state = 'plugged'; w.open = false; g.nodes = g.nodes.filter(n => n.on !== id); g.pipes = g.pipes.filter(p => p.from !== 'w' + id); return null; }
+export function plug(g, id) { const w = g.wells.find(w => w.id === id); if (plugCost(g) > g.cash) return 'Not enough cash'; pay(g, plugCost(g), 'Drilling'); dryMoney(g, w); w.state = 'plugged'; w.open = false; g.nodes = g.nodes.filter(n => n.on !== id); g.pipes = g.pipes.filter(p => p.from !== 'w' + id); return null; }
 export const busy = (g, i) => g.wells.some(w => w.i === i) || g.nodes.some(n => n.i === i) || g.world.buyers.some(b => b.i === i);
 
 // ---- Building ----
@@ -127,8 +128,8 @@ export function tick(g) {
   const held = g.owner.filter(o => o === 1).length; if (held) pay(g, held * cost(g, LEASE.rent), 'Land');
   if (g.debt > 0) pay(g, g.debt * .09 / 365, 'Interest'); let km = 0; for (const p of g.pipes) km += p.km; if (km) pay(g, km * cost(g, 6), 'Running costs');
   g.low = g.cash < 0 ? g.low + 1 : 0;
-  if (g.low === 1) tell(g, 'bad', 'You are overdrawn', 'Get back above zero within 45 days, by borrowing or selling, or the bank closes the company.');
-  if (g.low > 45) { g.over = true; tell(g, 'bad', 'The bank has closed the company', `${g.name} lasted ${fmt(g.day)} days.`); }
+  if (g.low === 1) tell(g, 'bad', 'You are overdrawn', `Get back above zero within ${rules(g).days} days, by borrowing or selling, or the bank closes the company.`);
+  if (g.low > rules(g).days) { g.over = true; tell(g, 'bad', 'The bank has closed the company', `${g.name} lasted ${fmt(g.day)} days.`); }
   g.rnd = r.state();
 }
 function minesDay(g) {

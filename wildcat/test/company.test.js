@@ -14,7 +14,7 @@ test('a good well pays back within a year and then declines', () => {
   const { g } = site(3), cost = g.wells[0].spent + 3.5e5, start = g.cash; let first = 0, paid = null; for (let d = 0; d < 365 * 5; d++) { G.tick(g); if (d === 30) first = g.flow.sold.oil; if (paid === null && g.cash - start > cost) paid = d; }
   assert.ok(paid > 40 && paid < 365, `paid back on day ${paid}`); assert.ok((g.flow.sold.oil || 0) < first * .8, `${first} then ${g.flow.sold.oil}`);
 });
-test('dry holes and no income end in the bank closing you', () => { const g = G.newGame({ seed: 2 }); g.cash = 1000; G.lease(g, 0); g.owner[0] = 1; g.cash = -10; for (let d = 0; d < 60; d++) G.tick(g); assert.ok(g.over); const day = g.day; G.tick(g); assert.equal(g.day, day); });
+test('dry holes and no income end in the bank closing you', () => { const g = G.newGame({ seed: 2 }); g.cash = 1000; G.lease(g, 0); g.owner[0] = 1; g.cash = -10; for (let d = 0; d < 65; d++) G.tick(g); assert.ok(g.over); const day = g.day; G.tick(g); assert.equal(g.day, day); });
 test('a saved game carries on exactly as the first would have', () => { const { g } = site(), h = G.load(G.save(g)); for (let d = 0; d < 200; d++) { G.tick(g); G.tick(h); } assert.equal(G.save(g), G.save(h)); });
 test('fracked shale starts strong and falls fast; unfracked shale gives nothing', () => {
   const g = G.newGame({ seed: 5 }); g.cash = 1e9; const i = 48 * 96 + 48; G.lease(g, blockOf(i)); assert.equal(G.drill(g, { i, k: TIGHT, rig: 'top', mud: 'mid', casing: 'full', side: 2000, dir: 0 }), null); let n = 0; while (g.wells[0].state === 'drilling' && n++ < 400) G.tick(g);

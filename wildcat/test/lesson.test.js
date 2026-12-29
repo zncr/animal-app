@@ -1,0 +1,11 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import * as G from '../js/game.js'; import * as S from '../js/selling.js'; import { payAt } from '../js/geology.js'; import { prospect, sight } from '../js/survey.js'; import { site } from './site.js';
+// A company with a working well and a tank that trucks can reach.
+const tank = () => { const { g } = site(); if (!g.nodes.some(n => n.key === 'tank')) return null; g.ask = null; return g; };
+test('selling stops and starts, and oil waits in the tank meanwhile', () => { const g = tank(); if (!g) return; const n = S.tanks(g)[0]; n.stock = 100; g.sell.on = false; assert.ok(S.holding(g)); const c = n.stock; G.tick(g); assert.ok(n.stock >= c); g.sell.on = true; assert.ok(!S.holding(g)); });
+test('a lowest price holds oil back only while the market is under it', () => { const g = G.newGame({ seed: 3 }); g.sell.floor = 60; g.price.oil = 50; assert.ok(S.holding(g)); g.price.oil = 61; assert.ok(!S.holding(g)); });
+test('a buyer at the gate pays for what is in the tank, once', () => { const g = G.newGame({ seed: 3 }); g.nodes.push({ id: 900, key: 'tank', i: 5000, stock: 2000 }); S.call(g, 800, 1); const c = g.cash, p = g.sell.caller.price; assert.equal(S.accept(g), null); assert.ok(Math.abs(g.cash - c - 800 * p) < 1); assert.equal(Math.round(S.stored(g)), 1200); assert.ok(S.accept(g)); });
+test('the odds shown are honest: places marked likely really hold oil about that often', () => {
+  const rows = {}; for (const seed of [1, 2, 3, 4, 5]) for (const key of ['s2d', 's3d']) { const g = G.newGame({ seed }); g.cash = 1e12; for (let k = 0; k < 14; k++) { const i = (20 + (k * 53) % 150) * 192 + 20 + (k * 37) % 150; if (g.world.height[i] > 0) G.survey(g, key, i, 'x'); } for (const s of g.surveys) s.ends = 0;
+    for (let i = 0; i < 36864; i += 9) if (g.world.height[i] > 0 && sight(g, i).by === key) for (const o of prospect(g, i)) if (!o.tight) { const r = rows[Math.min(3, Math.floor(o.chance * 4))] ||= [0, 0, 0]; r[0]++; r[1] += o.chance; r[2] += payAt(g.world, o.k, i) > 4; } }
+  for (const [b, [n, c, h]] of Object.entries(rows)) if (n > 200) assert.ok(Math.abs(c / n - h / n) < .14, `${b}: ${(c / n).toFixed(2)} shown, ${(h / n).toFixed(2)} real, of ${n}`);
+});

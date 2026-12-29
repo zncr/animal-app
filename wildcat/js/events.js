@@ -70,7 +70,7 @@ export const rushCost = (g, e) => cost(g, 6e3 * Math.max(1, e.ends - g.day) * Ma
 export function rush(g, id) { const e = g.effects.find(e => e.id === id && e.kind === 'shut'); if (!e) return 'It is already running again'; if (e.rushed) return 'They are already working day and night'; const c = rushCost(g, e); if (c > g.cash) return 'Not enough cash'; pay(g, c, 'Upkeep'); e.rushed = true; e.ends = g.day + Math.max(1, Math.ceil((e.ends - g.day) / 2)); return null; }
 export const askCost = (g, a) => a.bill ? cost(g, a.bill, g.ask?.target.i ?? null) : 0;
 export function answer(g, k) {
-  if (!g.ask) return 'That has been settled'; const E = EVENTS[g.ask.ev], a = E.ask[k], t = g.ask.target; if (!a) return 'Choose one of the answers'; const c = askCost(g, a); if (c > g.cash) return 'Not enough cash';
+  if (!g.ask) return 'That has been settled'; const E = EVENTS[g.ask.ev], a = E.ask[k], t = g.ask.target; if (!a) return 'Choose one of the answers'; const c = askCost(g, a); if (c && c > g.cash) return 'Not enough cash';
   if (c) pay(g, c, 'Politics'); const won = a.chance == null || g.r() < a.chance; g.rnd = g.r.state(); there(g, t);   // saved at once, so that loading does not change the luck
   if (!won && a.or.shut && t.ids?.length) { const place = t.place; t.ids = assets(g, 'site').filter(o => biome(g.world, o.i) === place).map(o => o.id); }
   const { out, bill } = carry(g, g.r, E, won ? a.do : a.or, t, 1, false); g.rnd = g.r.state(); const text = [won ? a.say : a.orSay, ...out].join(' ');

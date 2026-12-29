@@ -21,7 +21,7 @@ export default {
   },
   dialog(g) {
     if (!g.ask) return null; const E = EVENTS[g.ask.ev], t = g.ask.target;
-    return `<h2>${E.name}</h2><p>${t.city != null ? `This is ${esc(t.name)}. ` : ''}${E.what}</p><div class="cards">${E.ask.map((a, k) => { const c = askCost(g, a); return `<button data-do="answer" data-v="${k}" ${c > g.cash ? 'disabled' : ''}><span>${a.label}</span><span>${c ? big(c) : ''}</span><small>${a.text}${a.chance != null ? ` About ${Math.round(a.chance * 10)} in 10 that it goes well.` : ''}</small></button>`; }).join('')}</div><p class="note" style="margin-top:12px">You have ${big(g.cash)}.</p>`;
+    return `<h2>${E.name}</h2><p>${t.city != null ? `This is ${esc(t.name)}. ` : ''}${E.what}</p><div class="cards">${E.ask.map((a, k) => { const c = askCost(g, a); return `<button data-do="answer" data-v="${k}" ${c && c > g.cash ? 'disabled' : ''}><span>${a.label}</span><span>${c ? big(c) : ''}</span><small>${a.text}${a.chance != null ? ` About ${Math.round(a.chance * 10)} in 10 that it goes well.` : ''}</small></button>`; }).join('')}</div><p class="note" style="margin-top:12px">You have ${big(g.cash)}.</p>`;
   },
   well: (g, w) => halted(g, 'w' + w.id), node: (g, n) => n.key === 'refine' ? halted(g, 'n' + n.id).replace(/<p class="warn">.*?<\/p>/, '') : halted(g, 'n' + n.id),
   DO: { upkeep: (g, v) => setUpkeep(g, v), prepare: (g, v) => prepare(g, +v), rush: (g, v) => rush(g, +v), answer: (g, v) => answer(g, +v) },

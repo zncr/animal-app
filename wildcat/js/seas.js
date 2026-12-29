@@ -1,8 +1,8 @@
 // The world beyond the map: countries that buy fuel, the ships that take it there, the giants who sell there too,
 // and the politics in between. State is in g.seas. An export port (a building) holds what waits to be shipped.
-import { GOODS } from './data.js';
+import { GOODS, WORLD_OIL } from './data.js';
 import { clamp } from './rng.js';
-import { pay, earn, tell, cost } from './money.js';
+import { pay, earn, tell, cost, curve } from './money.js';
 
 // km: sailing distance. want: price against the world price. spot: barrels a day the open market there can take.
 // via: narrow passages on the way. x, y: place on the small world map.
@@ -26,11 +26,11 @@ export const SHIPS = {
 };
 // The giants. size: world output in thousand barrels a day. fight: how readily they cut prices to push you out.
 export const GIANTS = [
-  { name: 'Continental Petroleum', size: 3900, fight: .8, home: 'halvern', text: 'The largest of all. Answers newcomers with price wars.' },
-  { name: 'Qasira National', size: 3400, fight: .5, home: 'qasira', text: 'Owned by the state. Its taps move the world price.' },
-  { name: 'Karskneft', size: 2700, fight: .6, home: 'karsk', text: 'State owned, and as moody as its government.' },
-  { name: 'Royal Vesland Oil', size: 2100, fight: .35, home: 'vesland', text: 'Careful and well connected.' },
-  { name: 'Ondara Star', size: 1500, fight: .55, home: 'ondara', text: 'Young, and growing faster than the rest.' },
+  { name: 'Continental Petroleum', size: 3000, fight: .8, home: 'halvern', text: 'The largest with private owners. Answers newcomers with price wars.' },
+  { name: 'Qasira National', size: 9600, fight: .5, home: 'qasira', text: 'The largest of all, and owned by the state. Its taps move the world price.' },
+  { name: 'Karskneft', size: 3900, fight: .6, home: 'karsk', text: 'State owned, and as moody as its government.' },
+  { name: 'Royal Vesland Oil', size: 1800, fight: .35, home: 'vesland', text: 'Careful and well connected.' },
+  { name: 'Ondara Star', size: 2600, fight: .55, home: 'ondara', text: 'Young, and growing faster than the rest.' },
 ];
 export const CARGO = ['oil', 'petrol', 'diesel'].filter(k => GOODS[k]);
 export const STORE = 500e3;   // barrels of each fuel a port can hold
@@ -89,7 +89,7 @@ export function day(g, r) {
   for (const o of S.orders) if (g.day % 3 === 0 && stock(g, o.good) >= SHIPS[o.ship].hold && S.land[o.to].ban <= g.day && trip(g, o.to, o.ship, o.good, SHIPS[o.ship].hold, o.pace).profit > 0) send(g, o.to, o.ship, o.good, Infinity, o.pace);
   // A giant that sees you take a real share of a market cuts its price there until you ease off.
   if (g.day % 30 === 0) for (const [k, s] of Object.entries(S.land)) { const part = s.yours / (COUNTRIES[k].spot * grown(g, COUNTRIES[k]) * 100); s.part = part; if (part > .12 && !(s.fight > g.day)) { const n = GIANTS.findIndex(o => r() < o.fight * part * 2 * ({ gentle: .4, brutal: 1.8 }[g.harsh] || 1)); if (n >= 0) { s.fight = g.day + 300; for (const q of CARGO) s.move[q] -= .16; tell(g, 'bad', `${GIANTS[n].name} starts a price war in ${COUNTRIES[k].name}`, `You had taken about ${Math.round(part * 100)}% of the open market there. It is selling at a loss to drive you out. Sell elsewhere for a while and prices will recover.`); } } }
-  if (g.day % 365 === 0) S.giants.forEach((o, n) => { o.size *= clamp(1 + (n === 4 ? .035 : .008) + r.norm() * .05, .8, 1.25); });
+  if (g.day % 365 === 0) S.giants.forEach((o, n) => { o.size *= clamp(1 + (n === 4 ? .012 : 0) + r.norm() * .04, .8, 1.25); });
 }
 function arrive(g, r, v) {
   const c = COUNTRIES[v.to], s = g.seas.land[v.to], name = GOODS[v.good].name.toLowerCase(), amount = `${Math.round(v.q).toLocaleString('en-GB')} barrels of ${name}`;
@@ -104,4 +104,4 @@ export function place(g, v) {
   return { at: out < p ? 'load' : togo <= p ? 'unload' : 'sea', f, km, days: togo, text: out < p ? 'Loading in port' : togo <= p ? 'Pumping its cargo ashore' : 'At sea' };
 }
 // World output of everyone, largest first. Yours is what you have sold in the last 90 days.
-export function league(g) { const mine = Object.entries(g.flow?.sold || {}).filter(([k]) => ['oil', 'petrol', 'diesel'].includes(k)).reduce((a, [, v]) => a + v, 0) / 1000; return [...GIANTS.map((o, n) => ({ name: o.name, size: g.seas.giants[n].size * clamp((g.year - 1890) / 90, .03, 1.1), text: o.text })), { name: g.name, size: mine, you: true }].sort((a, b) => b.size - a.size); }
+export function league(g) { const mine = Object.entries(g.flow?.sold || {}).filter(([k]) => ['oil', 'petrol', 'diesel'].includes(k)).reduce((a, [, v]) => a + v, 0) / 1000; return [...GIANTS.map((o, n) => ({ name: o.name, size: g.seas.giants[n].size * curve(WORLD_OIL, g.year) / 103, text: o.text })), { name: g.name, size: mine, you: true }].sort((a, b) => b.size - a.size); }

@@ -54,8 +54,8 @@ function pays(seed, pick, plan) {
   const near = [...Array(N * N).keys()].filter(c => far(c, i) < 9 && !G.canBuild(g, 'sep', c)).sort((a, b) => far(a, i) - far(b, i)); G.build(g, 'sep', near[0]); G.build(g, 'tank', near[3]); const [S, T] = g.nodes.filter(n => n.key !== 'office').map(n => 'n' + n.id); assert.equal(G.pipe(g, 'w' + o.id, S, 'raw', 'p6', 0), null); g.pipes.push({ id: g.next++, from: S, to: T, kind: 'oil', size: 'p3', path: [near[0], near[0]], km: .1 });
   g.owner.fill(4); g.owner[blockOf(i)] = 1; const c0 = g.cash; for (let d = 1; d <= 900; d++) { for (const k in g.drift) g.drift[k] = 0; g.effects = []; g.ask = null; g.lastBad = g.asked = 1e9; G.tick(g); if (g.cash - c0 > o.spent) return d; } return Infinity;
 }
-test('a well-planned shale well pays back in 8 to 18 months, a poor one never', () => {
-  const good = (g, w) => { testRock(g, w, TIGHT); return preset(g, w, TIGHT); }, d = [2, 4, 5].map(s => pays(s, .1, good)); assert.ok(d.every(d => d > 190 && d < 560), d.join());
+test('a well-planned shale well pays back within two years, the landowner paid,, a poor one never', () => {
+  const good = (g, w) => { testRock(g, w, TIGHT); return preset(g, w, TIGHT); }, d = [2, 4, 5].map(s => pays(s, .1, good)); assert.ok(d.every(d => d > 190 && d < 730), d.join());
   assert.equal(pays(4, .1, (g, w) => ({ ...preset(g, w, TIGHT), press: know(g, w, TIGHT).crack.lo * .9 })), Infinity); assert.equal(pays(5, .97, good), Infinity);
 });
 

@@ -36,10 +36,31 @@ export function curve(T, y) { if (y <= T[0][0]) return T[0][1]; for (let k = 1; 
 // Oil the world burns, in millions of barrels a day. Hard times pull it under its usual growth.
 export const worldDemand = g => curve(WORLD_OIL, g.year + g.day % 365 / 365) * (g.market?.demand ?? 1);
 const small = g => Math.pow(103 / curve(WORLD_OIL, g.year), .12);   // the same oil counts for more in a smaller world
+// How far the oil price really stood above or below its usual level, as a power of e. Used in the game that starts in 1900.
+// From yearly prices for American crude, and for Arab crude in the 1970s, set against LEVEL.
+export const HISTORY = [[1900, 0], [1910, -.45], [1915, -.5], [1920, .7], [1923, -.15], [1926, .1], [1929, -.25], [1931, -.93], [1934, -.5], [1940, -.55], [1946, -.35], [1949, .05], [1960, -.2], [1972, -.75], [1973.8, -.5], [1974.2, .2], [1978.8, .05], [1980.2, .75], [1984, .2], [1985.9, .05], [1986.4, -.6], [1990.5, -.3], [1990.8, .1], [1991.3, -.35], [1997, -.6], [1998.9, -1.15], [2000.5, -.4], [2004, -.15], [2008.4, .85], [2009.1, -.2], [2011, .6], [2014.5, .55], [2016.1, -.5], [2018.7, 0], [2020, -.05], [2020.3, -1.1], [2021, -.1], [2022.4, .5], [2025, 0]];
+export const TIMES = [
+  [1901, 'A gusher in Texas', 'A single well is throwing out more oil than all the others in the country. Oil will be cheap for years.'],
+  [1914, 'War in Europe', 'Ships, trucks and aeroplanes all need oil now. Buyers expect prices to climb before it ends.'],
+  [1920, 'Everyone is afraid of running out', 'Cars are selling fast and experts say the wells are nearly empty. The price of oil has shot up.'],
+  [1930, 'Hard times, and too much oil', 'Factories are closing while a giant new field pours out oil. Expect very low prices for a few years. Keep some cash back.'],
+  [1950, 'The age of the car', 'Highways and suburbs are spreading. Demand grows each year and prices are steady.'],
+  [1973.8, 'The great oil embargo', 'Big producers have stopped selling to some countries. The price is jumping within weeks.'],
+  [1979, 'A revolution shuts the taps', 'One of the largest producers has almost stopped. Prices are climbing to heights nobody has seen.'],
+  [1986, 'The price has crashed', 'The largest producers got tired of holding back and opened the taps. Many companies will not live through this.'],
+  [1998, 'Far too much oil', 'Asia is buying less just as producers pump more. Oil has not been this cheap in decades.'],
+  [2007, 'Oil heads for a record', 'Fast-growing countries want more than the world can easily pump.'],
+  [2008.7, 'The banks are falling', 'Factories slow down everywhere, and the oil price is dropping fast.'],
+  [2014.7, 'Shale oil floods the market', 'Fracked wells have added millions of barrels a day. The price is sliding.'],
+  [2020.2, 'The world stays at home', 'A sickness has stopped cars and planes almost everywhere. Oil has never lost its buyers this quickly. It should come back.'],
+  [2022.1, 'War and sanctions', 'A large producer is being cut off by its buyers. Prices are high and nervous.'],
+];
+const clock = g => 1900 + g.day / 365.25, REAL = .8;   // a little softer than it was
 export function movers(g, k) {
   const m = g.market, out = []; if (!m) return out; const add = (name, by) => { if (Math.abs(by) > .004) out.push({ name, by }); };
   if (m.finds[k]) add('Recent finds', m.finds[k]);
   if (m.out[k] > 0) add('Wells on this map', -.07 * small(g) * Math.log2(1 + m.out[k] / (k === 'oil' ? 4000 : 40000)));
+  if (g.era === 'wild') { const h = curve(HISTORY, clock(g)) * REAL; if (k === 'oil') add('The times we live in', h); else if (k === 'gas') add('The times we live in', h * .35); }
   add('World demand', (CYCLE[k] || 0) * Math.log(m.demand));
   // An event's push fades over its last third.
   for (const e of g.effects || []) if (e.kind === 'price' && e.good === k) add(e.name, e.by * clamp((e.ends - g.day) / Math.max(1, (e.ends - e.from) / 3), 0, 1));
@@ -60,6 +81,7 @@ export function foundOil(g, { barrels, type = 'oil', who = 1, i = null }) {
 }
 const big = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' billion' : n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' million' : Math.round(n / 1e3) + ' thousand';
 export function marketDay(g, r) {
+  if (g.era === 'wild') { const t = clock(g), now = TIMES.find(o => o[0] <= t && o[0] > t - 1 / 365.25); if (now) tell(g, 'info', now[1], now[2]); }
   for (const k in GOODS) { const s = GOODS[k].swing; g.drift[k] = clamp(g.drift[k] * (1 - .0035) + r.norm() * s / 19, -1.1, 1.1); }
   const m = g.market; for (const k in m.finds) m.finds[k] *= .9972;
   m.demand += (1 + active(g, 'slump').reduce((a, e) => a + e.by, 0) - m.demand) / 60;

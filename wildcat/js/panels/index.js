@@ -22,5 +22,6 @@ import guide from './guide.js';
 import physics from './physics.js';
 import wells2 from './wells2.js';
 import influence from './influence.js';
+import rescue from './rescue.js';
 import world from './world.js';
-export const PANELS = [selling, guide, wells2, physics, cities, events, auctions, companies, reserves, research, people, world, clean, extras, frack, influence];
+export const PANELS = [rescue, selling, guide, wells2, physics, cities, events, auctions, companies, reserves, research, people, world, clean, extras, frack, influence];

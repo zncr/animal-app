@@ -14,4 +14,5 @@ import companies from './companies.js';
 import reserves from './reserves.js';
 import research from './research.js';
 import people from './people.js';
-export const PANELS = [cities, events, auctions, companies, reserves, research, people];
+import world from './world.js';
+export const PANELS = [cities, events, auctions, companies, reserves, research, people, world];

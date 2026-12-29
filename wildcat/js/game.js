@@ -1,7 +1,7 @@
 // The company: everything the player can do, and what happens each day. No drawing and no page code here,
 // so it can all be tested in Node. Every action returns null when it worked, or a sentence saying why not.
 import { ERAS, SURVEYS, BUILDINGS, PIPES, ORES, GOODS, LEASE, NB, BLOCK, CELL } from './data.js';
-import { makeWorld, blockOf, X, Y, at, slopeAt } from './geology.js';
+import { makeWorld, blockOf, X, Y, at, inside, slopeAt } from './geology.js';
 import { rng } from './rng.js';
 import { covers, proved } from './survey.js';
 import { startWell, drillDay, canDrill, guess, complete as completeWell, fmt } from './drill.js';
@@ -64,12 +64,15 @@ export const busy = (g, i) => g.wells.some(w => w.i === i) || g.nodes.some(n => 
 
 // ---- Building ----
 export const buildCost = (g, key, i) => cost(g, BUILDINGS[key].cost * (1 + (i == null ? 0 : slopeAt(g.world, i) * 3)), i);
+// Close enough to deep water for ships. Lakes do not count.
+const shore = (w, i) => { for (let dx = -9; dx < 10; dx++) for (let dy = -9; dy < 10; dy++) { const x = X(i) + dx, y = Y(i) + dy; if (inside(x, y) && w.height[at(x, y)] < -50) return Math.min(...[-3, 0, 3].flatMap(a => [-3, 0, 3].map(b => inside(X(i) + a, Y(i) + b) ? w.height[at(X(i) + a, Y(i) + b)] : 99))) < 0; } return false; };
 export function canBuild(g, key, i) {
   const B = BUILDINGS[key]; if (!can(g, key, B)) return `This arrives in ${arrives(g, key, B)}`;
   if (B.onWell) { const w = g.wells.find(w => w.i === i && w.owner === 1 && w.state === 'flowing'); if (!w) return 'Choose one of your open wells'; if (g.nodes.some(n => n.on === w.id)) return 'This well already has a pump'; return null; }
   if (busy(g, i)) return 'Something is already built here'; if (!mine(g, i) && !['pump', 'comp'].includes(key) && !B.anywhere) return 'You need the lease here';
   if (g.world.height[i] < 0 && key !== 'sep' && key !== 'pump' && key !== 'comp') return 'This has to be on land';
   if (B.onOre) { const o = g.world.oreAt[i]; if (o < 0 || !proved(g)[o]) return 'Prove an ore body with a core hole first'; if (g.nodes.some(n => n.ore === o)) return 'This ore body already has a mine'; }
+  if (B.shore && !shore(g.world, i)) return 'This has to stand by the sea, on the side where the water is deep';
   if (slopeAt(g.world, i) > .45) return 'The ground is too steep'; return null;
 }
 export function build(g, key, i) {

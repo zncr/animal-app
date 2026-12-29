@@ -150,6 +150,7 @@ export const BUILDINGS = {
   helium: { name: 'Helium plant', from: 1920, cost: 5.5e6, run: 5200, takes: ['gas'], gives: ['gas'], out: 25, cap: 20000, makes: 'helium', text: 'Freezes gas until only the helium is left. Worth it if the gas holds more than about 0.5%.' },
   lith: { name: 'Lithium plant', from: 1975, cost: 9e6, run: 9000, takes: ['brine'], gives: ['water'], out: 4, cap: 30000, makes: 'lithium', text: 'Takes lithium out of brine from deep wells.' },
   geo: { name: 'Geothermal plant', from: 1960, cost: 7e6, run: 2600, takes: ['brine'], gives: ['water'], out: 4, cap: 40000, makes: 'power', text: 'Uses the heat of deep brine to make electricity.' },
+  port: { name: 'Export port', from: 1900, cost: 5.5e6, run: 4200, takes: ['oil', 'petrol', 'diesel'], gives: [], anywhere: true, shore: true, store: 500e3, text: 'Stores up to 500,000 barrels of each fuel for ships to take abroad. Must stand by the sea.' },
   mine: { name: 'Mine', from: 1900, cost: 6e6, run: 3000, onOre: true, text: 'Digs a proved ore body. Trucks take the product to the rail yard.' },
 };
 

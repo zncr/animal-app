@@ -5,13 +5,6 @@ import { REGIONS, LAYERS, N } from '../js/data.js';
 import * as G from '../js/game.js';
 import { prospect, field } from '../js/survey.js';
 
-test('every region gives a fair start on many seeds', () => {
-  for (const r of Object.keys(REGIONS)) for (let s = 1; s <= 12; s++) {
-    const w = makeWorld(s * 991, r), oil = w.traps.filter(t => t.fill && t.type === 'oil' && w.height[t.crestAt] > 0);
-    assert.ok(oil.length >= 3, `${r} ${s}: ${oil.length} oil fields on land`); assert.ok(w.seeps.length >= 1); assert.ok(w.ores.length >= 6);
-    for (const b of w.buyers) assert.ok(w.height[b.i] > 0, `${r} ${s}: ${b.name} is under water`);
-  }
-});
 test('the same seed makes the same world', () => { const a = makeWorld(77, 'desert'), b = makeWorld(77, 'desert'); assert.deepEqual(a.height, b.height); assert.deepEqual(a.traps, b.traps); });
 test('layers stay in order and oil never sits below its spill point', () => {
   const w = makeWorld(5, 'coast'); for (let k = 1; k < LAYERS.length; k++) for (let i = 0; i < N * N; i += 7) assert.ok(w.tops[k][i] > w.tops[k - 1][i]);

@@ -135,7 +135,7 @@ export function createView(canvas, labels, onPick) {
       if (m.userData.beam && g.flow?.nodes['w' + w.id]?.oil > 1) moving.push(t => m.userData.beam.rotation.z = Math.sin(t * 2.4 + w.id) * .3);
       if (own && w.depth > 5) keep(`b${w.id}-${Math.round(w.depth / 40)}-${Math.round(w.run / 60)}-${w.found.length}`, below, () => bore(w));
     }
-    for (const n of g.nodes) if (!n.on) { const m = keep('n' + n.id, stuff, () => place(MODELS[n.key](), n.i)); if (m.userData.flare) { const on = g.flow?.nodes['n' + n.id]?.burned > 1; m.userData.flare.visible = on; if (on) moving.push(t => m.userData.flare.scale.set(1 + Math.sin(t * 13) * .12, 1 + Math.sin(t * 9) * .22, 1)); } }
+    for (const n of g.nodes) if (!n.on) { const m = keep('n' + n.id, stuff, () => place((MODELS[n.key] || MODELS.sep)(), n.i)); if (m.userData.flare) { const on = g.flow?.nodes['n' + n.id]?.burned > 1; m.userData.flare.visible = on; if (on) moving.push(t => m.userData.flare.scale.set(1 + Math.sin(t * 13) * .12, 1 + Math.sin(t * 9) * .22, 1)); } }
     for (const p of g.pipes) { const f = g.flow?.pipes[p.id], bad = f && f.stop >= 0 && f.cap === 0; keep(`p${p.id}${bad ? 'x' : ''}`, stuff, () => tube(p.path, p.kind, p.size, bad ? f.stop : -1)); }
     for (const s of done(g, 's2d')) keep('s' + s.id, below, () => curtain(s)); for (const s of done(g, 's3d')) for (const k of RES) keep(`h${s.id}-${k}`, below, () => horizon(s, k));
     for (const s of done(g, 'walk')) for (const e of g.world.seeps) if (covers(s, e.i)) keep('seep' + e.i, stuff, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(.75, 20).rotateX(-Math.PI / 2), mat('#17120f', { roughness: .15, metalness: .4 })); m.position.set(X(e.i), ground(e.i) + .22, Y(e.i)); return m; });
@@ -177,7 +177,7 @@ export function createView(canvas, labels, onPick) {
   function repaint(draw) { const x = paint.getContext('2d'), s = 2048 / N; x.clearRect(0, 0, 2048, 2048); draw(x, s); drapeMat.map.needsUpdate = true; }
   function showGhost(o) {
     ghost.clear(); if (!o) return;
-    if (o.model) { const m = MODELS[o.model](); m.position.set(X(o.i), deck(o.i), Y(o.i)); m.traverse(c => { if (c.material) { c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = .65; } }); ghost.add(m); }
+    if (o.model) { const m = (MODELS[o.model] || MODELS.sep)(); m.position.set(X(o.i), deck(o.i), Y(o.i)); m.traverse(c => { if (c.material) { c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = .65; } }); ghost.add(m); }
     if (o.i != null) { const c = o.bad ? '#ff2d1a' : '#ffffff', p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 6, 6), new THREE.MeshBasicMaterial({ color: c })), r = new THREE.Mesh(new THREE.TorusGeometry(.8, .07, 6, 26).rotateX(Math.PI / 2), p.material); p.position.set(X(o.i), deck(o.i) + 3, Y(o.i)); p.visible = !o.flat; r.position.set(X(o.i), deck(o.i) + .3, Y(o.i)); ghost.add(p, r); }
     if (o.path) ghost.add(tube(o.path, o.kind, o.size, o.stop));
   }

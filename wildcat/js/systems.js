@@ -8,5 +8,6 @@ import * as rivals from './rivals.js';
 import * as auctions from './auctions.js';
 import * as shares from './shares.js';
 import * as waste from './waste.js';
+import * as seas from './seas.js';
 import * as events from './events.js';
-export const SYSTEMS = [people, research, cities, reserves, rivals, auctions, shares, waste, events];
+export const SYSTEMS = [people, research, cities, reserves, rivals, auctions, shares, waste, seas, events];

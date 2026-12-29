@@ -142,6 +142,9 @@ function pass(g, ord, hold, real) {
     } else if (id[0] === 'n') {
       const B = BUILDINGS[e.key], n = nodes[id] = { in: s }; if (real) pay(g, cost(g, B.run, e.i), 'Running costs'); if (B.onWell || B.onOre || B.still) continue;
       const total = e.key === 'sep' ? s.oil + s.water : (B.takes || []).reduce((a, k) => a + (s[k] || 0), 0), fit = B.cap && total > B.cap ? B.cap / total : 1; take[id] = fit;
+      if (B.store) {   // a port fills up until ships come
+        e.store ||= {}; let k = 1; for (const q of B.takes) if (s[q] > 0) { const got = Math.min(s[q], B.store - (e.store[q] || 0)); if (real) e.store[q] = (e.store[q] || 0) + got; k = Math.min(k, got / s[q]); } take[id] = k; continue;
+      }
       if (e.key === 'tank') {
         let have = (e.stock || 0) + s.oil; const p = out[id + 'oil']; let gone = 0;
         if (p) gone = have * send(id, 'oil', { oil: have });

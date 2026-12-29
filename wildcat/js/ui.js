@@ -9,6 +9,7 @@ import { potential, end, endName, gives } from './flow.js';
 import { cost, credit, can, arrives } from './money.js';
 import { bid, room } from './trade.js';
 import { esc, big, day, pct, press, dl, spark } from './kit.js';
+import { createSound } from './sound.js';
 import { PANELS } from './panels/index.js';
 import { drawBelow, drawProfile } from './section.js';
 
@@ -18,7 +19,7 @@ const ui = { tool: 'spot', at: null, sel: null, scan: 's2d', dir: 'x', layer: nu
 const pick = { era: 'modern', region: 'plains', harsh: 'fair' };
 const HARSH = { gentle: { name: 'Gentle', text: 'Small bumps and good news.' }, fair: { name: 'Fair warning', text: 'Signs first. Upkeep prevents most of it.' }, brutal: { name: 'Brutal', text: 'One bad day can finish you.' } };
 const more = (what, ...a) => PANELS.map(p => p[what]?.(g, ...a) || '').join('');
-let look = { low: false }; try { look = { ...look, ...JSON.parse(localStorage.getItem(LOOK)) }; } catch { /* first visit */ }
+const sound = createSound(); let look = { low: false, quiet: false }; try { look = { ...look, ...JSON.parse(localStorage.getItem(LOOK)) }; } catch { /* first visit */ }
 
 // ---- Panels. Each returns HTML for what is chosen now. ----
 const cut = '<img class="cut" id="cut" alt="Cut through the ground, west to east">';
@@ -71,7 +72,7 @@ const P = {
     const tabs = [['money', 'Money'], ['news', 'News'], ...PANELS.filter(p => p.tab).map(p => [p.tab, p.tab]), ['settings', 'Settings']], p = PANELS.find(p => p.tab === ui.tab);
     return `<div class="tabs" role="group" aria-label="Company pages">${tabs.map(([k, n]) => `<button data-do="tab" data-v="${k}" ${press(ui.tab === k)}>${n}</button>`).join('')}</div>${p ? p.html(g, ui) : P[ui.tab]()}`;
   },
-  settings() { return `<h2>Settings</h2><h3>Events and accidents</h3><div class="cards">${Object.entries(HARSH).map(([k, o]) => `<button data-do="harsh" data-v="${k}" ${press(g.harsh === k)}><span>${o.name}</span><span></span><small>${o.text}</small></button>`).join('')}</div><h3>Graphics</h3><div class="choice"><button data-do="low" data-v="" ${press(!look.low)}>Full</button><button data-do="low" data-v="1" ${press(look.low)}>Low, for older phones</button></div>`; },
+  settings() { return `<h2>Settings</h2><h3>Events and accidents</h3><div class="cards">${Object.entries(HARSH).map(([k, o]) => `<button data-do="harsh" data-v="${k}" ${press(g.harsh === k)}><span>${o.name}</span><span></span><small>${o.text}</small></button>`).join('')}</div><h3>Graphics</h3><div class="choice"><button data-do="low" data-v="" ${press(!look.low)}>Full</button><button data-do="low" data-v="1" ${press(look.low)}>Low, for older phones</button></div><h3>Sound</h3><div class="choice"><button data-do="quiet" data-v="" ${press(!look.quiet)}>On</button><button data-do="quiet" data-v="1" ${press(look.quiet)}>Off</button></div>`; },
   money() {
     const m = g.month, prev = g.months[g.months.length - 1], sum = o => Object.values(o).reduce((a, b) => a + b, 0), book = b => dl([...Object.entries(b.in).map(([k, v]) => [k, big(v)]), ...Object.entries(b.out).map(([k, v]) => [k, big(-v)]), ['Left over', big(sum(b.in) - sum(b.out))]], 'sum'), step = cost(g, 1e6), can = credit(g);
     return `<h2>Money</h2>${dl([['Cash', big(g.cash)], ['Owed to the bank', big(g.debt)], ['Can still borrow', big(can)]])}<div class="row"><button data-do="borrow" ${can < 1 ? 'disabled' : ''}>Borrow ${big(Math.min(step, can))}</button><button data-do="repay" ${g.debt < 1 || g.cash < 1 ? 'disabled' : ''}>Pay back ${big(Math.min(step, g.debt || step))}</button></div><p class="note" style="margin-top:8px">Interest is 9% a year. The bank lends more as you earn more.</p><h3>This month</h3>${book(m)}${prev ? `<h3>Last month</h3>${book(prev)}` : ''}<h3>Prices, last three years</h3>${Object.entries(GOODS).map(([k, G]) => `<div class="price"><span>${G.name}<small>a ${G.unit}</small></span>${spark(g.prices[k])}<b>${big(g.price[k])}</b></div>`).join('')}`;
@@ -105,9 +106,13 @@ const DO = {
   pipeFrom(v) { ui.tool = 'pipe'; ui.from = v; ui.to = null; }, pipeOff() { ui.from = ui.to = null; }, fluid: v => ui.kind = v, size: v => ui.size = v, care: v => ui.careful = +v,
   pipe() { if (say(G.pipe(g, ui.from, ui.to, ui.kind, ui.size, ui.careful))) { ui.from = ui.to; ui.to = null; if (ui.from[0] === 'b') ui.from = null; if (!speed) run(1); } },
   borrow: () => say(G.borrow(g, Math.min(cost(g, 1e6), credit(g)))), repay: () => say(G.repay(g, Math.min(cost(g, 1e6), g.debt))),
-  tab: v => ui.tab = v, harsh: v => g.harsh = v, low(v) { look.low = !!v; view.quality(look.low); try { localStorage.setItem(LOOK, JSON.stringify(look)); } catch { /* not kept */ } },
+  tab: v => ui.tab = v, harsh: v => g.harsh = v, low(v) { look.low = !!v; view.quality(look.low); keepLook(); }, quiet(v) { look.quiet = !!v; sound.set(!v); keepLook(); if (!v) sound.wake(); },
   goto(v) { choose(+v); view.look(+v); },
 };
+const keepLook = () => { try { localStorage.setItem(LOOK, JSON.stringify(look)); } catch { /* not kept */ } };
+// What can be heard depends on what works near the middle of the view.
+sound.set(!look.quiet); addEventListener('pointerdown', () => sound.wake());
+setInterval(() => { if (!g || !view) return; const t = view.ctl.target, close = o => Math.hypot(X(o.i) - t.x, Y(o.i) - t.z) < 14, run = !!speed && !asked; sound.update({ far: view.cam.position.distanceTo(t), rigs: g.wells.filter(w => w.state === 'drilling' && close(w)).length, pumps: g.nodes.filter(n => n.on && close(n)).length, running: run, hidden: document.hidden }); }, 500);
 function act(name, v, d) { if (DO[name]) return DO[name](v, d); const p = PANELS.find(p => p.DO?.[name]); if (p) say(p.DO[name](g, v, d) || null); }
 const near = (i, all) => { let b = null, d = 2.3; const t = (id, j) => { const q = Math.hypot(X(i) - X(j), Y(i) - Y(j)); if (q < d) { d = q; b = id; } }; g.wells.forEach(w => (w.owner === 1 || all) && t('w' + w.id, w.i)); g.nodes.forEach(n => !n.on && t('n' + n.id, n.i)); g.world.buyers.forEach((b, k) => t('b' + k, b.i)); return b; };
 function choose(i) { ui.tool = 'spot'; ui.sel = near(i, true); ui.at = ui.sel ? end(g, ui.sel).i : i; }
@@ -155,7 +160,7 @@ function toast(n, life = 11000) {
   d.querySelector('button').onclick = () => d.remove(); $('toasts').prepend(d); while ($('toasts').children.length > (innerWidth < 860 ? 1 : 3)) $('toasts').lastChild.remove();
   const go = () => d.querySelector('details')?.open ? setTimeout(go, 4000) : d.remove(); setTimeout(go, life);
 }
-function newsNow() { const fresh = g.news.filter(n => n.id > lastNews).reverse(); if (!fresh.length) return; lastNews = Math.max(...fresh.map(n => n.id)); for (const n of fresh) { if (n.tone !== 'rival') toast(n); if (n.more?.ask || n.title.startsWith('You are overdrawn')) run(0); if (n.more?.ask) { choose(n.i); refresh('top'); } } paintMap(); }
+function newsNow() { const fresh = g.news.filter(n => n.id > lastNews).reverse(); if (!fresh.length) return; lastNews = Math.max(...fresh.map(n => n.id)); const loud = fresh.find(n => n.tone === 'bad') || fresh.find(n => n.tone === 'good'); if (loud) sound.play(loud.more?.ask ? 'alarm' : loud.tone); for (const n of fresh) { if (n.tone !== 'rival') toast(n); if (n.more?.ask || n.title.startsWith('You are overdrawn')) run(0); if (n.more?.ask) { choose(n.i); refresh('top'); } } paintMap(); }
 
 const sync = () => view.sync(PANELS.flatMap(p => p.scene?.(g) || []));
 // ---- The clock ----

@@ -4,6 +4,7 @@ import { X, Y, BIOMES } from './geology.js';
 import { BUILDINGS, CELL } from './data.js';
 import { clamp } from './rng.js';
 import { pay, earn, tell, date } from './money.js';
+import { has } from './influence.js';
 import { left, worth } from './trade.js';
 
 const SUN = { plains: .21, desert: .3, arctic: .12, coast: .19 }, GUST = { plains: .03, desert: 0, arctic: .06, coast: .07 };
@@ -17,7 +18,7 @@ export const LOSS = .008;   // share of the power lost for each kilometre of lin
 // Tonnes of carbon dioxide: burning a thousand cubic feet of gas, producing a barrel, and what a clean MWh saves.
 const BURN = .054, LIFT = .03, SAVES = .4;
 // Dollars a tonne. Nobody charges before 2005. It then climbs, and by 2050 it is a serious cost.
-export const carbonPrice = g => g.year < 2005 ? 0 : 12 + (g.year - 2005) * 2.1;
+export const carbonPrice = g => g.year < 2005 ? 0 : 8 + (g.year - 2005) * 1.5;
 
 export function start(g) { g.clean = { gust: 0, cloud: 0, made: 0, sold: 0, sent: 0, owed: 0, saved: 0, buried: {}, total: 0, told: false }; }
 const FARM = ['wind', 'seawind', 'solar'];
@@ -41,7 +42,7 @@ export function day(g, r) {
   }
   // Clean power is counted against what you give off, but can never bring the charge below nothing.
   let burned = 0, oil = 0; for (const k in g.flow.nodes) { burned += g.flow.nodes[k].burned || 0; if (k[0] === 'w') oil += g.flow.nodes[k].oil || 0; }
-  C.sent = burned * BURN + oil * LIFT; C.saved = C.sold * SAVES; C.owed = Math.max(0, C.sent - C.saved) * price; if (C.owed) pay(g, C.owed, 'Carbon charge');
+  C.sent = burned * BURN + oil * LIFT; C.saved = C.sold * SAVES; C.owed = Math.max(0, C.sent - C.saved) * price * (has(g, 'carbon') ? .7 : 1); if (C.owed) pay(g, C.owed, 'Carbon charge');
   if (price && !C.told) { C.told = true; if (g.day > 1) tell(g, 'world', 'Carbon now has a price', 'Every tonne of carbon dioxide you give off is charged for, and the price will climb each year. Burning less gas and selling clean power both cut the bill.'); }
 }
 // An emptied field can take back carbon dioxide where the oil and gas used to be. In tonnes.

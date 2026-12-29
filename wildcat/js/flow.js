@@ -77,7 +77,7 @@ export function potential(g, w, back = 3) {
   if (c.fluid === 'tight') {
     if (c.how !== 'frac') return none('The black shale is too tight to flow without fracking');
     const near = g.wells.filter(o => o !== w && o.comp?.fluid === 'tight' && Math.hypot(X(o.i) - X(w.i), Y(o.i) - Y(w.i)) < 6).length;
-    const q = (c.q ?? c.stages * (15 + 34 * W.sweet[w.i])) * Math.pow(.72, near) * eng * (c.hurt ?? 1) / (1 + (c.fall ?? .0095) * c.age) + (c.prev || 0) / (1 + .003 * c.age);
+    const q = (c.q ?? c.stages * (17 + 39 * W.sweet[w.i])) * Math.pow(.72, near) * eng * (c.hurt ?? 1) / (1 + (c.fall ?? .0095) * (my ? g.perks?.frac || 1 : 1) * c.age) + (c.prev || 0) / (1 + .003 * c.age);
     return { oil: q, gas: q * 1.4, water: q * .35 + extra(c), he: 0, p: 25, note: c.age > 200 ? 'Shale wells fall fast in their first year' : null };
   }
   if (c.fluid === 'brine') {
@@ -179,7 +179,7 @@ function pass(g, ord, hold, real) {
       nodes[id] = { ...f, note: off ? `Stopped: ${off.name.toLowerCase()}` : p ? k < .97 ? 'Held back: something further on is full or blocked' : q.note : 'Not connected to anything', potential: q };
       if (real && p) { const c = e.comp; c.age++; c.cum += f.oil || f.gas; if (c.trap != null) { const t = W.traps[c.trap]; g.traps[t.id] = (g.traps[t.id] || 0) + f[t.type] * got; } }
     } else if (id[0] === 'n') {
-      const B = BUILDINGS[e.key], n = nodes[id] = { in: s }; if (real) pay(g, cost(g, e.key === 'refine' ? runOf(e) : B.run, e.i) * (B.still ? 1 : UPKEEP[g.upkeep]?.cost ?? 1), 'Running costs'); if (B.onWell || B.onOre || B.still) continue;
+      const B = BUILDINGS[e.key], n = nodes[id] = { in: s }; if (real) pay(g, cost(g, (e.key === 'refine' ? runOf(e) : B.run) * (g.perks?.run || 1), e.i) * (B.still ? 1 : UPKEEP[g.upkeep]?.cost ?? 1), 'Running costs'); if (B.onWell || B.onOre || B.still) continue;
       if (stopped(g, id)) { take[id] = 0; n.stock = e.stock; continue; }
       const total = e.key === 'sep' ? s.oil + s.water : (B.takes || []).reduce((a, k) => a + (s[k] || 0), 0), most = e.key === 'refine' ? capOf(e) : B.cap, fit = most && total > most ? most / total : 1; take[id] = fit;
       if (B.store) {   // a port fills up until ships come

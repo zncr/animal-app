@@ -1,5 +1,6 @@
 // People: experts help, cost, learn, leave, and pay for themselves only once there is enough work for them.
 import test from 'node:test'; import assert from 'node:assert/strict';
+import { act, acts } from '../js/blowout.js';
 import * as G from '../js/game.js';
 import { ROLES, QUIRKS, TROUBLE } from '../js/data.js';
 import { RES, payAt, blockOf } from '../js/geology.js';
@@ -25,7 +26,7 @@ test('odds get closer to the truth with a better geologist', () => {
   const miss = s => { put(g, 'geo', s); let e = 0, n = 0; for (const i of spots) for (const o of prospect(g, i)) if (!o.tight) { e += (o.chance - (payAt(W, o.k, i) > 4)) ** 2; n++; } return e / n; }, a = [0, .4, .9].map(miss); put(g, 'geo', 0); assert.ok(a[1] < a[0] * .97 && a[2] < a[1] * .97, a.join());
 });
 test('a drilling boss makes wells quicker and cheaper', () => {
-  const t = W.traps.filter(t => t.fill && W.height[t.crestAt] > 0 && t.layer !== RES[2]), run = s => { put(g, 'boss', s); const r = rng(8); let c = 0, d = 0; for (let n = 0; n < 240; n++) { const f = t[n % t.length], w = startWell(g, { i: f.crestAt, k: f.layer, rig: 'rotary', mud: 'mid', casing: 'full' }); while (w.state === 'drilling') drillDay(g, w, r); c += w.spent / 240; d += w.days / 240; g.wells = []; } put(g, 'boss', 0); return [c, d]; };
+  const t = W.traps.filter(t => t.fill && W.height[t.crestAt] > 0 && t.layer !== RES[2]), run = s => { put(g, 'boss', s); const r = rng(8); let c = 0, d = 0; for (let n = 0; n < 240; n++) { const f = t[n % t.length], w = startWell(g, { i: f.crestAt, k: f.layer, rig: 'rotary', mud: 'mid', casing: 'full' }); while (w.state === 'drilling') { if (g.blow) act(g, acts(g)[0].key); else drillDay(g, w, r); } c += w.spent / 240; d += w.days / 240; g.wells = []; } put(g, 'boss', 0); return [c, d]; };
   const [c0, d0] = run(0), [c1, d1] = run(.8); assert.ok(d1 < d0 * .95, `${d0} ${d1} days`); const saved = c0 - c1; assert.ok(saved > 40e3 && saved < 400e3, `saves ${saved} a well`);
 });
 test('an engineer earns the pay back with a few good wells, not with one', () => {

@@ -10,8 +10,10 @@ import { newMarket, marketDay, pay, earn, cost, tell, year, credit, date, can, a
 import { bid } from './trade.js';
 import { terms } from './people.js';
 import { fieldAt, kits } from './revive.js';
+import { has } from './influence.js';
 import { cheaper } from './clean.js';
 import { SYSTEMS } from './systems.js';
+import { whyNotLease } from './auctions.js';
 
 const hide = (g, k, v) => Object.defineProperty(g, k, { value: v, enumerable: false, writable: true, configurable: true });
 export function newGame({ seed = 1, region = 'plains', era = 'modern', name = 'Wildcat Resources', harsh = 'fair' } = {}) {
@@ -26,11 +28,12 @@ export const save = g => JSON.stringify(g);
 export const load = text => { const g = JSON.parse(text); if (g.v !== 2) throw new Error('Unknown save'); return wake(g); };
 
 // ---- Land ----
-export const leaseCost = (g, b) => { const c = blockCell(b), W = g.world, near = g.wells.filter(w => w.state === 'flowing' && Math.abs(b % NB - blockOf(w.i) % NB) < 2 && Math.abs((b / NB | 0) - (blockOf(w.i) / NB | 0)) < 2).length; return cost(g, LEASE.cost * terms(g).lease * (1 + .6 * Math.min(4, near)) * (W.height[c] < 0 ? LEASE.sea : 1), c); };
+export const leaseCost = (g, b) => { const c = blockCell(b), W = g.world, near = g.wells.filter(w => w.state === 'flowing' && Math.abs(b % NB - blockOf(w.i) % NB) < 2 && Math.abs((b / NB | 0) - (blockOf(w.i) / NB | 0)) < 2).length; return cost(g, LEASE.cost * terms(g).lease * (has(g, 'land') ? .8 : 1) * (1 + .6 * Math.min(4, near)) * (W.height[c] < 0 ? LEASE.sea : 1), c); };
 export const blockCell = b => at((b % NB) * BLOCK + 4, ((b / NB) | 0) * BLOCK + 4);
 export function lease(g, b) {
   if (g.owner[b] === 1) return 'You already hold this block'; if (g.owner[b]) return 'Another company holds this block';
-  const c = leaseCost(g, b); if (c > g.cash) return 'Not enough cash'; pay(g, c, 'Land'); g.owner[b] = 1; return null;
+  const no = whyNotLease(g, b); if (no) return no;
+  const c = leaseCost(g, b); if (c > g.cash) return 'Not enough cash'; pay(g, c, 'Land'); g.owner[b] = 1; (g.deeds ||= {})[b] = [g.day, Math.round(c)]; return null;
 }
 export function dropLease(g, b) { if (g.owner[b] !== 1) return 'Not yours'; if ([...g.wells.filter(w => w.owner === 1 && w.state !== 'plugged'), ...g.nodes].some(o => blockOf(o.i) === b)) return 'Plug the wells and clear the site first'; g.owner[b] = 0; return null; }
 export const mine = (g, i) => g.owner[blockOf(i)] === 1;
@@ -44,7 +47,7 @@ export function survey(g, key, i, dir = 'x') {
   const c = surveyCost(g, key, i); if (c > g.cash) return 'Not enough cash';
   pay(g, c, 'Scans'); g.surveys.push(s); g.next++; return null;
 }
-export const surveyCost = (g, key, i) => cost(g, SURVEYS[key].cost * (g.world.height[i] < 0 ? 1.6 : 1), i);
+export const surveyCost = (g, key, i) => cost(g, SURVEYS[key].cost * (g.perks?.scan || 1) * (g.world.height[i] < 0 ? 1.6 : 1), i);
 function surveysDay(g) {
   for (const s of g.surveys) if (s.ends === g.day) {
     const S = SURVEYS[s.key], w = g.world; let text = 'The results are on the map.';
@@ -66,7 +69,7 @@ export function plug(g, id) { const w = g.wells.find(w => w.id === id); if (plug
 export const busy = (g, i) => g.wells.some(w => w.i === i) || g.nodes.some(n => n.i === i) || g.world.buyers.some(b => b.i === i);
 
 // ---- Building ----
-export const buildCost = (g, key, i) => cost(g, BUILDINGS[key].cost * cheaper(g, key) * (1 + (i == null ? 0 : slopeAt(g.world, i) * 3)), i);
+export const buildCost = (g, key, i) => cost(g, BUILDINGS[key].cost * cheaper(g, key) * (has(g, 'green') && ['wind', 'seawind', 'solar', 'battery'].includes(key) ? .85 : 1) * (1 + (i == null ? 0 : slopeAt(g.world, i) * 3)), i);
 // Close enough to deep water for ships. Lakes do not count.
 const shore = (w, i) => { for (let dx = -9; dx < 10; dx++) for (let dy = -9; dy < 10; dy++) { const x = X(i) + dx, y = Y(i) + dy; if (inside(x, y) && w.height[at(x, y)] < -50) return Math.min(...[-3, 0, 3].flatMap(a => [-3, 0, 3].map(b => inside(X(i) + a, Y(i) + b) ? w.height[at(X(i) + a, Y(i) + b)] : 99))) < 0; } return false; };
 export function canBuild(g, key, i) {

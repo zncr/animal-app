@@ -9,6 +9,8 @@ import { potential, end, endName, gives } from './flow.js';
 import { cost, credit, can, arrives } from './money.js';
 import { bid, room } from './trade.js';
 import { esc, big, day, pct, press, dl, spark } from './kit.js';
+import { whyNotLease } from './auctions.js';
+import { isOpen, canSee, waiting } from './unlock.js';
 import { PARTS, taker, theirs } from './partners.js';
 import { createSound } from './sound.js';
 import { PANELS } from './panels/index.js';
@@ -16,7 +18,7 @@ import { drawBelow, drawProfile } from './section.js';
 
 const $ = id => document.getElementById(id), KEY = 'wildcat.save2', LOOK = 'wildcat.look';
 let g = null, view = null, speed = 0, shown = 0, last = 0, owed = 0, lastNews = 0, html = '', held = false;
-const ui = { tool: 'spot', at: null, sel: null, scan: 's2d', dir: 'x', layer: null, build: 'sep', from: null, to: null, kind: null, size: 'p3', careful: 0, plan: { k: null, rig: null, mud: 'mid', casing: 'basic', side: 0, dir: 0, part: 0 }, stages: 12, under: false, msg: '', tab: 'money' };
+const ui = { tool: 'spot', at: null, sel: null, scan: 's2d', dir: 'x', layer: null, build: 'sep', from: null, to: null, kind: null, size: 'p3', careful: 0, plan: { k: null, rig: null, mud: 'mid', casing: 'basic', side: 0, dir: 0, part: 0 }, stages: 12, under: false, msg: '', tab: null };
 const pick = { era: 'modern', region: 'plains', harsh: 'fair' };
 const HARSH = { gentle: { name: 'Gentle', text: 'Small bumps and good news.' }, fair: { name: 'Fair warning', text: 'Signs first. Upkeep prevents most of it.' }, brutal: { name: 'Brutal', text: 'One bad day can finish you.' } };
 const more = (what, ...a) => PANELS.map(p => p[what]?.(g, ...a) || '').join('');
@@ -32,11 +34,11 @@ const P = {
     return `<h2>Block ${blockName(b)}</h2><p class="note">${own === 1 ? 'Your lease' : own ? `Leased by ${RIVALS[own - 2].name}` : 'Not leased'}. ${z < 0 ? `Sea, ${fmt(-z)} m deep` : `${fmt(z)} m above the sea`}${slopeAt(w, i) > .15 ? ', on a steep slope' : ''}.${rig ? ` ${rig.name} has a ${rig.state === 'dry' ? 'dry hole' : rig.state === 'drilling' ? 'rig drilling' : 'producing well'} here.` : ''}</p>${cut}
     <h3>What could be below</h3><div class="odds">${see.map(o => `<button data-do="target" data-v="${o.k}" ${press(o.k === k)}><span>${o.name}</span><span>${o.tight ? (o.by ? ['Poor', 'Fair', 'Good', 'Rich'][Math.min(3, o.sweet * 4 | 0)] : 'Unknown') : pct(o.chance)}</span>${o.tight ? '' : `<i><b style="width:${pct(o.chance)}"></b></i>`}<small>About ${fmt(o.depth / 10) * 10 || Math.round(o.depth / 10) * 10} m down, give or take ${fmt(o.sigma)} m. ${o.tight ? 'Always there, but only flows if you frack it.' : o.why ? o.why + '.' : ''}</small></button>`).join('')}</div>
     ${ok ? `<p class="ok">Proved ${ORES[w.ores[ore].kind].name.toLowerCase()} here, ${w.ores[ore].depth} m down. Build a mine on it.</p>` : ''}
-    ${own === 1 ? plan(i, k, see) : own ? '' : `<div class="row"><button class="main" data-do="lease" data-v="${b}">Lease block ${blockName(b)} for ${big(G.leaseCost(g, b))}</button></div><p class="note">One square kilometre. You also pay a small rent each day.</p>`}${more('spot', i)}`;
+    ${own === 1 ? plan(i, k, see) : own || whyNotLease(g, b) ? '' : `<div class="row"><button class="main" data-do="lease" data-v="${b}">Lease block ${blockName(b)} for ${big(G.leaseCost(g, b))}</button></div><p class="note">One square kilometre. You also pay a small rent each day.</p>`}${more('spot', i)}`;
   },
   well(w) {
     const n = g.flow?.nodes['w' + w.id], c = w.comp, name = `<h2>${esc(w.name)}</h2>`, log = `<h3>The hole so far</h3><ul class="log">${w.log.slice().reverse().map(l => l.trouble ? `<li class="bad"><span>${fmt(l.depth)} m</span><span><b>${TROUBLE[l.trouble].name}</b>, ${big(l.bill)} and ${l.days} ${l.days === 1 ? 'day' : 'days'}</span></li>` : `<li class="${l.pay ? 'hit' : ''}"><span>${fmt(l.depth)} m</span><span><b>${l.name}</b>${l.pay ? `: ${l.pay} m of ${l.fluid}` : l.fluid === 'water' ? ': salty water' : ''}</span></li>`).join('')}</ul>`;
-    if (w.owner > 1) return `<h2>${w.name}</h2><p class="note">${w.state === 'drilling' ? 'A rival rig is drilling here.' : w.state === 'dry' ? 'They found nothing here.' : `Producing from the ${LAYERS[w.comp.k].name}. Anything under your land in the same fold is draining too.`}</p>${cut}`;
+    if (w.owner > 1) return `<h2>${w.name}</h2><p class="note">${w.state === 'drilling' ? 'A rival rig is drilling here.' : w.state === 'dry' ? 'They found nothing here.' : w.state === 'plugged' ? 'It ran dry and has been closed.' : `Producing from the ${LAYERS[w.comp.k].name}. Anything under your land in the same fold is draining too.`}</p>${cut}`;
     if (w.state === 'drilling') return `${name}<p class="note">${w.wait ? `Stopped to fix a problem: ${w.wait} ${w.wait === 1 ? 'day' : 'days'} left.` : `Drilling through ${column(g.world, w.i)[w.reached].name.toLowerCase()}.`}</p>${cut}${dl([['Depth', fmt(w.depth) + ' m'], w.side && ['Sideways', `${fmt(w.run)} of ${fmt(w.side)} m`], ['Days so far', w.days], ['Spent so far', big(w.spent)]])}${log}`;
     if (w.state === 'plugged') return `${name}<p class="note">Plugged with cement and closed for good.</p>${dl([['It cost', big(w.spent)]])}${log}`;
     if (w.state === 'decide' && w.plan) return name;   // panels/frack.js shows the plan below
@@ -58,7 +60,7 @@ const P = {
   build() {
     const B = BUILDINGS[ui.build], no = ui.at == null ? null : G.canBuild(g, ui.build, ui.at);
     return `<h2>Build</h2>${ui.at == null ? '<p class="note">Choose what to build, then tap where it goes.</p>' : `<h3>${B.name} in ${blockName(blockOf(ui.at))}</h3>${no ? `<p class="warn">${no}.</p>` : `<p class="note">${fmt(g.world.height[ui.at])} m above the sea. ${ui.build === 'tank' ? 'High ground helps: oil can then run downhill by itself.' : ''}</p>`}<div class="row"><button class="main" data-do="build" ${no ? 'disabled' : ''}>Build for ${big(G.buildCost(g, ui.build, ui.at))}</button></div>`}
-    <div class="cards">${Object.entries(BUILDINGS).map(([k, b]) => !can(g, k, b) ? `<button disabled><span>${b.name}</span><span>${arrives(g, k, b)}</span></button>` : `<button data-do="kind" data-v="${k}" ${press(ui.build === k)}><span>${b.name}</span><span>${big(cost(g, b.cost))}</span><small>${b.text}</small></button>`).join('')}</div>`;
+    <div class="cards">${Object.entries(BUILDINGS).filter(([k]) => canSee(g, k)).map(([k, b]) => !can(g, k, b) ? `<button disabled><span>${b.name}</span><span>${arrives(g, k, b)}</span></button>` : `<button data-do="kind" data-v="${k}" ${press(ui.build === k)}><span>${b.name}</span><span>${big(cost(g, b.cost))}</span><small>${b.text}</small></button>`).join('')}</div>`;
   },
   pipe() {
     const a = ui.from && end(g, ui.from) ? ui.from : ui.from = null; if (!a) return `<h2>Pipes</h2><p class="note">Tap where the pipe starts: a well or a building.</p>${pipesAt()}`;
@@ -71,10 +73,11 @@ const P = {
     <div class="row"><button class="main" data-do="pipe">Lay it for ${big(p.cost)}</button><button data-do="pipeOff">Start again</button></div>${ui.to[0] === 'b' ? `<p class="note">Includes ${big(cost(g, end(g, ui.to).tie))} to connect to the ${end(g, ui.to).name.toLowerCase()}.</p>` : ''}`;
   },
   company() {
-    const tabs = [['money', 'Money'], ['news', 'News'], ...PANELS.filter(p => p.tab).map(p => [p.tab, p.tab]), ['settings', 'Settings']], p = PANELS.find(p => p.tab === ui.tab);
-    return `<div class="tabs" role="group" aria-label="Company pages">${tabs.map(([k, n]) => `<button data-do="tab" data-v="${k}" ${press(ui.tab === k)}>${n}</button>`).join('')}</div>${p ? p.html(g, ui) : P[ui.tab]()}`;
+    const pages = [['money', 'Money'], ['news', 'News'], ...PANELS.filter(p => p.tab && isOpen(g, p.tab)).map(p => [p.tab, p.tab]), ['settings', 'Settings']], p = PANELS.find(p => p.tab === ui.tab), n = waiting(g);
+    if (!ui.tab) return `<h2>${esc(g.name)}</h2><div class="pages">${pages.map(([k, n]) => `<button data-do="tab" data-v="${k}">${n}</button>`).join('')}</div>${n ? '<p class="note" style="margin-top:12px">More pages open as your company grows. You can open them all in Settings.</p>' : ''}`;
+    return `<div class="tabs"><button data-do="tab" data-v="">All pages</button></div>${p ? p.html(g, ui) : P[ui.tab]()}`;
   },
-  settings() { return `<h2>Settings</h2><h3>Events and accidents</h3><div class="cards">${Object.entries(HARSH).map(([k, o]) => `<button data-do="harsh" data-v="${k}" ${press(g.harsh === k)}><span>${o.name}</span><span></span><small>${o.text}</small></button>`).join('')}</div><h3>Graphics</h3><div class="choice"><button data-do="low" data-v="" ${press(!look.low)}>Full</button><button data-do="low" data-v="1" ${press(look.low)}>Low, for older phones</button></div><h3>Sound</h3><div class="choice"><button data-do="quiet" data-v="" ${press(!look.quiet)}>On</button><button data-do="quiet" data-v="1" ${press(look.quiet)}>Off</button></div>`; },
+  settings() { return `<h2>Settings</h2><h3>Events and accidents</h3><div class="cards">${Object.entries(HARSH).map(([k, o]) => `<button data-do="harsh" data-v="${k}" ${press(g.harsh === k)}><span>${o.name}</span><span></span><small>${o.text}</small></button>`).join('')}</div><h3>Pages</h3><div class="choice"><button data-do="steps" data-v="1" ${press(g.steps)}>Open step by step</button><button data-do="steps" data-v="" ${press(!g.steps)}>Everything now</button></div><h3>Graphics</h3><div class="choice"><button data-do="low" data-v="" ${press(!look.low)}>Full</button><button data-do="low" data-v="1" ${press(look.low)}>Low, for older phones</button></div><h3>Sound</h3><div class="choice"><button data-do="quiet" data-v="" ${press(!look.quiet)}>On</button><button data-do="quiet" data-v="1" ${press(look.quiet)}>Off</button></div>`; },
   money() {
     const m = g.month, prev = g.months[g.months.length - 1], sum = o => Object.values(o).reduce((a, b) => a + b, 0), book = b => dl([...Object.entries(b.in).map(([k, v]) => [k, big(v)]), ...Object.entries(b.out).map(([k, v]) => [k, big(-v)]), ['Left over', big(sum(b.in) - sum(b.out))]], 'sum'), step = cost(g, 1e6), can = credit(g);
     return `<h2>Money</h2>${dl([['Cash', big(g.cash)], ['Owed to the bank', big(g.debt)], ['Can still borrow', big(can)]])}<div class="row"><button data-do="borrow" ${can < 1 ? 'disabled' : ''}>Borrow ${big(Math.min(step, can))}</button><button data-do="repay" ${g.debt < 1 || g.cash < 1 ? 'disabled' : ''}>Pay back ${big(Math.min(step, g.debt || step))}</button></div><p class="note" style="margin-top:8px">Interest is 9% a year. The bank lends more as you earn more.</p><h3>This month</h3>${book(m)}${prev ? `<h3>Last month</h3>${book(prev)}` : ''}<h3>Prices, last three years</h3>${Object.entries(GOODS).map(([k, G]) => `<div class="price"><span>${G.name}<small>a ${G.unit}</small></span>${spark(g.prices[k])}<b>${big(g.price[k])}</b></div>`).join('')}`;
@@ -109,7 +112,7 @@ const DO = {
   pipeFrom(v) { ui.tool = 'pipe'; ui.from = v; ui.to = null; }, pipeOff() { ui.from = ui.to = null; }, fluid: v => ui.kind = v, size: v => ui.size = v, care: v => ui.careful = +v,
   pipe() { if (say(G.pipe(g, ui.from, ui.to, ui.kind, ui.size, ui.careful))) { ui.from = ui.to; ui.to = null; if (ui.from[0] === 'b') ui.from = null; if (!speed) run(1); } },
   borrow: () => say(G.borrow(g, Math.min(cost(g, 1e6), credit(g)))), repay: () => say(G.repay(g, Math.min(cost(g, 1e6), g.debt))),
-  tab: v => ui.tab = v, harsh: v => g.harsh = v, low(v) { look.low = !!v; view.quality(look.low); keepLook(); }, quiet(v) { look.quiet = !!v; sound.set(!v); keepLook(); if (!v) sound.wake(); },
+  tab: v => ui.tab = v || null, steps: v => g.steps = !!v, harsh: v => g.harsh = v, low(v) { look.low = !!v; view.quality(look.low); keepLook(); }, quiet(v) { look.quiet = !!v; sound.set(!v); keepLook(); if (!v) sound.wake(); },
   goto(v) { choose(+v); view.look(+v); },
 };
 const keepLook = () => { try { localStorage.setItem(LOOK, JSON.stringify(look)); } catch { /* not kept */ } };

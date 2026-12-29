@@ -26,7 +26,7 @@ export function canDrill(g, p) {
 // The price and time a sensible crew would quote, before any trouble.
 export function guess(g, p) {
   const R = RIGS[p.rig], M = MUD[p.mud], C = CASING[p.casing], see = prospect(g, p.i).find(o => o.k === p.k), deep = see.depth + 60;
-  const metres = deep + (p.side || 0), rop = R.rop * M.drill * crew(g).speed, days = deep / rop * 1.02 + (p.side || 0) / (rop * .8) + 3;
+  const metres = deep + (p.side || 0), rop = R.rop * M.drill * crew(g).speed * (g.perks?.drill || 1), days = deep / rop * 1.02 + (p.side || 0) / (rop * .8) + 3;
   return { deep, days, cost: cost(g, R.move + days * R.day + metres * C.perM, p.i) };
 }
 export function startWell(g, p) {
@@ -37,7 +37,7 @@ export function startWell(g, p) {
 const spend = (g, w, c) => { w.spent += c; pay(g, c, 'Drilling'); split(g, w, c); };
 
 export function drillDay(g, w, r) {
-  const R = RIGS[w.rig], M = MUD[w.mud], C = CASING[w.casing], col = column(g.world, w.i), rop = R.rop * M.drill * crew(g).speed;
+  const R = RIGS[w.rig], M = MUD[w.mud], C = CASING[w.casing], col = column(g.world, w.i), rop = R.rop * M.drill * crew(g).speed * (g.perks?.drill || 1);
   if (g.blow?.w === w.id) return; w.days++; spend(g, w, cost(g, R.day, w.i));
   if (w.wait > 0) { w.wait--; return; }
   let left = 1;
@@ -67,7 +67,7 @@ function trouble(g, w, c, r) {
   const R = RIGS[w.rig], M = MUD[w.mud], C = CASING[w.casing], B = crew(g);
   for (const [key, T] of Object.entries(TROUBLE)) {
     if (T.where.pay ? !(c.pay > 0) : !T.where.rock.includes(c.rockKey)) continue;
-    const over = c.trap ? c.trap.over ** 4 : 1, odds = T.odds * R.risk * B.trouble * (T.by === 'kick' ? M.kick * over : T.by === 'loss' ? M.loss : 1) * (T.bad ? C.bad * C.bad : 1);
+    const over = c.trap ? c.trap.over ** 4 : 1, odds = T.odds * R.risk * B.trouble * (g.perks?.calm || 1) * (T.by === 'kick' ? M.kick * over : T.by === 'loss' ? M.loss : 1) * (T.bad ? C.bad * C.bad : 1);
     if (r() > odds) continue; if (key === 'blow' || key === 'kick' && r() < slips(g, w)) return startBlow(g, w, key === 'blow' ? 1 : 0);
     const k = r() ** 1.5, days = Math.max(1, Math.round((T.days[0] + k * (T.days[1] - T.days[0])) * (1 - .25 * skill(g, 'boss')))), bill = cost(g, (T.cost[0] + k * (T.cost[1] - T.cost[0])) * C.bad * B.bill, w.i);
     w.wait += days; spend(g, w, bill);
@@ -149,7 +149,7 @@ function opened(g, w, f, p, s) {
   const c = { k: f.k, how: 'frac', stages: s.n, fluid: f.fluid, trap: f.trap ?? null, day: g.day, age: 0, cum: 0, eff: s.eff, hold: s.hold, back: s.n * p.water * .25, leak: s.n * s.out * 75 }, old = w.comp?.k === f.k ? w.comp : null;
   if (old) { c.cum = old.cum; c.hurt = old.hurt; if (old.hurt == null) delete c.hurt; }
   c.used = 1 - (1 - s.used) * (1 - .55 * clamp(s.eff / (w.side ? w.side / FRACK.apart : maxStages(w, f.k)), 0, 1));
-  if (f.fluid === 'tight') { c.q = s.eff * (15 + 34 * g.world.sweet[w.i]) * YIELD; c.fall = s.fall; if (old?.q) c.prev = without(g, w, () => potential(g, w).oil) * .75; }
+  if (f.fluid === 'tight') { c.q = s.eff * (17 + 39 * g.world.sweet[w.i]) * YIELD; c.fall = s.fall; if (old?.q) c.prev = without(g, w, () => potential(g, w).oil) * .75; }
   return c;
 }
 const YIELD = 1.18;

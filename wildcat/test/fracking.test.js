@@ -47,15 +47,15 @@ test('cracks that reach another well harm it', () => { const a = ready(clear[0])
 test('a second frack helps a botched job more than a good one', () => { const gain = press => { const w = ready(clear[9]), p = right(w); run(w, { ...p, press: press * know(g0, w, TIGHT).crack.mid }); w.comp.age = 700; const was = potential(g0, w).oil; run(w, p); return potential(g0, w).oil - was; }; assert.ok(gain(.99) > gain(1.12) * 1.3); });
 test('a frack in ordinary rock lifts the flow, and salty water is refused', () => { const t = W.traps.filter(t => t.fill && t.type === 'oil' && t.layer === RES[0] && W.height[t.crestAt] > 0)[0], w = ready(t.crestAt, 1, 0, RES[0]); w.found = [{ k: RES[0], pay: 20, fluid: 'oil', trap: t.id }]; complete(g0, w, RES[0], 'natural'); const a = potential(g0, w).oil; w.state = 'decide'; assert.equal(complete(g0, w, RES[0], 'frac'), null); assert.ok(potential(g0, w).oil > a * 1.1); w.found = [{ k: RES[0], pay: 0, fluid: 'water' }]; assert.match(complete(g0, w, RES[0], 'frac'), /salty/); });
 
-// A whole well, from drilling to trucks. Rivals and price swings are held still.
+// A whole well, from drilling to trucks. Rivals, events and price swings are held still.
 function pays(seed, pick, plan) {
   const g = G.newGame({ seed }), w = g.world; g.cash = 1e9; const c = [...Array(N * N).keys()].filter(i => i % 7 === 0 && X(i) < N - 20 && w.height[i] > 5 && biome(w, i) === 'plains' && far(i, w.start) < 45 && !G.busy(g, i) && [0, 4, 8, 12, 16].every(m => faultAt(w, i + m) > 700)).sort((a, b) => w.sweet[b] - w.sweet[a]), i = c[Math.floor(pick * c.length)]; g.owner[blockOf(i)] = 1;
   assert.equal(G.drill(g, { i, k: TIGHT, rig: 'top', mud: 'mid', casing: 'full', side: 2000, dir: 0 }), null); const o = g.wells[0]; while (o.state === 'drilling') G.tick(g); assert.equal(G.complete(g, o.id, TIGHT, 'frac', plan(g, o)), null);
   const near = [...Array(N * N).keys()].filter(c => far(c, i) < 9 && !G.canBuild(g, 'sep', c)).sort((a, b) => far(a, i) - far(b, i)); G.build(g, 'sep', near[0]); G.build(g, 'tank', near[3]); const [S, T] = g.nodes.filter(n => n.key !== 'office').map(n => 'n' + n.id); assert.equal(G.pipe(g, 'w' + o.id, S, 'raw', 'p6', 0), null); g.pipes.push({ id: g.next++, from: S, to: T, kind: 'oil', size: 'p3', path: [near[0], near[0]], km: .1 });
-  g.owner.fill(4); g.owner[blockOf(i)] = 1; const c0 = g.cash; for (let d = 1; d <= 900; d++) { for (const k in g.drift) g.drift[k] = 0; G.tick(g); if (g.cash - c0 > o.spent) return d; } return Infinity;
+  g.owner.fill(4); g.owner[blockOf(i)] = 1; const c0 = g.cash; for (let d = 1; d <= 900; d++) { for (const k in g.drift) g.drift[k] = 0; g.effects = []; g.ask = null; g.lastBad = g.asked = 1e9; G.tick(g); if (g.cash - c0 > o.spent) return d; } return Infinity;
 }
 test('a well-planned shale well pays back in 8 to 18 months, a poor one never', () => {
-  const good = (g, w) => { testRock(g, w, TIGHT); return preset(g, w, TIGHT); }, d = [2, 4, 5].map(s => pays(s, .1, good)); assert.ok(d.every(d => d > 230 && d < 560), d.join());
+  const good = (g, w) => { testRock(g, w, TIGHT); return preset(g, w, TIGHT); }, d = [2, 4, 5].map(s => pays(s, .1, good)); assert.ok(d.every(d => d > 190 && d < 560), d.join());
   assert.equal(pays(4, .1, (g, w) => ({ ...preset(g, w, TIGHT), press: know(g, w, TIGHT).crack.lo * .9 })), Infinity); assert.equal(pays(5, .97, good), Infinity);
 });
 

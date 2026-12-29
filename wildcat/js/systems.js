@@ -2,6 +2,7 @@
 // and day(g, r), called at the end of every day after the day's flow and sales are known. Order matters.
 import * as people from './people.js';
 import * as research from './research.js';
+import * as clean from './clean.js';
 import * as cities from './cities.js';
 import * as reserves from './reserves.js';
 import * as rivals from './rivals.js';
@@ -10,4 +11,4 @@ import * as shares from './shares.js';
 import * as waste from './waste.js';
 import * as seas from './seas.js';
 import * as events from './events.js';
-export const SYSTEMS = [people, research, cities, reserves, rivals, auctions, shares, waste, seas, events];
+export const SYSTEMS = [people, research, clean, cities, reserves, rivals, auctions, shares, waste, seas, events];

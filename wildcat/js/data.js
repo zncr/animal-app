@@ -151,6 +151,11 @@ export const BUILDINGS = {
   lith: { name: 'Lithium plant', from: 1975, cost: 9e6, run: 9000, takes: ['brine'], gives: ['water'], out: 4, cap: 30000, makes: 'lithium', text: 'Takes lithium out of brine from deep wells.' },
   geo: { name: 'Geothermal plant', from: 1960, cost: 7e6, run: 2600, takes: ['brine'], gives: ['water'], out: 4, cap: 40000, makes: 'power', text: 'Uses the heat of deep brine to make electricity.' },
   port: { name: 'Export port', from: 1900, cost: 5.5e6, run: 4200, takes: ['oil', 'petrol', 'diesel'], gives: [], anywhere: true, shore: true, store: 500e3, text: 'Stores up to 500,000 barrels of each fuel for ships to take abroad. Must stand by the sea.' },
+  wind: { name: 'Wind farm', from: 1985, cost: 15e6, run: 1400, still: true, mw: 20, apart: 7, text: 'Five turbines. Best on hills and by the coast. Makes power day and night, but only when it blows.' },
+  seawind: { name: 'Offshore wind farm', from: 2000, cost: 42e6, run: 5200, still: true, mw: 40, apart: 9, atSea: 70, text: 'Stronger, steadier wind. Dear to build, and the sea must be under 70 m deep.' },
+  solar: { name: 'Solar farm', from: 1995, cost: 11e6, run: 500, still: true, mw: 22, apart: 4, text: 'Best in the desert and in summer. Dear at first, and cheaper every year.' },
+  battery: { name: 'Battery store', from: 2012, cost: 5e6, run: 500, still: true, anywhere: true, keep: 220, text: 'Keeps wind and solar power for the evening, when it sells for 35% more.' },
+  ccs: { name: 'Carbon store', from: 2000, cost: 9e6, run: 2600, still: true, onOld: true, buries: 450, text: 'Pumps carbon dioxide from factories down an old well for good. Paid by the tonne once carbon has a price.' },
   mine: { name: 'Mine', from: 1900, cost: 6e6, run: 3000, onOre: true, text: 'Digs a proved ore body. Trucks take the product to the rail yard.' },
 };
 

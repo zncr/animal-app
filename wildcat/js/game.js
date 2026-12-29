@@ -8,6 +8,7 @@ import { startWell, drillDay, canDrill, guess, complete as completeWell, fmt } f
 import { flowDay, accepts, gives, end, order, route, pipeCost, pipeLimit, pressures, endName, nearest } from './flow.js';
 import { newMarket, marketDay, pay, earn, cost, tell, year, credit, date, can, arrives } from './money.js';
 import { bid } from './trade.js';
+import { cheaper } from './clean.js';
 import { SYSTEMS } from './systems.js';
 
 const hide = (g, k, v) => Object.defineProperty(g, k, { value: v, enumerable: false, writable: true, configurable: true });
@@ -63,12 +64,15 @@ export function plug(g, id) { const w = g.wells.find(w => w.id === id); if (plug
 export const busy = (g, i) => g.wells.some(w => w.i === i) || g.nodes.some(n => n.i === i) || g.world.buyers.some(b => b.i === i);
 
 // ---- Building ----
-export const buildCost = (g, key, i) => cost(g, BUILDINGS[key].cost * (1 + (i == null ? 0 : slopeAt(g.world, i) * 3)), i);
+export const buildCost = (g, key, i) => cost(g, BUILDINGS[key].cost * cheaper(g, key) * (1 + (i == null ? 0 : slopeAt(g.world, i) * 3)), i);
 // Close enough to deep water for ships. Lakes do not count.
 const shore = (w, i) => { for (let dx = -9; dx < 10; dx++) for (let dy = -9; dy < 10; dy++) { const x = X(i) + dx, y = Y(i) + dy; if (inside(x, y) && w.height[at(x, y)] < -50) return Math.min(...[-3, 0, 3].flatMap(a => [-3, 0, 3].map(b => inside(X(i) + a, Y(i) + b) ? w.height[at(X(i) + a, Y(i) + b)] : 99))) < 0; } return false; };
 export function canBuild(g, key, i) {
   const B = BUILDINGS[key]; if (!can(g, key, B)) return `This arrives in ${arrives(g, key, B)}`;
   if (B.onWell) { const w = g.wells.find(w => w.i === i && w.owner === 1 && w.state === 'flowing'); if (!w) return 'Choose one of your open wells'; if (g.nodes.some(n => n.on === w.id)) return 'This well already has a pump'; return null; }
+  if (B.onOld) { const w = g.wells.find(w => w.i === i && w.owner === 1); if (!w || w.state !== 'plugged' || !w.comp) return 'Choose one of your old wells that has produced and been plugged'; if (g.nodes.some(n => n.i === i && n.key === key)) return 'This well already stores carbon'; return null; }
+  if (B.apart && g.nodes.some(n => n.key === key && Math.hypot(X(n.i) - X(i), Y(n.i) - Y(i)) < B.apart)) return 'Too close to your other farm. They need room between them';
+  if (B.atSea) { const z = g.world.height[i]; return z >= 0 ? 'This has to stand in the sea' : z < -B.atSea ? `Too deep here. The limit is ${B.atSea} m` : !mine(g, i) ? 'You need the lease here' : busy(g, i) ? 'Something is already built here' : null; }
   if (busy(g, i)) return 'Something is already built here'; if (!mine(g, i) && !['pump', 'comp'].includes(key) && !B.anywhere) return 'You need the lease here';
   if (g.world.height[i] < 0 && key !== 'sep' && key !== 'pump' && key !== 'comp') return 'This has to be on land';
   if (B.onOre) { const o = g.world.oreAt[i]; if (o < 0 || !proved(g)[o]) return 'Prove an ore body with a core hole first'; if (g.nodes.some(n => n.ore === o)) return 'This ore body already has a mine'; }

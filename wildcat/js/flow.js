@@ -6,6 +6,7 @@ import { clamp } from './rng.js';
 import { cost, pay, earn, lv, stopped } from './money.js';
 import { left, worth, offer, contractFor } from './trade.js';
 import { PRODUCTS, capOf, runOf, made } from './refine.js';
+import { extra as extraOil } from './revive.js';
 import { skill, quirk } from './people.js';
 
 const G = 9.81, BBL = .159, DAY = 86400;
@@ -53,7 +54,8 @@ export function pipeCost(g, path, size) { const w = g.world; let c = 0; for (let
 // ---- Wells ----
 const ULT = { oil: .28, gas: .75 };       // share of a field that its own pressure can drive out
 export const taken = (g, t) => (g.traps[t.id] || 0) / t.inPlace;
-export const pressure = (g, t) => t.p0 * (1 - .82 * Math.min(1, taken(g, t) / ULT[t.type]));
+const ult = (g, t) => ULT[t.type] * extraOil(g, t.id);   // more if the field is being flooded
+export const pressure = (g, t) => t.p0 * (1 - .82 * Math.min(1, taken(g, t) / ult(g, t)));
 // A well mostly drains the rock within about 300 m. Wells close together, rivals' too, share that rock.
 // Returns how far the easy oil round the well is used up, from 0 to 1.
 export function drained(g, w) {
@@ -61,7 +63,7 @@ export function drained(g, w) {
   for (let dx = -2; dx < 3; dx++) for (let dy = -2; dy < 3; dy++) { const x = X(w.i) + dx, y = Y(w.i) + dy; if (dx * dx + dy * dy > 5 || !inside(x, y) || W.trapAt[k][at(x, y)] !== trap) continue; vol += payAt(W, k, at(x, y), t); }
   vol *= CELL * CELL * t.poro * .7 * (t.type === 'oil' ? 6.29 / 1.25 : 35.3 / 1000 * t.p0 * .95) * (1 + w.side / 700);
   for (const o of g.wells) if (o !== w && o.comp?.trap === trap && Math.hypot(X(o.i) - X(w.i), Y(o.i) - Y(w.i)) < 4) out += (o.comp.cum || 0) * .5;
-  return Math.min(1, .8 * Math.min(1, out / Math.max(1, vol * ULT[t.type])) + .2 * Math.min(1, taken(g, t) / ULT[t.type]) + Math.max(0, taken(g, t) / ULT[t.type] - .8));
+  return Math.min(1, .8 * Math.min(1, out / Math.max(1, vol * ult(g, t))) + .2 * Math.min(1, taken(g, t) / ult(g, t)) + Math.max(0, taken(g, t) / ult(g, t) - .8));
 }
 export const liftOf = (g, w) => { const n = g.nodes.find(n => n.on === w.id && BUILDINGS[n.key].lift); return n ? BUILDINGS[n.key].lift : 0; };
 // A frack loses its grip as cracks close: hold is the share propped open by sand, the rest shuts within a year or so.

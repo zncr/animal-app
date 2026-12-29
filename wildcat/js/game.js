@@ -9,6 +9,7 @@ import { flowDay, accepts, gives, end, order, route, pipeCost, pipeLimit, pressu
 import { newMarket, marketDay, pay, earn, cost, tell, year, credit, date, can, arrives, stopped } from './money.js';
 import { bid } from './trade.js';
 import { terms } from './people.js';
+import { fieldAt, kits } from './revive.js';
 import { cheaper } from './clean.js';
 import { SYSTEMS } from './systems.js';
 
@@ -71,6 +72,7 @@ const shore = (w, i) => { for (let dx = -9; dx < 10; dx++) for (let dy = -9; dy 
 export function canBuild(g, key, i) {
   const B = BUILDINGS[key]; if (!can(g, key, B)) return `This arrives in ${arrives(g, key, B)}`;
   if (B.onWell) { const w = g.wells.find(w => w.i === i && w.owner === 1 && w.state === 'flowing'); if (!w) return 'Choose one of your open wells'; if (g.nodes.some(n => n.on === w.id)) return 'This well already has a pump'; return null; }
+  if (B.lifts) { if (fieldAt(g, i) == null) return 'Build this above an oil field that one of your wells has opened'; if (kits(g, fieldAt(g, i)).filter(n => n.key === key).length > 1) return 'Two of these are all this field can use'; }
   if (B.onOld) { const w = g.wells.find(w => w.i === i && w.owner === 1); if (!w || w.state !== 'plugged' || !w.comp) return 'Choose one of your old wells that has produced and been plugged'; if (g.nodes.some(n => n.i === i && n.key === key)) return 'This well already stores carbon'; return null; }
   if (B.apart && g.nodes.some(n => n.key === key && Math.hypot(X(n.i) - X(i), Y(n.i) - Y(i)) < B.apart)) return 'Too close to your other farm. They need room between them';
   if (B.atSea) { const z = g.world.height[i]; return z >= 0 ? 'This has to stand in the sea' : z < -B.atSea ? `Too deep here. The limit is ${B.atSea} m` : !mine(g, i) ? 'You need the lease here' : busy(g, i) ? 'Something is already built here' : null; }
@@ -82,7 +84,7 @@ export function canBuild(g, key, i) {
 }
 export function build(g, key, i) {
   const no = canBuild(g, key, i); if (no) return no; const c = buildCost(g, key, i); if (c > g.cash) return 'Not enough cash'; pay(g, c, 'Building');
-  const n = { id: g.next++, key, i }; if (BUILDINGS[key].onWell) n.on = g.wells.find(w => w.i === i).id; if (BUILDINGS[key].onOre) n.ore = g.world.oreAt[i]; if (key === 'tank') n.stock = 0;
+  const n = { id: g.next++, key, i }; if (BUILDINGS[key].onWell) n.on = g.wells.find(w => w.i === i).id; if (BUILDINGS[key].onOre) n.ore = g.world.oreAt[i]; if (key === 'tank') n.stock = 0; if (BUILDINGS[key].lifts) n.trap = fieldAt(g, i);
   g.nodes.push(n); return null;
 }
 export function remove(g, id) { if (id[0] === 'p') g.pipes = g.pipes.filter(p => 'p' + p.id !== id); else { g.nodes = g.nodes.filter(n => 'n' + n.id !== id); g.pipes = g.pipes.filter(p => p.from !== id && p.to !== id); } return null; }

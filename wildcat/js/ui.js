@@ -9,13 +9,14 @@ import { potential, end, endName, gives } from './flow.js';
 import { cost, credit, can, arrives } from './money.js';
 import { bid, room } from './trade.js';
 import { esc, big, day, pct, press, dl, spark } from './kit.js';
+import { PARTS, taker, theirs } from './partners.js';
 import { createSound } from './sound.js';
 import { PANELS } from './panels/index.js';
 import { drawBelow, drawProfile } from './section.js';
 
 const $ = id => document.getElementById(id), KEY = 'wildcat.save2', LOOK = 'wildcat.look';
 let g = null, view = null, speed = 0, shown = 0, last = 0, owed = 0, lastNews = 0, html = '', held = false;
-const ui = { tool: 'spot', at: null, sel: null, scan: 's2d', dir: 'x', layer: null, build: 'sep', from: null, to: null, kind: null, size: 'p3', careful: 0, plan: { k: null, rig: null, mud: 'mid', casing: 'basic', side: 0, dir: 0 }, stages: 12, under: false, msg: '', tab: 'money' };
+const ui = { tool: 'spot', at: null, sel: null, scan: 's2d', dir: 'x', layer: null, build: 'sep', from: null, to: null, kind: null, size: 'p3', careful: 0, plan: { k: null, rig: null, mud: 'mid', casing: 'basic', side: 0, dir: 0, part: 0 }, stages: 12, under: false, msg: '', tab: 'money' };
 const pick = { era: 'modern', region: 'plains', harsh: 'fair' };
 const HARSH = { gentle: { name: 'Gentle', text: 'Small bumps and good news.' }, fair: { name: 'Fair warning', text: 'Signs first. Upkeep prevents most of it.' }, brutal: { name: 'Brutal', text: 'One bad day can finish you.' } };
 const more = (what, ...a) => PANELS.map(p => p[what]?.(g, ...a) || '').join('');
@@ -88,7 +89,8 @@ function plan(i, k, see) {
   if (!rigs.length) return '<p class="warn">No rig can work at sea yet.</p>'; if (!rigs.some(([r]) => r === p.rig)) p.rig = (rigs.find(([, r]) => r.max > o.depth + 60) || rigs[0])[0]; const R = RIGS[p.rig]; if (!R.side) p.side = 0; const full = { ...p, i, k }, no = canDrill(g, full), e = guess(g, full), pickOne = (t, set, key) => `<h3>${t}</h3><div class="choice">${set.map(([v, r]) => `<button data-do="set" data-k="${key}" data-v="${v}" ${press(p[key] === v)}>${r.name}</button>`).join('')}</div>`;
   return `<h3>Plan a well</h3><p class="note">Aiming for the ${LAYERS[k].name}.</p>${pickOne('Rig', rigs, 'rig')}<p class="note">${R.how}</p>${pickOne('Mud', Object.entries(MUD), 'mud')}<p class="note">${MUD[p.mud].text}</p>${pickOne('Casing', Object.entries(CASING), 'casing')}<p class="note">${CASING[p.casing].text}</p>
   ${R.side ? `<h3>Sideways through the layer: <output id="sideO">${p.side ? fmt(p.side) + ' m' : 'no'}</output></h3><input type="range" id="side" aria-label="Metres to run sideways" data-set="side" min="0" max="3000" step="250" value="${p.side}">${p.side ? `<div class="choice">${['East', 'South', 'West', 'North'].map((n, v) => `<button data-do="set" data-k="dir" data-v="${v}" ${press(+p.dir === v)}>${n}</button>`).join('')}</div>` : ''}` : ''}
-  ${dl([['Likely cost', `${big(e.cost)} or more`], ['Likely time', `${Math.round(e.days)} days`]])}${no ? `<p class="warn">${no}.</p>` : ''}<div class="row"><button class="main" data-do="drill" ${no ? 'disabled' : ''}>Drill here</button><button data-do="core">Core hole, ${big(G.surveyCost(g, 'core', i))}</button></div><p class="note">A core hole goes to 500 m and proves coal and metals, not oil.</p>`;
+  <h3>Share the risk</h3><div class="choice">${PARTS.map(v => `<button data-do="set" data-k="part" data-v="${v}" ${press(+p.part === v)}>${v ? `Sell ${v * 100}%` : 'All mine'}</button>`).join('')}</div>${+p.part ? `<p class="note">${taker(g, i, k) ? `${RIVALS[taker(g, i, k) - 2].name} would pay ${pct(theirs(+p.part))} of the drilling, and then take ${pct(+p.part)} of what the well earns.` : 'No company wants to join. The odds look too poor, so you would pay for it all.'}</p>` : ''}
+  ${dl([['Likely cost', `${big(e.cost)} or more`], +p.part && taker(g, i, k) && ['Your part', `${big(e.cost * (1 - theirs(+p.part)))} or more`], ['Likely time', `${Math.round(e.days)} days`]])}${no ? `<p class="warn">${no}.</p>` : ''}<div class="row"><button class="main" data-do="drill" ${no ? 'disabled' : ''}>Drill here</button><button data-do="core">Core hole, ${big(G.surveyCost(g, 'core', i))}</button></div><p class="note">A core hole goes to 500 m and proves coal and metals, not oil.</p>`;
 }
 const trial = () => { const key = [ui.from, ui.to, ui.kind, ui.size, ui.careful].join(); if (trial.key !== key || trial.day !== g.day) { trial.p = G.planPipe(g, ui.from, ui.to, ui.kind, ui.size, ui.careful); trial.key = key; trial.day = g.day; } return trial.p; };
 

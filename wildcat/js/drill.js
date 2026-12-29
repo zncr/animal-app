@@ -5,6 +5,8 @@ import { prospect, seen, knowsFault } from './survey.js';
 import { cost, pay, tell, can, arrives } from './money.js';
 import { rng, fbm, hash, clamp } from './rng.js';
 import { potential } from './flow.js';
+import { startBlow, slips } from './blowout.js';
+import { join, split } from './partners.js';
 import { skill, quirk, crew } from './people.js';
 import { shake, banned } from './waste.js';
 
@@ -29,14 +31,14 @@ export function guess(g, p) {
 }
 export function startWell(g, p) {
   const id = g.next++;
-  const w = { id, owner: 1, i: p.i, k: p.k, rig: p.rig, mud: p.mud, casing: p.casing, side: p.side || 0, dir: p.dir || 0, state: 'drilling', depth: 0, run: 0, wait: 0, reached: 0, days: 0, spent: 0, log: [], found: [], open: true, comp: null, name: `Well ${g.wells.filter(o => o.owner === 1).length + 1}` };
-  g.wells.push(w); spend(g, w, cost(g, RIGS[p.rig].move, p.i)); return w;
+  const w = { id, owner: 1, i: p.i, k: p.k, rig: p.rig, mud: p.mud, casing: p.casing, side: p.side || 0, dir: p.dir || 0, state: 'drilling', depth: 0, run: 0, wait: 0, reached: 0, days: 0, spent: 0, log: [], found: [], open: true, comp: null, partner: null, name: `Well ${g.wells.filter(o => o.owner === 1).length + 1}` };
+  g.wells.push(w); join(g, w, p.part || 0); spend(g, w, cost(g, RIGS[p.rig].move, p.i)); return w;
 }
-const spend = (g, w, c) => { w.spent += c; pay(g, c, 'Drilling'); };
+const spend = (g, w, c) => { w.spent += c; pay(g, c, 'Drilling'); split(g, w, c); };
 
 export function drillDay(g, w, r) {
   const R = RIGS[w.rig], M = MUD[w.mud], C = CASING[w.casing], col = column(g.world, w.i), rop = R.rop * M.drill * crew(g).speed;
-  w.days++; spend(g, w, cost(g, R.day, w.i));
+  if (g.blow?.w === w.id) return; w.days++; spend(g, w, cost(g, R.day, w.i));
   if (w.wait > 0) { w.wait--; return; }
   let left = 1;
   while (left > 0) {
@@ -66,7 +68,7 @@ function trouble(g, w, c, r) {
   for (const [key, T] of Object.entries(TROUBLE)) {
     if (T.where.pay ? !(c.pay > 0) : !T.where.rock.includes(c.rockKey)) continue;
     const over = c.trap ? c.trap.over ** 4 : 1, odds = T.odds * R.risk * B.trouble * (T.by === 'kick' ? M.kick * over : T.by === 'loss' ? M.loss : 1) * (T.bad ? C.bad * C.bad : 1);
-    if (r() > odds) continue;
+    if (r() > odds) continue; if (key === 'blow' || key === 'kick' && r() < slips(g, w)) return startBlow(g, w, key === 'blow' ? 1 : 0);
     const k = r() ** 1.5, days = Math.max(1, Math.round((T.days[0] + k * (T.days[1] - T.days[0])) * (1 - .25 * skill(g, 'boss')))), bill = cost(g, (T.cost[0] + k * (T.cost[1] - T.cost[0])) * C.bad * B.bill, w.i);
     w.wait += days; spend(g, w, bill);
     w.log.push({ k: c.k, trouble: key, depth: Math.round(w.depth), days, bill });

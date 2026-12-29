@@ -17,5 +17,6 @@ import people from './people.js';
 import clean from './clean.js';
 import extras from './extras.js';
 import frack from './frack.js';
+import wells2 from './wells2.js';
 import world from './world.js';
-export const PANELS = [cities, events, auctions, companies, reserves, research, people, world, clean, extras, frack];
+export const PANELS = [wells2, cities, events, auctions, companies, reserves, research, people, world, clean, extras, frack];

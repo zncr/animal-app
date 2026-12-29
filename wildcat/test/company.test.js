@@ -2,15 +2,16 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import { ERAS, REGIONS, SURVEYS, TROUBLE } from '../js/data.js';
-import { RES, TIGHT, blockOf, payAt } from '../js/geology.js';
+import { X, Y, RES, TIGHT, blockOf, payAt } from '../js/geology.js';
 import { guess } from '../js/drill.js';
 import { site } from './site.js';
 
+const away = (t, s) => Math.hypot(X(t.crestAt) - X(s), Y(t.crestAt) - Y(s));
 test('every start can afford a scan, a lease and two or three holes, not six', () => {
-  for (const era of Object.keys(ERAS)) for (const region of Object.keys(REGIONS)) { const g = G.newGame({ seed: 3, region, era }), i = g.world.traps.find(t => t.layer === RES[0] && t.fill && g.world.height[t.crestAt] > 0).crestAt, hole = guess(g, { i, k: RES[0], rig: era === 'wild' ? 'cable' : 'rotary', mud: 'mid', casing: 'basic' }).cost + G.leaseCost(g, blockOf(i)), n = g.cash / hole; assert.ok(n > 1.8 && n < 8, `${era} ${region}: ${n.toFixed(1)} holes`); }
+  for (const era of Object.keys(ERAS)) for (const region of Object.keys(REGIONS)) { const g = G.newGame({ seed: 3, region, era }), s = g.world.start, i = g.world.traps.filter(t => t.layer === RES[0] && t.fill && g.world.height[t.crestAt] > 0).sort((a, b) => away(a, s) - away(b, s))[0].crestAt, hole = guess(g, { i, k: RES[0], rig: era === 'wild' ? 'cable' : 'rotary', mud: 'mid', casing: 'basic' }).cost + G.leaseCost(g, blockOf(i)), n = g.cash / hole; assert.ok(n > 1.8 && n < 8, `${era} ${region}: ${n.toFixed(1)} holes`); }
 });
 test('a good well pays back within a year and then declines', () => {
-  const { g } = site(), cost = g.wells[0].spent + 3.5e5, start = g.cash; let first = 0, paid = null; for (let d = 0; d < 365 * 5; d++) { G.tick(g); if (d === 30) first = g.flow.sold.oil; if (paid === null && g.cash - start > cost) paid = d; }
+  const { g } = site(3), cost = g.wells[0].spent + 3.5e5, start = g.cash; let first = 0, paid = null; for (let d = 0; d < 365 * 5; d++) { G.tick(g); if (d === 30) first = g.flow.sold.oil; if (paid === null && g.cash - start > cost) paid = d; }
   assert.ok(paid > 40 && paid < 365, `paid back on day ${paid}`); assert.ok((g.flow.sold.oil || 0) < first * .8, `${first} then ${g.flow.sold.oil}`);
 });
 test('dry holes and no income end in the bank closing you', () => { const g = G.newGame({ seed: 2 }); g.cash = 1000; G.lease(g, 0); g.owner[0] = 1; g.cash = -10; for (let d = 0; d < 60; d++) G.tick(g); assert.ok(g.over); const day = g.day; G.tick(g); assert.equal(g.day, day); });

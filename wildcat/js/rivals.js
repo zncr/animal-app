@@ -15,7 +15,7 @@ function look(g, b, who) {
   for (const o of g.wells) if (o.state === 'flowing' && Math.abs(b % NB - blockOf(o.i) % NB) < 2 && Math.abs((b / NB | 0) - (blockOf(o.i) / NB | 0)) < 2) s += 2.5;
   return s;
 }
-export function rivalsDay(g, r) {
+export function day(g, r) {
   if (g.day < 150) return;   // time for a new company to find its feet
   RIVALS.forEach((R, n) => {
     const who = n + 2;

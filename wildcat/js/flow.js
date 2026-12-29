@@ -4,6 +4,7 @@ import { BUILDINGS, PIPES, FLUIDS, CELL, N, TRUCK, CART, FLARE, GOODS } from './
 import { X, Y, at, inside, heat, column, slopeAt, payAt } from './geology.js';
 import { clamp } from './rng.js';
 import { cost, pay, earn, lv } from './money.js';
+import { bid, room } from './trade.js';
 
 const G = 9.81, BBL = .159, DAY = 86400;
 const head = (density, dz) => density * G * dz / 1e5;           // bar needed to climb dz metres
@@ -45,7 +46,7 @@ export function route(w, a, b, careful = 0) {
   }
   const path = [b]; while (path[0] !== a) { const p = from[path[0]]; if (p < 0) return null; path.unshift(p); } return path;
 }
-export function pipeCost(g, path, size) { const w = g.world; let c = 0; for (let k = 1; k < path.length; k++) { const l = Math.hypot(X(path[k]) - X(path[k - 1]), Y(path[k]) - Y(path[k - 1])) * CELL, s = Math.abs(w.height[path[k]] - w.height[path[k - 1]]) / l; c += l / 1000 * PIPES[size].perKm * (1 + s * 4) * (w.height[path[k]] < 0 ? 3.5 : 1); } return cost(g, c); }
+export function pipeCost(g, path, size) { const w = g.world; let c = 0; for (let k = 1; k < path.length; k++) { const l = Math.hypot(X(path[k]) - X(path[k - 1]), Y(path[k]) - Y(path[k - 1])) * CELL, s = Math.abs(w.height[path[k]] - w.height[path[k - 1]]) / l; c += l / 1000 * PIPES[size].perKm * (1 + s * 4) * (w.height[path[k]] < 0 ? 3.5 : 1); } return cost(g, c, path[path.length >> 1]); }
 
 // ---- Wells ----
 const ULT = { oil: .28, gas: .75 };       // share of a field that its own pressure can drive out
@@ -123,7 +124,7 @@ export function flowDay(g, real = true) {
 }
 function pass(g, ord, hold, real) {
   const W = g.world, came = {}, take = {}, pipes = {}, nodes = {}, sold = {}, L = lv(g), bought = {};
-  const sell = (good, q, rate, where) => { if (q <= 0) return; sold[good] = (sold[good] || 0) + q; if (real) earn(g, q * g.price[good] * rate, GOODS[good].name); };
+  const sell = (good, q, buyer) => { if (q <= 0) return; sold[good] = (sold[good] || 0) + q; const id = g.world.buyers.indexOf(buyer), b = bought[id] ||= {}; b[good] = (b[good] || 0) + q; if (real) earn(g, q * bid(g, buyer, good), GOODS[good].name); };   // bought: goods taken today by each buyer
   const out = {}; for (const p of g.pipes) out[p.from + p.kind] = p;
   // Sends a flow down the pipe of its kind. Returns the share that got away.
   const send = (id, kind, s) => {
@@ -139,12 +140,12 @@ function pass(g, ord, hold, real) {
       nodes[id] = { ...f, note: p ? k < .97 ? 'Held back: something further on is full or blocked' : q.note : 'Not connected to anything', potential: q };
       if (real && p) { const c = e.comp; c.age++; c.cum += f.oil || f.gas; if (c.trap != null) { const t = W.traps[c.trap]; g.traps[t.id] = (g.traps[t.id] || 0) + f[t.type] * got; } }
     } else if (id[0] === 'n') {
-      const B = BUILDINGS[e.key], n = nodes[id] = { in: s }; if (real) pay(g, cost(g, B.run), 'Running costs'); if (B.onWell || B.onOre) continue;
+      const B = BUILDINGS[e.key], n = nodes[id] = { in: s }; if (real) pay(g, cost(g, B.run, e.i), 'Running costs'); if (B.onWell || B.onOre || B.still) continue;
       const total = e.key === 'sep' ? s.oil + s.water : (B.takes || []).reduce((a, k) => a + (s[k] || 0), 0), fit = B.cap && total > B.cap ? B.cap / total : 1; take[id] = fit;
       if (e.key === 'tank') {
         let have = (e.stock || 0) + s.oil; const p = out[id + 'oil']; let gone = 0;
         if (p) gone = have * send(id, 'oil', { oil: have });
-        else if (e.trucks !== false) { const b = truckTo(g, e.i); if (b) { gone = Math.min(have, TRUCK.cap); sell('oil', gone, b.buyer.takes.oil, b.buyer); if (real) pay(g, gone * b.fee * L, 'Trucks'); n.truck = gone; n.fee = b.fee * L; n.to = b.buyer.name; } }
+        else if (e.trucks !== false) { const b = truckTo(g, e.i); if (b) { gone = Math.min(have, TRUCK.cap); sell('oil', gone, b.buyer); if (real) pay(g, gone * b.fee * L, 'Trucks'); n.truck = gone; n.fee = b.fee * L; n.to = b.buyer.name; } }
         have -= gone; const over = Math.max(0, have - B.keep); if (over) take[id] = s.oil ? Math.max(0, 1 - over / s.oil) : 1; n.stock = Math.min(have, B.keep); n.full = n.stock / B.keep; if (real) e.stock = n.stock;
         continue;
       }
@@ -152,23 +153,25 @@ function pass(g, ord, hold, real) {
       if (e.key === 'inject') { n.put = f.water; continue; }
       if (B.makes === 'helium') { const q = (f.he || 0) * .9; f.he = 0; n.made = q; ship(g, 'helium', q, sell, e.i, real); }
       if (B.makes === 'lithium') { const q = (f.li || 0) * 5.32 / 1000 * .8; n.made = q; ship(g, 'lithium', q, sell, e.i, real); f.water += f.brine || 0; }
-      if (B.makes === 'power') { const q = (f.heat || 0) * .45; n.made = q; sell('power', q, 1); f.water += f.brine || 0; }
+      if (B.makes === 'power') { const q = (f.heat || 0) * .45; n.made = q; sell('power', q, nearest(g, e.i, 'power')); f.water += f.brine || 0; }
       if (f.oil > 0) { const k = send(id, 'oil', f); take[id] = Math.min(take[id], k); }
       if (B.takes.includes('brine') && !B.makes && f.brine > 0) take[id] = Math.min(take[id], send(id, 'brine', f));
       if (f.gas > 0) { const left = f.gas * (1 - send(id, 'gas', f)); n.burned = left; if (real && left > 0) pay(g, left * FLARE * L, 'Burning gas'); }
       if (f.water > 0) { const left = f.water * (1 - send(id, 'water', f)); n.carted = left; if (real && left > 0) pay(g, left * CART * L, 'Water'); }
     } else {
       const n = nodes[id] = { in: s }; let k = 1;
-      for (const good of ['oil', 'gas']) if (s[good] > 0) { const cap = e.cap[good] ?? Infinity, q = Math.min(s[good], cap); sell(good, q, e.takes[good], e); if (good === 'oil') k = Math.min(k, q / s[good]); }
-      take[id] = k; bought[id] = s;
+      for (const good of ['oil', 'gas']) if (s[good] > 0) { const q = Math.min(s[good], room(g, e, good)); sell(good, q, e); if (good === 'oil') k = Math.min(k, q / s[good]); }
+      take[id] = k;
     }
   }
-  return { take, pipes, nodes, sold };
+  return { take, pipes, nodes, sold, bought };
 }
 // Trucks go to whichever buyer leaves the most money after the drive.
 export function truckTo(g, i, good = 'oil') {
   if (g.world.height[i] < 0) return null; let best = null;
-  g.world.buyers.forEach(b => { if (!b.takes[good]) return; const km = Math.hypot(X(b.i) - X(i), Y(b.i) - Y(i)) * CELL / 1000 * 1.35, fee = TRUCK.base + TRUCK.perKm * km * (1 + slopeAt(g.world, i)), net = g.price[good] * b.takes[good] - fee * lv(g); if (!best || net > best.net) best = { buyer: b, fee, net, km }; });
+  g.world.buyers.forEach(b => { if (!b.takes[good]) return; const km = Math.hypot(X(b.i) - X(i), Y(b.i) - Y(i)) * CELL / 1000 * 1.35, fee = TRUCK.base + TRUCK.perKm * km * (1 + slopeAt(g.world, i)), net = bid(g, b, good) - fee * lv(g); if (!best || net > best.net) best = { buyer: b, fee, net, km }; });
   return best;
 }
-export function ship(g, good, q, sell, i, real) { sell(good, q, 1); if (real) pay(g, q * g.price[good] * .03, 'Trucks'); }
+// The closest buyer of a good, by straight line.
+export const nearest = (g, i, good) => g.world.buyers.filter(b => b.takes[good]).sort((a, b) => Math.hypot(X(a.i) - X(i), Y(a.i) - Y(i)) - Math.hypot(X(b.i) - X(i), Y(b.i) - Y(i)))[0];
+export function ship(g, good, q, sell, i, real) { sell(good, q, nearest(g, i, good)); if (real) pay(g, q * g.price[good] * .03, 'Trucks'); }

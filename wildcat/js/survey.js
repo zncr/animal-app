@@ -1,14 +1,17 @@
 // What scans show. A scan never tells the truth: it gives the truth blurred, with noise,
 // and always the same noise in the same place, so paying twice does not help.
-import { N, BLOCK, LAYERS, SURVEYS, ORES } from './data.js';
+import { N, BLOCK, LAYERS, SURVEYS, ORES, LINE } from './data.js';
 import { at, X, Y, inside, payAt, RES, TIGHT, SALT } from './geology.js';
 import { noise, fbm, hash, clamp } from './rng.js';
 
+// The first and last cell of a seismic line, counted along its own direction.
+export const lineSpan = s => { const c = s.dir === 'x' ? X(s.i) : Y(s.i), a = clamp(c - LINE / 2, 0, N - LINE); return [a, a + LINE - 1]; };
+const onLine = (s, i) => { const [a, b] = lineSpan(s), c = s.dir === 'x' ? X(i) : Y(i); return c >= a && c <= b; };
 // The cells a scan covers, given where it was centred.
 export function covers(s, i) {
   const a = SURVEYS[s.key].area;
   if (a === 'point') return i === s.i;
-  if (a === 'line') return s.dir === 'x' ? Y(i) === Y(s.i) : X(i) === X(s.i);
+  if (a === 'line') return (s.dir === 'x' ? Y(i) === Y(s.i) : X(i) === X(s.i)) && onLine(s, i);
   const nb = N / BLOCK, lo = v => clamp(((v / BLOCK) | 0) - ((a - 1) >> 1), 0, nb - a) * BLOCK, x0 = lo(X(s.i)), y0 = lo(Y(s.i));
   return X(i) >= x0 && X(i) < x0 + a * BLOCK && Y(i) >= y0 && Y(i) < y0 + a * BLOCK;
 }
@@ -47,7 +50,7 @@ export function sight(g, i) {
   const take = (t, s, k) => { if (t > trust) { trust = t; by = k; } sigma = Math.min(sigma, s); };
   if (seen(g, 'walk', i)) take(SURVEYS.walk.trust, 80, 'walk');
   if (seen(g, 'grav', i)) take(SURVEYS.grav.trust, 70, 'grav');
-  for (const s of done(g, 's2d')) { const d = Math.abs(s.dir === 'x' ? Y(i) - Y(s.i) : X(i) - X(s.i)); if (d <= 4) take(SURVEYS.s2d.trust * (1 - d * .17), SURVEYS.s2d.sigma + d * 14, 's2d'); }
+  for (const s of done(g, 's2d')) { const d = Math.abs(s.dir === 'x' ? Y(i) - Y(s.i) : X(i) - X(s.i)); if (d <= 4 && onLine(s, i)) take(SURVEYS.s2d.trust * (1 - d * .17), SURVEYS.s2d.sigma + d * 14, 's2d'); }
   if (seen(g, 's3d', i)) take(SURVEYS.s3d.trust, SURVEYS.s3d.sigma, 's3d');
   return { trust, sigma, by };
 }

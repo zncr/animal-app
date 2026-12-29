@@ -1,12 +1,18 @@
 // Money, dates, prices and the news feed. Everything that costs or earns goes through pay and earn.
-import { GOODS, REGIONS, ERAS, level } from './data.js';
+import { GOODS, REGIONS, ERAS, CELL, level } from './data.js';
+import { X, Y, biome } from './geology.js';
 import { clamp } from './rng.js';
 
 export const date = g => new Date(Date.UTC(ERAS[g.era].year, 0, 1 + g.day));
 export const year = g => date(g).getUTCFullYear();
 export const lv = g => level(g.year + date(g).getUTCMonth() / 12);
-// Turns a price in today's money into what it costs in this region and year.
-export const cost = (g, base) => base * lv(g) * REGIONS[g.region].cost;
+// How dear it is to work at a cell: the kind of country, and how far it is from your nearest field office.
+export function dear(g, i) { let d = 1e9; for (const n of g.nodes) if (n.key === 'office') d = Math.min(d, Math.hypot(X(n.i) - X(i), Y(n.i) - Y(i)) * CELL / 1000); return REGIONS[biome(g.world, i)].cost * (1 + .4 * clamp((d - 6) / 8, 0, 1)); }
+// Turns a price in today's money into what it costs this year, at a cell if one is given.
+export const cost = (g, base, i = null) => base * lv(g) * (i == null ? 1 : dear(g, i));
+// The year a tool arrives for you. Research (g.early) brings it forward. key is its name in its table.
+export const arrives = (g, key, T) => T.from - (g.early?.[key] || 0);
+export const can = (g, key, T) => g.year >= arrives(g, key, T) && g.year <= (T.to || 9999);
 export function pay(g, c, kind) { g.cash -= c; g.month.out[kind] = (g.month.out[kind] || 0) + c; }
 export function earn(g, c, kind) { g.cash += c; g.month.in[kind] = (g.month.in[kind] || 0) + c; }
 export function tell(g, tone, title, text, i = null, more = null) { g.news.unshift({ id: g.next++, day: g.day, tone, title, text, i, more }); if (g.news.length > 60) g.news.pop(); }

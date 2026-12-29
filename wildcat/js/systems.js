@@ -1,0 +1,12 @@
+// Parts of the game that run by themselves. Each may export start(g), called once for a new company,
+// and day(g, r), called at the end of every day after the day's flow and sales are known. Order matters.
+import * as people from './people.js';
+import * as research from './research.js';
+import * as cities from './cities.js';
+import * as reserves from './reserves.js';
+import * as rivals from './rivals.js';
+import * as auctions from './auctions.js';
+import * as shares from './shares.js';
+import * as waste from './waste.js';
+import * as events from './events.js';
+export const SYSTEMS = [people, research, cities, reserves, rivals, auctions, shares, waste, events];

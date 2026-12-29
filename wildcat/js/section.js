@@ -1,7 +1,7 @@
 // Flat drawings: the seismic slice, the "what we think is below" cut, and the pipe profile.
-import { N, CELL, LAYERS, ROCKS, MAXDEPTH, FLUIDS, SURVEYS } from './data.js';
+import { N, LINE, CELL, LAYERS, ROCKS, MAXDEPTH, FLUIDS, SURVEYS } from './data.js';
 import { at, X, Y, column, RES, payAt } from './geology.js';
-import { sight, seenTop, bright } from './survey.js';
+import { lineSpan, sight, seenTop, bright } from './survey.js';
 import { hash, clamp } from './rng.js';
 
 export const SKY = { plains: ['#a9cfe3', '#dfeefa'], desert: ['#e9cfa6', '#fbeed6'], arctic: ['#c3d6e0', '#eef6fb'], coast: ['#93c6da', '#dff0f7'] };
@@ -9,9 +9,9 @@ const GAP = { cover: 0, aquifer: .35, coal: .8, seal1: -.4, sandA: .6, seal2: -.
 const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
 // Echoes along a line, in the usual red, white and blue. Depths run from the surface to MAXDEPTH - 300 at every point.
 export function seismic(g, s) {
-  const w = g.world, S = SURVEYS.s2d, W = N * 4, H = 400, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H), full = MAXDEPTH - 300;
+  const w = g.world, S = SURVEYS.s2d, [from] = lineSpan(s), W = LINE * 4, H = 400, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H), full = MAXDEPTH - 300;
   for (let px = 0; px < W; px++) {
-    const n = Math.min(N - 1, px >> 2), i = s.dir === 'x' ? at(n, Y(s.i)) : at(X(s.i), n), z = w.height[i], a = new Float32Array(H), span = full + z;
+    const n = from + (px >> 2), i = s.dir === 'x' ? at(n, Y(s.i)) : at(X(s.i), n), z = w.height[i], a = new Float32Array(H), span = full + z;
     LAYERS.forEach((L, k) => { if (!GAP[L.key]) return; const d = (seenTop(w, k, i, S.sigma * .35) + z + (hash(px, k, 61) - .5) * 14) / span * H, b = RES.includes(k) ? .55 + bright(w, k, i) * 1.5 : 1; for (let y = Math.max(0, d - 14 | 0); y < Math.min(H, d + 14); y++) { const u = (y - d) / 3.4; a[y] += GAP[L.key] * b * (1 - 2 * u * u) * Math.exp(-u * u); } });
     for (let y = 0; y < H; y++) { const v = clamp(a[y] + (hash(px, y >> 1, 62) - .5) * S.noise * 1.5 + (hash(px >> 3, y >> 2, 63) - .5) * S.noise * (.6 + y / H), -1, 1), c = v > 0 ? mix([244, 243, 238], [178, 34, 34], v) : mix([244, 243, 238], [24, 62, 140], -v), o = (y * W + px) * 4; im.data.set([c[0], c[1], c[2], 255], o); }
   }

@@ -23,10 +23,12 @@
 <div id="key" hidden></div>
 
 <nav id="tools" aria-label="Tools" hidden>
-  <button data-tool="spot">Look</button><button data-tool="scan">Scan</button><button data-tool="build">Build</button><button data-tool="pipe">Pipes</button><button data-tool="money">Money</button><button data-tool="news">News</button>
+  <button data-tool="spot">Look</button><button data-tool="scan">Scan</button><button data-tool="build">Build</button><button data-tool="pipe">Pipes</button><button data-tool="company">Company</button>
   <button id="under" aria-pressed="false">Underground</button>
 </nav>
 <section id="panel" aria-label="Details" hidden><p id="hint"></p><div id="body"></div></section>
+
+<div id="ask" role="dialog" aria-modal="true" aria-label="A decision to make" hidden></div>
 
 <main id="menu">
   <div class="sheet">
@@ -36,7 +38,8 @@
     <form id="found">
       <label for="fName">Company name</label><input id="fName" maxlength="24" value="Wildcat Resources" autocomplete="off">
       <fieldset><legend>When</legend><div id="fEra" class="pick"></div></fieldset>
-      <fieldset><legend>Where</legend><div id="fReg" class="pick"></div></fieldset>
+      <fieldset><legend>Your first office</legend><div id="fReg" class="pick"></div></fieldset>
+      <fieldset><legend>Events and accidents</legend><div id="fHard" class="pick three"></div></fieldset>
       <button class="main" id="fGo">Start the company</button>
     </form>
     <p id="load" role="status">Loading the 3D view</p>

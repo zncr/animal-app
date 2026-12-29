@@ -19,7 +19,7 @@ test('layers stay in order and oil never sits below its spill point', () => {
 });
 test('better scans sort good ground from bad better', () => {
   // Average odds given to spots that hold oil or gas, less those that do not.
-  const gap = key => { let good = 0, bad = 0, ng = 0, nb = 0; for (const seed of [3, 4, 5]) { const g = G.newGame({ seed }); g.cash = 1e12; if (key) for (let b = 0; b < 144; b++) G.survey(g, key, G.blockCell(b)); g.day = 200; const w = g.world; for (let i = 5; i < N * N; i += 53) for (const o of prospect(g, i)) if (!o.tight) payAt(w, o.k, i) > 4 ? (good += o.chance, ng++) : (bad += o.chance, nb++); } return good / ng - bad / nb; };
+  const gap = key => { let good = 0, bad = 0, ng = 0, nb = 0; for (const seed of [3, 4, 5]) { const g = G.newGame({ seed }); g.cash = 1e12; if (key) for (let b = 0; b < 576; b++) G.survey(g, key, G.blockCell(b)); g.day = 200; const w = g.world; for (let i = 5; i < N * N; i += 53) for (const o of prospect(g, i)) if (!o.tight) payAt(w, o.k, i) > 4 ? (good += o.chance, ng++) : (bad += o.chance, nb++); } return good / ng - bad / nb; };
   const none = gap(null), grav = gap('grav'), three = gap('s3d'); assert.ok(Math.abs(none) < .02, `blind ${none}`); assert.ok(grav > .03, `gravity ${grav}`); assert.ok(three > grav + .15, `3D ${three}`);
 });
 test('ore scans light up over ore', () => { const w = makeWorld(9, 'plains'); for (const [key, kind] of [['mag', 'copper'], ['chem', 'gold'], ['rad', 'uranium']]) { const f = field(w, key), o = w.ores.find(o => o.kind === kind), mean = f.reduce((a, b) => a + b) / f.length; assert.ok(f[o.i] > mean + .15, `${key}: ${f[o.i]} against ${mean}`); } });

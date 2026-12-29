@@ -1,8 +1,8 @@
 // All the game's content. New rocks, surveys, rigs, problems, buildings and buyers are added here;
 // the other files read these tables and should not need to know the names in them.
 
-export const N = 96;          // the map is N x N cells
-export const CELL = 125;      // metres along a cell, so the map is 12 km across
+export const N = 192;         // the map is N x N cells
+export const CELL = 125;      // metres along a cell, so the map is 24 km across
 export const BLOCK = 8;       // a lease block is 8 x 8 cells: 1 km square
 export const NB = N / BLOCK;  // blocks along a side
 
@@ -35,12 +35,13 @@ export const LAYERS = [
 ];
 export const MAXDEPTH = 3700;
 
-// cost: how dear work is here. relief: hills in metres. sea: share of the map under water.
+// The four kinds of country, joined up on one map. cost: how dear work is here. relief: hills in metres.
+// toward: which side of the map it lies on; the sea may be mirrored to the west. domes and salt: folds per region.
 export const REGIONS = {
-  plains: { name: 'Prairie', text: 'Gentle hills and good roads. Cheap to work in, and buyers are close.', cost: 1, relief: 130, sea: 0, domes: 9, salt: 1, trees: .25, low: '#7f9a4e', high: '#b9b070', rock: '#8f8a72', treeCol: '#3f6b35' },
-  desert: { name: 'Desert', text: 'Big folds that hold big fields, but hilly ground and long pipelines.', cost: 1.25, relief: 330, sea: 0, domes: 12, salt: 3, trees: .02, low: '#d9ad6b', high: '#c07f4c', rock: '#9b5a3c', treeCol: '#7d8a4a' },
-  arctic: { name: 'Arctic', text: 'Rich in metals and gas. Everything costs far more, and pipes need heating.', cost: 1.8, relief: 260, sea: .12, domes: 11, salt: 1, trees: .1, low: '#a9b8a0', high: '#eef3f5', rock: '#7e868c', treeCol: '#3b5a4e' },
-  coast:  { name: 'Coast and shelf', text: 'Half land, half sea. The largest finds lie offshore, where one dry hole can ruin you.', cost: 1.15, relief: 210, sea: .5, domes: 12, salt: 4, trees: .4, low: '#6f9a58', high: '#a7a878', rock: '#87857c', treeCol: '#2f6240' },
+  plains: { name: 'Prairie', text: 'Gentle hills and good roads. Cheap to work in, and buyers are close.', cost: 1, relief: 130, toward: [-1, .15], domes: 9, salt: 1, trees: .25, low: '#7f9a4e', high: '#b9b070', rock: '#8f8a72', treeCol: '#3f6b35' },
+  desert: { name: 'Desert', text: 'Big folds that hold big fields, but hilly ground and long pipelines.', cost: 1.25, relief: 330, toward: [.1, 1], domes: 11, salt: 3, trees: .02, low: '#d9ad6b', high: '#c07f4c', rock: '#9b5a3c', treeCol: '#7d8a4a' },
+  arctic: { name: 'Arctic', text: 'Rich in metals and gas. Everything costs far more, and pipes need heating.', cost: 1.8, relief: 260, toward: [-.1, -1], domes: 10, salt: 1, trees: .1, low: '#a9b8a0', high: '#eef3f5', rock: '#7e868c', treeCol: '#3b5a4e' },
+  coast:  { name: 'Coast and shelf', text: 'Part land, part sea. The largest finds lie offshore, where one dry hole can ruin you.', cost: 1.15, relief: 210, toward: [1, -.15], domes: 11, salt: 4, trees: .4, low: '#6f9a58', high: '#a7a878', rock: '#87857c', treeCol: '#2f6240' },
 };
 
 export const ERAS = {
@@ -79,13 +80,14 @@ export const FLUIDS = {
 // Ore bodies. Their centre is found by scans, then proved with a core hole, then mined.
 // tonnes is the ore in the ground, grade is goods per tonne of ore, rate is ore dug a day by one mine.
 export const ORES = {
-  coal:    { name: 'Coal seam', n: 3, depth: [30, 160], r: [5, 9], tonnes: [12e6, 40e6], grade: [.8, .95], rate: 900, sign: { grav: -.3 }, cost: 40 },
-  copper:  { name: 'Copper ore', n: 2, depth: [60, 380], r: [3, 5], tonnes: [15e6, 60e6], grade: [.004, .011], rate: 900, sign: { mag: 1, chem: .8 }, cost: 24 },
-  gold:    { name: 'Gold vein', n: 2, depth: [40, 420], r: [2, 3], tonnes: [1e6, 5e6], grade: [.08, .3], rate: 120, sign: { mag: .35, chem: 1 }, cost: 105 },
-  uranium: { name: 'Uranium ore', n: 1, depth: [50, 300], r: [2, 4], tonnes: [1e6, 4e6], grade: [2, 7], rate: 200, sign: { rad: 1 }, cost: 110 },
+  coal:    { name: 'Coal seam', n: 9, depth: [30, 160], r: [5, 9], tonnes: [12e6, 40e6], grade: [.8, .95], rate: 900, sign: { grav: -.3 }, cost: 40 },
+  copper:  { name: 'Copper ore', n: 6, depth: [60, 380], r: [3, 5], tonnes: [15e6, 60e6], grade: [.004, .011], rate: 900, sign: { mag: 1, chem: .8 }, cost: 24 },
+  gold:    { name: 'Gold vein', n: 5, depth: [40, 420], r: [2, 3], tonnes: [1e6, 5e6], grade: [.08, .3], rate: 120, sign: { mag: .35, chem: 1 }, cost: 105 },
+  uranium: { name: 'Uranium ore', n: 4, depth: [50, 300], r: [2, 4], tonnes: [1e6, 4e6], grade: [2, 7], rate: 200, sign: { rad: 1 }, cost: 110 },
 };
 
-// Scans. area: a line across the map or a square of blocks. blur in cells and noise 0 to 1 set how far to trust it.
+export const LINE = 96;       // cells along one 2D seismic line, 12 km
+// Scans. area: a line or a square of blocks. blur in cells and noise 0 to 1 set how far to trust it.
 // cost is in today's money, for the whole job. trust feeds the geologist's odds.
 export const SURVEYS = {
   walk: { name: 'Geologist on foot', from: 1900, area: 3, cost: 25e3, days: 12, trust: .12, shows: 'Oil seeps, and folds you can see in the rocks at the surface.', how: 'Some traps leak. Oil that reaches the surface leaves a black stain or a film on a creek, and says there is oil somewhere below, though not always straight below.' },
@@ -94,7 +96,7 @@ export const SURVEYS = {
   rad:  { name: 'Radiation scan', from: 1948, area: 5, cost: 80e3, days: 6, blur: 2, noise: .1, trust: 0, shows: 'Uranium near the surface.', how: 'A detector counts gamma rays from the ground. Half a metre of soil hides most of it, so only shallow ore shows.' },
   chem: { name: 'Soil samples', from: 1930, area: 3, cost: 60e3, days: 14, blur: 1.5, noise: .14, trust: 0, shows: 'Traces of copper and gold, and gas leaking from below.', how: 'Hundreds of small bags of soil go to a laboratory. Water moving through ore carries traces of metal up and outwards, leaving a halo larger than the ore.' },
   mt:   { name: 'Resistivity scan', from: 1965, area: 4, cost: 210e3, days: 12, blur: 4, noise: .08, trust: .05, shows: 'Hot salty water, which holds lithium or can make power.', how: 'Natural electric currents in the ground are measured at the surface. Salty water carries current well, so hot brine shows up as an easy path.' },
-  s2d:  { name: '2D seismic line', from: 1927, area: 'line', cost: 380e3, days: 14, noise: .3, sigma: 26, trust: .62, shows: 'One slice through the layers, all the way across the map.', how: 'Heavy trucks shake the ground and thousands of microphones record the echoes. Each change of rock sends some sound back. The time it takes gives the depth.' },
+  s2d:  { name: '2D seismic line', from: 1927, area: 'line', cost: 380e3, days: 14, noise: .3, sigma: 26, trust: .62, shows: 'One slice through the layers, 12 km long.', how: 'Heavy trucks shake the ground and thousands of microphones record the echoes. Each change of rock sends some sound back. The time it takes gives the depth.' },
   s3d:  { name: '3D seismic', from: 1985, area: 3, cost: 2.1e6, days: 35, noise: .12, sigma: 11, trust: .86, shows: 'The shape of every layer, and bright spots that may be gas or oil.', how: 'Shot on a tight grid, so a computer can rebuild the whole volume. Gas in the pores slows sound and gives a strong echo, called a bright spot. Some bright spots are only a little gas in water.' },
   core: { name: 'Core hole', from: 1900, area: 'point', cost: 70e3, days: 7, trust: 0, shows: 'The real rock down to 500 m at one point. Proves an ore body.', how: 'A hollow diamond bit cuts a cylinder of rock that is laid out in boxes and tested. It gives the grade at that point and no other.' },
 };
@@ -137,6 +139,7 @@ export const COMPLETE = {
 // Buildings. takes and gives are flows; keep: storage in barrels; push: pressure it adds, in bar.
 // run: cost a day. recipe: turns one flow into goods.
 export const BUILDINGS = {
+  office: { name: 'Field office', from: 1900, cost: 1.4e6, run: 1500, anywhere: true, still: true, text: 'Work within 6 km costs the normal price. Further out it costs up to 40% more.' },
   jack: { name: 'Pump jack', from: 1900, cost: 95e3, run: 160, onWell: true, lift: 700, text: 'Lifts oil when the well can no longer push it up by itself. Up to 700 barrels a day.' },
   esp: { name: 'Electric pump', from: 1960, cost: 340e3, run: 900, onWell: true, lift: 6000, text: 'A motor and pump down the hole. Up to 6,000 barrels a day.' },
   sep: { name: 'Separator', from: 1900, cost: 180e3, run: 220, takes: ['raw'], gives: ['oil', 'gas', 'water'], out: 6, cap: 9000, text: 'Splits what comes up into oil, gas and water. Gas with nowhere to go is burned; water is carted away.' },
@@ -160,11 +163,15 @@ export const PIPES = {
 
 // Places at the edge of the map that buy. diff: their price against the market. tie: cost to connect a pipe.
 export const BUYERS = [
-  { key: 'rail', name: 'Rail yard', takes: { oil: .9, coal: 1, copper: 1, gold: 1, uranium: 1, lithium: 1 }, cap: { oil: 6000 }, tie: 60e3, side: 0, from: 1900, text: 'Pays 10% under the market for oil, but the connection is cheap. All ore goes from here.' },
+  { key: 'rail', name: 'North rail yard', takes: { oil: .9, coal: 1, copper: 1, gold: 1, uranium: 1, lithium: 1 }, cap: { oil: 6000 }, tie: 60e3, side: 0, from: 1900, text: 'Pays 10% under the market for oil, but the connection is cheap. All ore goes from here.' },
   { key: 'refinery', name: 'Refinery', takes: { oil: 1.03 }, cap: { oil: 40000 }, tie: 450e3, side: 1, from: 1900, text: 'Pays 3% over the market, with room for all you can send.' },
-  { key: 'gasline', name: 'Gas main', takes: { gas: 1, helium: 1 }, cap: { gas: 200000 }, tie: 350e3, side: 2, from: 1900, text: 'The national gas network. It will not take gas that arrives at under 20 bar.', need: 20 },
-  { key: 'town', name: 'Town works', takes: { gas: 1.25, oil: .97, power: 1 }, cap: { gas: 4000, oil: 1500 }, tie: 90e3, side: 3, from: 1900, text: 'A small buyer that pays well for gas. Buys electricity too.' },
+  { key: 'gasline', name: 'South gas main', takes: { gas: 1, helium: 1 }, cap: { gas: 200000 }, tie: 350e3, side: 2, from: 1900, text: 'The national gas network. It will not take gas that arrives at under 20 bar.', need: 20 },
+  { key: 'rail', name: 'South rail yard', takes: { oil: .9, coal: 1, copper: 1, gold: 1, uranium: 1, lithium: 1 }, cap: { oil: 6000 }, tie: 60e3, side: 2, from: 1900, text: 'Pays 10% under the market for oil, but the connection is cheap. All ore goes from here.' },
+  { key: 'gasline', name: 'North gas main', takes: { gas: 1, helium: 1 }, cap: { gas: 200000 }, tie: 350e3, side: 0, from: 1900, text: 'The national gas network. It will not take gas that arrives at under 20 bar.', need: 20 },
 ];
+
+// Cities, two in each kind of country. people is a range. They are buyers too, placed by geology.js.
+export const CITIES = { each: 2, people: [[60e3, 160e3], [6e3, 40e3]], tie: 90e3, takes: { gas: 1.2, oil: .97, power: 1 }, cap: { gas: 4000, oil: 1500 }, names: ['Harrow', 'Millbrook', 'Port Selby', 'Cold Bay', 'Red Mesa', 'Fairlight', 'Easton', 'Norwick', 'Dunmore', 'Saltash', 'Bellamy', 'Copper Hill', 'Whitford', 'Sandy Cross', 'Larkspur', 'Ironwood'] };
 
 export const RIVALS = [
   { name: 'Halloran Oil', colour: '#c0392b', nerve: .7 },

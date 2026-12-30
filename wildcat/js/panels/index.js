@@ -27,6 +27,7 @@ import backing from './backing.js';
 import piping from './piping.js';
 import opening from './opening.js';
 import path from './path.js';
+import spills from './spills.js';
 import explain from './explain.js';
 import world from './world.js';
-export const PANELS = [opening, path, piping, backing, explain, rescue, selling, guide, wells2, physics, cities, events, auctions, companies, reserves, research, people, world, clean, extras, frack, influence];
+export const PANELS = [opening, spills, path, piping, backing, explain, rescue, selling, guide, wells2, physics, cities, events, auctions, companies, reserves, research, people, world, clean, extras, frack, influence];

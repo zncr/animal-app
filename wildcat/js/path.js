@@ -1,5 +1,7 @@
 // What to do next, for whatever the player wants to get: one short list of steps, and one button that does the next one.
 // Works only from what the player could know. A step is { at, say, act: { text, cost, i, run }, wait, sel }.
+import { kitFor } from './gear.js';
+import { LOOKS, CREWS, look, clean, lookCost, crewCost } from './spills.js';
 import { SURVEYS, BUILDINGS, RIGS, LAYERS, BLOCK, COMPLETE, N, ORES } from './data.js';
 import { X, Y, blockOf, slopeAt, TIGHT } from './geology.js';
 import { prospect, sight, covers, field, done, proved } from './survey.js';
@@ -79,11 +81,17 @@ function openUp(g, w, aim) {
 // Worked out once for each state of the company, because the page asks for it many times a second.
 let had = { key: '' };
 export function next(g, aim = AIMS[g.aim] ? g.aim : 'oil') {
-  const key = [g.seed, g.region, g.day, g.next, aim, Math.round(g.cash), Math.round(g.debt), g.pipes.length, g.nodes.length, g.blow?.step, g.wells.map(w => w.state[0] + (w.open ? 1 : 0)).join(''), g.owner.reduce((a, o, k) => o === 1 ? a + k + 1 : a, 0)].join(); if (had.key !== key || had.g !== g) had = { key, g, s: decide(g, aim) }; return had.s;
+  const key = [g.seed, g.region, g.day, g.next, aim, Math.round(g.cash), Math.round(g.debt), g.pipes.length, g.nodes.length, g.blow?.step, g.spill?.state, !!g.spill?.look, g.wells.map(w => w.state[0] + (w.open ? 1 : 0)).join(''), g.owner.reduce((a, o, k) => o === 1 ? a + k + 1 : a, 0)].join(); if (had.key !== key || had.g !== g) had = { key, g, s: decide(g, aim) }; return had.s;
+}
+// A leak comes before anything else.
+function spillStep(g) {
+  const s = g.spill; if (!s || (s.state === 'lost' && (g.day - s.day < 4 || s.look)) || s.state === 'clean') return null; const fly = g.year >= LOOKS.plane.from ? 'plane' : 'walk';
+  if (s.state === 'lost') return { at: 0, say: `About ${Math.round(s.rate)} barrels a day are leaking away somewhere. Find it before somebody else does.`, act: { text: LOOKS[fly].name, cost: lookCost(g, fly), i: null, run: () => look(g, fly) } };
+  const how = crewCost(g, 'big') < g.cash * .25 ? 'big' : 'small'; return { at: 0, say: `There are ${Math.round(s.bbl).toLocaleString('en-GB')} barrels of oil on the ground, and more each day. Stop it and clean it up.`, act: { text: `Send ${CREWS[how].name.toLowerCase()}`, cost: crewCost(g, how), i: s.i, run: () => clean(g, how) } };
 }
 function decide(g, aim) {
   if (g.over) return { at: 0, say: 'The company is closed. Start again from the menu.' };
-  const s = work(g, aim); if (!s.act) return s;
+  const s = spillStep(g) || work(g, aim); if (!s.act) return s;
   // Looking for something new must leave enough to finish the job: opening a well and building its kit. Money is borrowed to finish things, not to gamble, unless nothing is coming in at all.
   const spare = s.look ? cost(g, s.look) : cost(g, 6e4), income = g.earned.slice(-30).reduce((a, b) => a + b, 0) / 30, short = s.act.cost + spare > g.cash;
   if (s.look && g.debt > Math.max(cost(g, 3e6), income * 250)) return { ...s, act: null, wait: true, say: `You owe the bank ${big(g.debt)}. Let your wells pay some of it back before you look for more. They bring in about ${big(Math.max(0, income))} a day.` };
@@ -115,9 +123,9 @@ const get = (g, i, why) => ({ at: 1, look: 1.8e6, say: why, act: { text: 'Lease 
 function rumour(g) {
   if (!early(g)) return null; const left = OPENS - g.day, key = 'walk', L = g.tips.filter(t => live(g, t) && !checked(g, t)), out = g.surveys.find(s => s.ends > g.day);
   if (out) return { at: 0, say: `The crew is checking a rumour, ${out.ends - g.day} more ${out.ends - g.day === 1 ? 'day' : 'days'}. Bidding opens in ${left} days.`, wait: true };
-  if (!L.length || left < SURVEYS[key].days) return { at: 1, say: `Bidding opens on 1 March, in ${left} ${left === 1 ? 'day' : 'days'}. Tap the rumours to compare them, then let time run.`, wait: true };
+  if (!L.length || left < kitFor(g, key).days) return { at: 1, say: `Bidding opens on 1 March, in ${left} ${left === 1 ? 'day' : 'days'}. Tap the rumours to compare them, then let time run.`, wait: true };
   const t = L.sort((a, b) => a.by.length - b.by.length || dist(a.i, g.world.start) - dist(b.i, g.world.start))[0];
-  return { at: 0, say: `Bidding opens in ${left} days. Check the rumours before you bid. ${tale(t)}`, act: { text: `Check rumour ${t.n}`, cost: surveyCost(g, key, t.i), i: t.i, run: () => survey(g, key, t.i) } };
+  const time = Math.floor(left / kitFor(g, key).days); return { at: 0, pick: L.map(t => t.id).sort((a, b) => a - b), ask: `Which rumour will you check? Bidding opens in ${left} days, so you have time for ${time >= L.length ? 'all of them' : time === 1 ? 'one' : time}.`, say: `Bidding opens in ${left} days. Check the rumours before you bid. ${tale(t)}`, act: { text: `Check rumour ${t.n}`, cost: surveyCost(g, key, t.i), i: t.i, run: () => survey(g, key, t.i) } };
 }
 function find(g, aim) {
   const A = AIMS[aim], spot = once(g, 'spot' + aim, () => target(g, aim)), own = spot && g.owner[blockOf(spot.i)] === 1, odds = spot?.chance != null && `about ${Math.max(1, Math.round(spot.chance * 10))} in 10`, none = { at: 0, say: 'Everything near your office has been scanned. Build another office further out, or pick something else to look for.' };

@@ -72,3 +72,5 @@ Rules that keep the parts apart: everything except `section.js`, `view3d.js` and
 ## The opening and the next step
 
 `js/opening.js` starts a new company: a tired well that still earns, six rumours (some true, some false, one true but drained), one scan crew, and a land sale on 1 March. It also keeps new rumours coming. `js/path.js` works out the next step for each aim (oil, gas, lithium, heat, metals, shale); the yellow bar shows it with one button.
+
+`js/gear.js` holds the ladders of scanning gear, from dynamite to trained computer pictures, with the year each came in. `js/spills.js` runs oil spills: noticed, searched for, found, mended and cleaned.

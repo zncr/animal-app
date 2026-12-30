@@ -2,6 +2,8 @@
 // and tells the 3D view what to show. All panel buttons carry data-do, and DO below says what each one does.
 import { taxRate, taxSoFar } from './dues.js';
 import * as G from './game.js';
+import { tale } from './opening.js';
+import { howOf, kitFor, buy as buyGear } from './gear.js';
 import { N, BLOCK, NB, ERAS, REGIONS, SURVEYS, RIGS, MUD, CASING, TROUBLE, COMPLETE, BUILDINGS, PIPES, GOODS, FLUIDS, RIVALS, LAYERS, ORES } from './data.js';
 import { X, Y, blockOf, blockName, slopeAt, column, heat } from './geology.js';
 import { covers, lineSpan, lines, done, field, prospect, proved } from './survey.js';
@@ -19,7 +21,7 @@ import { ease, siteAt } from './engineer.js';
 import { pipePage, goals } from './panels/piping.js';
 import { fundCard, pick as payWay, backers } from './panels/backing.js';
 import { amountCard, rockKey, mapKey, underKey, pumpCard } from './panels/explain.js';
-import { verdictCard, spotList, scanCards, buildCards, setUpCard, todo } from './panels/guide.js';
+import { verdictCard, spotList, scanCards, gearCards, buildCards, setUpCard, todo } from './panels/guide.js';
 import { nextScan, join, doLink, oldKit } from './helper.js';
 import * as opening from './opening.js';
 import { next as nextStep } from './path.js';
@@ -67,8 +69,8 @@ const P = {
   scan() {
     const S = SURVEYS[ui.scan], ready = [...new Set(g.surveys.filter(s => s.ends <= g.day).map(s => s.key))].filter(k => !['walk', 'core', 's2d', 's3d'].includes(k));
     const tip = ui.at == null ? (can(g, 's2d', SURVEYS.s2d) ? 's2d' : 'walk') : nextScan(g, ui.at);
-    return `<h2>Scan the ground</h2>${ui.at == null ? '<p class="note">Choose a scan, then tap where to do it. Scans turn a blind guess into odds.</p>' : `<div class="verdict fair"><b>${S.name} at ${blockName(blockOf(ui.at))}</b><p>${S.how}</p><div class="row"><button class="main" data-do="survey">Start for ${big(G.surveyCost(g, ui.scan, ui.at))}, ${S.days} days</button></div></div>`}
-    ${spotList(g)}${scanCards(g, ui.scan, tip)}<h3>Colour the map</h3><div class="choice"><button data-do="layer" data-v="ease" ${press(ui.layer === 'ease')}>Easy or hard ground</button>${ready.map(k => `<button data-do="layer" data-v="${k}" ${press(ui.layer === k)}>${SURVEYS[k].name}</button>`).join('')}</div>${mapKey(g, ui.layer)}`;
+    return `<h2>Scan the ground</h2>${ui.at == null ? '<p class="note">Choose a scan, then tap where to do it. Scans turn a blind guess into odds.</p>' : `<div class="verdict fair"><b>${S.name} at ${blockName(blockOf(ui.at))}</b><p>${howOf(g, ui.scan)}</p><div class="row"><button class="main" data-do="survey">Start for ${big(G.surveyCost(g, ui.scan, ui.at))}, ${kitFor(g, ui.scan).days} days</button></div></div>`}
+    ${spotList(g)}${scanCards(g, ui.scan, tip)}${gearCards(g)}<h3>Colour the map</h3><div class="choice"><button data-do="layer" data-v="ease" ${press(ui.layer === 'ease')}>Easy or hard ground</button>${ready.map(k => `<button data-do="layer" data-v="${k}" ${press(ui.layer === k)}>${SURVEYS[k].name}</button>`).join('')}</div>${mapKey(g, ui.layer)}`;
   },
   build() {
     const B = BUILDINGS[ui.build], no = ui.at == null ? null : G.canBuild(g, ui.build, ui.at);
@@ -121,6 +123,7 @@ const DO = {
   open: (v, d) => say(G.complete(g, end(g, ui.sel).id, +v, d.how)),
   plug: () => say(G.plug(g, +ui.sel.slice(1))), valve() { const w = end(g, ui.sel); w.open = !w.open; }, lift: v => say(G.build(g, v, end(g, ui.sel).i)),
   fund: v => ui.fund = v, remove(v) { if (!say(G.remove(g, v))) return; if (v === ui.sel) ui.sel = null; },
+  gearBuy(v) { say(buyGear(g, v)); },
   scanHere(v) { ui.tool = 'scan'; ui.scan = v; ui.layer = null; }, scan(v) { ui.scan = v; if (['s2d', 's3d'].includes(v)) ui.layer = null; }, dir: v => ui.dir = v, layer: v => ui.layer = ui.layer === v ? null : v,
   survey() { if (say(G.survey(g, ui.scan, ui.at, ui.dir))) { if (!['walk', 'core', 's2d', 's3d'].includes(ui.scan)) ui.layer = ui.scan; if (!speed) run(1); } },
   kind: v => ui.build = v, build() { if (say(G.build(g, ui.build, ui.at, payWay(g, ui.build, G.buildCost(g, ui.build, ui.at), ui.fund).id))) { const n = g.nodes[g.nodes.length - 1]; if (!n.on) { ui.tool = 'spot'; ui.sel = 'n' + n.id; } } },
@@ -130,7 +133,7 @@ const DO = {
   borrow: () => say(G.borrow(g, Math.min(cost(g, 1e6), credit(g)))), repay: () => say(G.repay(g, Math.min(cost(g, 1e6), g.debt))),
   tab: v => ui.tab = v || null, steps: v => g.steps = !!v, harsh: v => g.harsh = v, quick(v) { g.quick = !!v; if (v) for (const o of [...g.nodes, ...g.pipes]) delete o.ready; }, dive(v) { view.dive(+v, end(g, ui.sel)); }, below(v) { ui.below = v; view.showing(v); }, sun(v) { look.day = !!v; view.daylight(!v); keepLook(); }, low(v) { look.low = !!v; view.quality(look.low); keepLook(); }, quiet(v) { look.quiet = !!v; sound.set(!v); keepLook(); if (!v) sound.wake(); },
   step() { const s = nextStep(g), i = s.act?.i; if (!s.act || !say(s.act.run())) return; ui.tool = 'spot'; ui.sel = ui.at = null; if (i != null) view.look(i, 34); if (!speed && s.act.cost) run(4); sync(); },
-  aim(v) { g.aim = v; }, tipScan(v, d) { const t = g.tips.find(t => t.id === +v); if (t && say(G.survey(g, d.k, t.i)) && !speed) run(4); },
+  aim(v) { g.aim = v; }, tipScan(v, d) { const t = g.tips.find(t => t.id === +v); if (t && say(G.survey(g, d.k, t.i))) { ui.sel = ui.at = null; if (!speed) run(4); } },
   lessonDone(v) { lesson.finish(g); teach.n = ''; if (v === 'new') menu(); }, goto(v) { choose(+v); view.look(+v); },
 };
 const keepLook = () => { try { localStorage.setItem(LOOK, JSON.stringify(look)); } catch { /* not kept */ } };
@@ -153,7 +156,13 @@ function onPick(i) {
 function teach() { const s = lesson.now(g), n = `<b>Lesson, ${g.lesson.n + 1} of ${lesson.STEPS.length}</b><span>${typeof s.say === 'function' ? s.say(ui) : s.say}</span>${s.last ? '<button class="main" data-do="lessonDone" data-v="keep">Carry on with this company</button><button data-do="lessonDone" data-v="new">Start my own</button>' : '<button data-do="lessonDone" data-v="keep">Skip the lesson</button>'}`; $('hint').className = 'lesson'; if (teach.n !== n) { teach.n = n; $('hint').innerHTML = n; } }
 // The next step, always in the same place, with the one button that does it.
 function hint() {
-  const s = nextStep(g), b = s.act ? `<button class="main" data-do="step">${esc(s.act.text)}${s.act.cost ? `, ${big(s.act.cost)}` : ''}</button>` : s.wait && !speed && !g.over ? '<button class="quiet" data-speed="4">Let time run</button>' : '', n = `<span>${esc(s.say)}</span>${b}`;
+  const s = nextStep(g); if (s.pick) return pickOne(s); const b = s.act ? `<button class="main" data-do="step">${esc(s.act.text)}${s.act.cost ? `, ${big(s.act.cost)}` : ''}</button>` : s.wait && !speed && !g.over ? '<button class="quiet" data-speed="4">Let time run</button>' : '', n = `<span>${esc(s.say)}</span>${b}`;
+  $('hint').className = ''; if (teach.n !== n) { teach.n = n; $('hint').innerHTML = n; }
+}
+// Before the bidding the player chooses which rumour the crew goes to.
+function pickOne(s) {
+  const L = s.pick.map(id => g.tips.find(t => t.id === id)), t = ui.tool === 'spot' && ui.at != null && L.find(t => blockOf(t.i) === blockOf(ui.at));
+  const n = `<span>${esc(t ? tale(t) : s.ask)}</span><div class="picks" role="group" aria-label="Rumours">${L.map(o => `<button data-do="goto" data-v="${o.i}" aria-label="Rumour ${o.n}" ${press(o === t)}>${o.n}</button>`).join('')}</div>${t ? `<button class="main" data-do="tipScan" data-v="${t.id}" data-k="walk">Check rumour ${t.n}, ${big(G.surveyCost(g, 'walk', t.i))}</button>` : ''}`;
   $('hint').className = ''; if (teach.n !== n) { teach.n = n; $('hint').innerHTML = n; }
 }
 function ring() { const s = g?.lesson && lesson.now(g), q = s?.el?.(ui), e = q && document.querySelector(q); document.querySelectorAll('.lit').forEach(o => o !== e && o.classList.remove('lit')); if (e && !e.classList.contains('lit')) { e.classList.add('lit'); if ($('body').contains(e)) e.scrollIntoView({ block: 'center' }); } }

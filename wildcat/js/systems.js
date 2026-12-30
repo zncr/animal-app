@@ -23,8 +23,10 @@ import * as selling from './selling.js';
 import * as dues from './dues.js';
 import * as rescue from './rescue.js';
 import * as opening from './opening.js';
+import * as spills from './spills.js';
+import * as gear from './gear.js';
 import * as backing from './backing.js';
 import * as engineer from './engineer.js';
 // The few that also run during the lesson. The rest would only interrupt it.
 export const CALM = [people, clean, cities, reserves, revive, engineer, selling];
-export const SYSTEMS = [people, research, clean, cities, reserves, rivals, auctions, shares, waste, seas, blowout, partners, backing, revive, hedges, oldwells, events, engineer, selling, dues, rescue, opening, paper, influence, unlock];
+export const SYSTEMS = [people, gear, research, clean, cities, reserves, rivals, auctions, shares, waste, seas, blowout, partners, backing, revive, hedges, oldwells, spills, events, engineer, selling, dues, rescue, opening, paper, influence, unlock];

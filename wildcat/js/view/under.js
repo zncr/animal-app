@@ -3,7 +3,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { N, LINE, CELL, MAXDEPTH, LAYERS } from '../data.js';
 import { X, Y, at, payAt } from '../geology.js';
-import { lineSpan, covers, seenTop, bright, SURVEY_SIGMA } from '../survey.js';
+import { lineSpan, covers, seenTop, bright, cubeSigma } from '../survey.js';
 import { hash } from '../rng.js';
 import { seismic } from '../section.js';
 import { U, up, down, col, rod, set, mat } from './kit.js';
@@ -25,7 +25,7 @@ export function makeUnder(g, group) {
     for (const i of cells) { pos.push(X(i), y(i), Y(i)); t.set(c(i)).convertLinearToSRGB(); cl.push(t.r, t.g, t.b); rim.push([i + 1, i - 1, i + N, i - N].every(j => id.has(j)) ? 1 : 0); if (X(i) < N - 1 && [i + 1, i + N, i + N + 1].every(j => id.has(j))) ix.push(id.get(i), id.get(i + N), id.get(i + 1), id.get(i + 1), id.get(i + N), id.get(i + N + 1)); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); geo.setAttribute('rim', new THREE.Float32BufferAttribute(rim, 1)); geo.setIndex(ix); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, skin); m.renderOrder = 1; return m;
   }
-  const horizon = (s, k) => sheet(i => covers(s, i), i => -down(seenTop(w, k, i, SURVEY_SIGMA)), i => bright(w, k, i) > .42 ? '#fff0a8' : LAYERS[k].rock === 'limestone' ? '#5b9bd0' : '#e8c468', layerMat);
+  const horizon = (s, k) => sheet(i => covers(s, i), i => -down(seenTop(w, k, i, cubeSigma(g))), i => bright(w, k, i) > .42 ? '#fff0a8' : LAYERS[k].rock === 'limestone' ? '#5b9bd0' : '#e8c468', layerMat);
 
   function bore(o) {
     const x = X(o.i), z = Y(o.i), y1 = ground(o.i), y = y1 - down(o.depth), a = o.dir * Math.PI / 2, side = o.run / CELL, all = new THREE.Group(), pipe = [], ends = [[x, y1, z], [x, y, z]]; if (o.run > 0) ends.push([x + Math.cos(a) * side, y, z + Math.sin(a) * side]);

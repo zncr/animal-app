@@ -1,6 +1,7 @@
 // The company: everything the player can do, and what happens each day. No drawing and no page code here,
 // so it can all be tested in Node. Every action returns null when it worked, or a sentence saying why not.
 import { raise, tied } from './backing.js';
+import { GEAR, kitFor, level } from './gear.js';
 import { ERAS, SURVEYS, BUILDINGS, PIPES, ORES, GOODS, LEASE, NB, BLOCK, CELL } from './data.js';
 import { makeWorld, blockOf, X, Y, at, inside, slopeAt } from './geology.js';
 import { rng } from './rng.js';
@@ -47,13 +48,13 @@ export const mine = (g, i) => g.owner[blockOf(i)] === 1;
 export function survey(g, key, i, dir = 'x') {
   const S = SURVEYS[key]; if (!can(g, key, S)) return `This arrives in ${arrives(g, key, S)}`;
   if (key === 'core' && !mine(g, i)) return 'You need the lease to drill a core hole'; if (key === 'core' && g.world.height[i] < 0) return 'Core holes are for dry land';
-  const s = { id: g.next, key, i, dir, starts: g.day, ends: g.day + S.days }; if (key === 's2d') s.grid = 1;
+  const s = { id: g.next, key, i, dir, starts: g.day, ends: g.day + kitFor(g, key).days }; if (key === 's2d') s.grid = 1; if (GEAR[key]) s.gear = level(g, key);
   if (g.surveys.some(o => o.key === key && (key === 's2d' ? Math.hypot(X(o.i) - X(i), Y(o.i) - Y(i)) < 9 && (o.grid || o.dir === dir) : covers(o, i)))) return 'You have already scanned here';
   const crew = key !== 'core' && crewBusy(g); if (crew) return `Your scan crew is out for ${crew.ends - g.day} more ${crew.ends - g.day === 1 ? 'day' : 'days'}. You only have one until the bidding`;
   const c = surveyCost(g, key, i); if (c > g.cash) return 'Not enough cash';
   pay(g, c, 'Scans'); g.surveys.push(s); g.next++; return null;
 }
-export const surveyCost = (g, key, i) => cost(g, SURVEYS[key].cost * (g.perks?.scan || 1) * (g.world.height[i] < 0 ? 1.6 : 1), i);
+export const surveyCost = (g, key, i) => cost(g, SURVEYS[key].cost * kitFor(g, key).cost * (g.perks?.scan || 1) * (g.world.height[i] < 0 ? 1.6 : 1), i);
 function surveysDay(g) {
   for (const s of g.surveys) if (s.ends === g.day) {
     const S = SURVEYS[s.key], w = g.world; let text = 'The results are on the map.';

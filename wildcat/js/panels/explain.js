@@ -1,4 +1,5 @@
 // Plain answers to "how much is there", "what do the colours mean" and "what does this building do for me".
+import { STEPS } from '../gear.js';
 import { ROCKS, BUILDINGS, UNITS, SURVEYS, TRUCK, N } from '../data.js';
 import { big, dl, fmt, pct } from '../kit.js';
 import { cost, can, stopped } from '../money.js';
@@ -68,7 +69,7 @@ function today(g, key) {
   return '';
 }
 export const whatFor = (g, key) => { const W = WHAT[key]; if (!W) return ''; const t = today(g, key); return `<div class="what"><p><b>When you need it</b> ${W[0]}</p><p><b>What you gain</b> ${W[1]}</p>${t ? `<p><b>For you now</b> ${t}</p>` : ''}<p><b>To run</b> ${big(cost(g, BUILDINGS[key].run))} a day</p>${isBig(key) ? '<p><b>Too dear?</b> Tap the map to pick a place, and you can pay with a bank loan, a partner or investors.</p>' : ''}</div>`; };
-export const toolText = id => WHAT[id] ? WHAT[id][1] : SURVEYS[id]?.shows || '';
+export const toolText = id => WHAT[id] ? WHAT[id][1] : SURVEYS[id]?.shows || (STEPS[id] ? `${STEPS[id].text} ${STEPS[id].gain || ''}` : '');
 
 // ---- Pumps, with the sums for this very well ----
 const NET = .77;   // share of the price left after trucks and the landowner

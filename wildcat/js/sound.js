@@ -18,7 +18,7 @@ export function createSound() {
     set(v) { on = v; if (ac) ease(out.gain, on ? .5 : 0, .1); },
     // far: how high the camera is. rigs, pumps: how many work near what you look at. Called about twice a second.
     update({ far, rigs, pumps, running, hidden }) {
-      if (!ac) return; ease(out.gain, on && !hidden ? .5 : 0, .3); const near = Math.max(0, 1 - far / 90); ease(bed.wind.gain, .1 + Math.min(.25, far / 700)); ease(bed.air.frequency, 330 + Math.sin(ac.currentTime / 5) * 130, 2); ease(bed.rig.gain, running && rigs ? .3 * near : 0);
+      if (!ac) return; ease(out.gain, on && !hidden ? .5 : 0, .3); if (!Number.isFinite(far)) far = 90; const near = Math.max(0, 1 - far / 90); ease(bed.wind.gain, .1 + Math.min(.25, far / 700)); ease(bed.air.frequency, 330 + Math.sin(ac.currentTime / 5) * 130, 2); ease(bed.rig.gain, running && rigs ? .3 * near : 0);
       if (running && pumps && near > .2 && on && ac.currentTime > beat) { beat = ac.currentTime + 1.6; tone(68, 0, .3, .12 * near, 'triangle'); tone(52, .7, .35, .1 * near, 'triangle'); }
     },
   };

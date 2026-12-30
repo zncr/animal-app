@@ -1,5 +1,6 @@
 // Flat drawings: the seismic slice, the "what we think is below" cut, and the pipe profile.
-import { N, LINE, CELL, LAYERS, ROCKS, MAXDEPTH, FLUIDS, SURVEYS } from './data.js';
+import { shotWith } from './gear.js';
+import { N, LINE, CELL, LAYERS, ROCKS, MAXDEPTH, FLUIDS } from './data.js';
 import { at, X, Y, column, RES, payAt } from './geology.js';
 import { lineSpan, sight, seenTop, bright } from './survey.js';
 import { hash, clamp } from './rng.js';
@@ -10,7 +11,7 @@ const GAP = { cover: 0, aquifer: .35, coal: .8, seal1: -.4, sandA: .6, seal2: -.
 const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
 // Echoes along a line, in the usual red, white and blue. Depths run from the surface to MAXDEPTH - 300 at every point.
 export function seismic(g, s) {
-  const w = g.world, S = SURVEYS.s2d, [from] = lineSpan(s), long = lineSpan(s)[1] - from + 1, W = long * 4, H = 400, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H), full = MAXDEPTH - 300;
+  const w = g.world, S = shotWith(g, { ...s, key: 's2d' }), [from] = lineSpan(s), long = lineSpan(s)[1] - from + 1, W = long * 4, H = 400, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H), full = MAXDEPTH - 300;
   for (let px = 0; px < W; px++) {
     const n = from + (px >> 2), i = s.dir === 'x' ? at(n, Y(s.i)) : at(X(s.i), n), z = w.height[i], a = new Float32Array(H), span = full + z;
     LAYERS.forEach((L, k) => { if (!GAP[L.key]) return; const d = (seenTop(w, k, i, S.sigma * .35) + z + (hash(px, k, 61) - .5) * 14) / span * H, b = RES.includes(k) ? .55 + bright(w, k, i) * 1.5 : 1; for (let y = Math.max(0, d - 14 | 0); y < Math.min(H, d + 14); y++) { const u = (y - d) / 3.4; a[y] += GAP[L.key] * b * (1 - 2 * u * u) * Math.exp(-u * u); } });

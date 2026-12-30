@@ -1,9 +1,10 @@
 // Research. In early years it brings a tool forward by up to ten years (g.early). Once nothing is left to bring
 // forward it gives small lasting improvements instead (g.perks), which other files multiply by.
 import { SURVEYS, RIGS, COMPLETE, BUILDINGS, PIPES, RESEARCH, PERKS } from './data.js';
+import { STEPS as GEAR } from './gear.js';
 import { pay, tell, lv, arrives } from './money.js';
 
-const TABLES = { SURVEYS, RIGS, COMPLETE, BUILDINGS, PIPES };
+const TABLES = { SURVEYS, RIGS, COMPLETE, BUILDINGS, PIPES, GEAR };
 export function start(g) { g.perks = {}; g.research = { now: null, done: [], lvl: {} }; }
 const quote = (money, days) => ({ money, days, perDay: money / days });
 export function price(g, id) {   // today's money for the whole job, and how long it takes
@@ -30,5 +31,5 @@ export function day(g) {
   R.now = null; R.done.push({ id: n.id, name: n.name, day: g.day, spent: Math.round(n.spent) });
   if (PERKS[n.id]) { R.lvl[n.id] = (R.lvl[n.id] || 0) + 1; g.perks[n.id] = +Math.pow(PERKS[n.id].step, R.lvl[n.id]).toFixed(4); tell(g, 'good', `Research done: ${n.name}`, PERKS[n.id].text); return; }
   const T = find(n.id)[1], by = Math.min(RESEARCH.ahead, Math.max(0, T.from - g.year)); if (g.year < T.from) g.early[n.id] = by;
-  const w = arrives(g, n.id, T); tell(g, 'good', `Research done: ${n.name}`, w <= g.year ? `You can use it now, ${by} ${by === 1 ? 'year' : 'years'} before anyone else.` : `It will be ready to use in ${w}.`);
+  const w = arrives(g, n.id, T); tell(g, 'good', `Research done: ${n.name}`, w <= g.year ? `You can use it now, ${by} ${by === 1 ? 'year' : 'years'} before anyone else.${GEAR[n.id] ? ' Open Scan to buy it.' : ''}` : `It will be ready to use in ${w}.`);
 }

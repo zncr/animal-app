@@ -394,7 +394,7 @@ export const EXPECT = {
 };
 
 // Research. Bringing a tool forward costs base (today's money) plus more for each year it is early.
-export const RESEARCH = { ahead: 10, base: { SURVEYS: 1.1e6, RIGS: 1.8e6, COMPLETE: 2.2e6, BUILDINGS: 1e6, PIPES: .7e6 }, perYear: .14, days: 200, daysPerYear: 40 };
+export const RESEARCH = { ahead: 10, base: { GEAR: .8e6, SURVEYS: 1.1e6, RIGS: 1.8e6, COMPLETE: 2.2e6, BUILDINGS: 1e6, PIPES: .7e6 }, perYear: .14, days: 200, daysPerYear: 40 };
 // Lasting improvements for when no tool is left to bring forward. step: what each level multiplies by, up to max levels.
 export const PERKS = {
   scan:   { name: 'Cheaper scans', step: .92, max: 3, cost: 1.4e6, days: 240, text: 'Lighter recorders and smaller crews. Each level takes 8% off the price of every scan.' },

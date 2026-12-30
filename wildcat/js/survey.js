@@ -7,6 +7,7 @@ import { skill, quirk } from './people.js';
 import { curve } from './money.js';
 import { known } from './opening.js';
 import { drained } from './flow.js';
+import { shotWith } from './gear.js';
 
 // The first and last cell of a seismic line, counted along its own direction.
 export const lineSpan = s => { const c = s.dir === 'x' ? X(s.i) : Y(s.i); if (s.half) return [Math.max(0, c - s.half), Math.min(N - 1, c + s.half)]; const a = clamp(c - LINE / 2, 0, N - LINE); return [a, a + LINE - 1]; };
@@ -14,7 +15,7 @@ export const lineSpan = s => { const c = s.dir === 'x' ? X(s.i) : Y(s.i); if (s.
 export const HALF = 16; const GAPS = [-11, 0, 11], grids = new WeakMap();
 export function linesOf(s) {
   if (!s.grid) return [s]; let L = grids.get(s); if (L) return L; L = []; const x = X(s.i), y = Y(s.i);
-  for (const o of GAPS) { if (y + o >= 0 && y + o < N) L.push({ id: `${s.id}x${o}`, key: 's2d', dir: 'x', half: HALF, i: at(x, y + o), ends: s.ends }); if (x + o >= 0 && x + o < N) L.push({ id: `${s.id}y${o}`, key: 's2d', dir: 'y', half: HALF, i: at(x + o, y), ends: s.ends }); }
+  for (const o of GAPS) { if (y + o >= 0 && y + o < N) L.push({ id: `${s.id}x${o}`, key: 's2d', dir: 'x', half: HALF, i: at(x, y + o), ends: s.ends, gear: s.gear }); if (x + o >= 0 && x + o < N) L.push({ id: `${s.id}y${o}`, key: 's2d', dir: 'y', half: HALF, i: at(x + o, y), ends: s.ends, gear: s.gear }); }
   grids.set(s, L); return L;
 }
 export const lines = g => done(g, 's2d').flatMap(linesOf);
@@ -63,8 +64,8 @@ export function sight(g, i) {
   const take = (t, s, k) => { if (t > trust) { trust = t; by = k; } sigma = Math.min(sigma, s); };
   if (seen(g, 'walk', i)) take(SURVEYS.walk.trust, 80, 'walk');
   if (seen(g, 'grav', i)) take(SURVEYS.grav.trust, 70, 'grav');
-  for (const s of lines(g)) { const d = Math.abs(s.dir === 'x' ? Y(i) - Y(s.i) : X(i) - X(s.i)); if (d <= 5 && onLine(s, i)) take(SURVEYS.s2d.trust * (1 - d * .17), SURVEYS.s2d.sigma + d * 14, 's2d'); }
-  if (seen(g, 's3d', i)) take(SURVEYS.s3d.trust, SURVEYS.s3d.sigma, 's3d');
+  for (const s of lines(g)) { const d = Math.abs(s.dir === 'x' ? Y(i) - Y(s.i) : X(i) - X(s.i)); if (d <= 5 && onLine(s, i)) { const S = shotWith(g, s); take(SURVEYS.s2d.trust * Math.max(.05, 1 - d * S.fall), S.sigma + d * 14, 's2d'); } }
+  if (seen(g, 's3d', i)) take(SURVEYS.s3d.trust, shotWith(g, { key: 's3d' }).sigma, 's3d');
   return { trust, sigma, by };
 }
 export const wobble = (i, k) => (noise(X(i) / 6, Y(i) / 6, 900 + k) + noise(X(i) / 2.3, Y(i) / 2.3, 950 + k) * .5) * 1.3;
@@ -81,18 +82,19 @@ export const knowsFault = (g, i) => seen(g, 's3d', i) || lines(g).some(s => Math
 // The geologist's odds for each target under a cell, from what has been seen so far and nothing else.
 // How often each reading turned out to hide oil or gas, counted over many worlds: [metres of closure read from the scan, chance].
 // The odds a player sees come from here, so that 4 in 10 means 4 in 10. test/ground.test.js counts them again.
-const LINES = [[-25, .01], [-5, .025], [7, .05], [22, .14], [37, .25], [60, .35], [85, .42], [110, .53], [150, .62], [210, .82]], CUBE = [[-8, .02], [7, .26], [22, .56], [37, .74], [60, .85], [150, .9]], BLIND = [.07, .055, .06], HAZY = [[-60, .02], [0, .06], [60, .16], [140, .28], [220, .4]];
-function chanceOf(by, trust, guess, k) { const none = BLIND[RES.indexOf(k)]; if (!by) return none; if (by === 's3d') return curve(CUBE, guess); if (by === 's2d') { const f = clamp(trust / .62, 0, 1); return none * (1 - f) + curve(LINES, guess) * f; } const f = clamp(trust / .3, 0, 1); return none * (1 - f) + curve(HAZY, guess) * f; }
+const LINES = [[-25, .01], [-5, .025], [7, .05], [22, .14], [37, .25], [60, .35], [85, .42], [110, .53], [150, .62], [210, .82]], CUBE = [[-8, .02], [7, .26], [22, .56], [37, .74], [60, .85], [150, .9]], SHARP = [[-8, .03], [9, .33], [23, .66], [37, .82], [60, .9], [150, .95]], BLIND = [.07, .055, .06], HAZY = [[-60, .02], [0, .06], [60, .16], [140, .28], [220, .4]];
+function chanceOf(by, trust, guess, k, sharp) { const none = BLIND[RES.indexOf(k)]; if (!by) return none; if (by === 's3d') return curve(sharp ? SHARP : CUBE, guess); if (by === 's2d') { const f = clamp(trust / .62, 0, 1); return none * (1 - f) + curve(LINES, guess) * f; } const f = clamp(trust / .3, 0, 1); return none * (1 - f) + curve(HAZY, guess) * f; }
 export function prospect(g, i) {
   const w = g.world, raw = sight(g, i), by = raw.by, h = w.height[i], out = [], geo = skill(g, 'geo'), err = 1 - .5 * geo, sigma = raw.sigma * (by ? err : 1);
   const trust = by ? raw.trust : 0;
+  const sharp = by === 's3d' && !!shotWith(g, { key: 's3d' }).sharp;
   const near = seen(g, 'walk', i) || trust > .3 ? w.seeps.filter(s => seen(g, 'walk', s.i) && Math.hypot(X(s.i) - X(i), Y(s.i) - Y(i)) < 7).length : 0;
   for (const k of RES) {
     const id = w.trapAt[k][i], t = w.traps[id], room = t ? t.crest + t.closure - w.tops[k][i] : -35, guess = room + wobble(i, k + 40) * sigma * 1.1;
     // A good geologist knows that a trap is seldom full to its edge, and marks down spots low on its side.
-    let p = chanceOf(by, trust, guess, k) * (by ? 1 - .75 * geo * (1 - clamp(guess / 60, 0, 1)) * (.3 + .7 * trust) : 1), why = by ? null : 'No scan here yet';
+    let p = chanceOf(by, trust, guess, k, sharp) * (by ? 1 - .75 * geo * (1 - clamp(guess / 60, 0, 1)) * (.3 + .7 * trust) : 1), why = by ? null : 'No scan here yet';
     if (by === 's3d') {
-      const lit = bright(w, k, i) > .42, doubt = lit && payAt(w, k, i) <= 3 && .5 + .8 * noise(X(i) / 9, Y(i) / 9, 1200 + k) < geo;   // the better the geologist, the more false spots are caught
+      const lit = bright(w, k, i) > .42 && !(sharp && payAt(w, k, i) <= 3 && hash(X(i) >> 2, Y(i) >> 2, 900 + k) < .5), doubt = lit && payAt(w, k, i) <= 3 && .5 + .8 * noise(X(i) / 9, Y(i) / 9, 1200 + k) < geo;   // the better the geologist, the more false spots are caught
       p = lit ? p * (doubt ? .45 : 1) : .015; if (doubt) why = 'Your geologist doubts the bright spot here';
     }
     p += by ? quirk(g, 'geo', 'bias') : 0;
@@ -118,4 +120,4 @@ export function proved(g) {
   for (const s of done(g, 'core')) if (w.oreAt[s.i] >= 0) (m[w.oreAt[s.i]] ||= []).push(s.i);
   return m;
 }
-export const SURVEY_SIGMA = SURVEYS.s3d.sigma;
+export const cubeSigma = g => shotWith(g, { key: 's3d' }).sigma;

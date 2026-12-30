@@ -1,6 +1,7 @@
 // Estimates of what is in the ground, by field, region and company. An estimate is the truth times an error, and the
 // error shrinks as scans, wells and production add up. A field nobody has drilled into is never listed, whatever
 // its shape on a scan, because no scan can say whether it holds anything.
+import { shotWith } from './gear.js';
 import { N, NB, BLOCK, LAYERS, EXPECT, REGIONS } from './data.js';
 import { X, Y, blockOf, blockName, biome, at } from './geology.js';
 import { hash, clamp } from './rng.js';
@@ -25,7 +26,7 @@ const norm = (a, b, s) => clamp(Math.sqrt(-2 * Math.log(1 - hash(a, b, s) * .999
 function doubt(g, t, sp) {
   const w = g.world; let info = 1.5; const s3 = done(g, 's3d'), s2 = lines(g), mid = b => at((b % NB) * BLOCK + 4, (b / NB | 0) * BLOCK + 4); let a = 0, line = 0;
   if (s3.length || s2.length) for (const b in sp) { const m = mid(+b), x = b % NB, y = b / NB | 0; if (s3.some(s => covers(s, m))) a += sp[b]; line += sp[b] * Math.min(2, s2.filter(s => s.dir === 'x' ? (Y(s.i) / BLOCK | 0) === y && covers(s, at(X(m), Y(s.i))) : (X(s.i) / BLOCK | 0) === x && covers(s, at(X(s.i), Y(m)))).length); }
-  info += 9 * a + 3 * line;
+  info += 9 * a + 3 * line; if (a && shotWith(g, { key: 's3d' }).again && g.wells.some(o => o.owner === 1 && o.comp?.trap === t.id)) info += 45 * a;   // scanned again, so what has moved can be seen
   for (const o of g.wells) if (o.state !== 'drilling' && o.reached > t.layer && w.trapAt[t.layer][o.i] === t.id) info += o.owner === 1 ? 2.5 : 1;
   const gone = (g.traps[t.id] || 0) / (t.inPlace * GET[t.type]); info += 260 * Math.min(1, gone) ** 1.3;   // how pressure falls as oil comes out is the best evidence of all
   return (g.perks?.ground || 1) / Math.sqrt(info);

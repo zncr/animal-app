@@ -20,10 +20,10 @@ export function makeWays(world) {
   for (let k = 0; k < C * C; k++) { const i = at((k % C) * 2 + 1, (k / C | 0) * 2 + 1); wet[k] = H[i] < 1 ? 1 : 0; land[k] = 1 + slopeAt(world, i) * 26 + (H[i] < 1 ? 60 : 0); }
 
   // The cheapest way from one place to where good() is true. By sea it keeps to water, on land it likes roads that are there already.
-  function route(x, y, good, sea) {
-    const from = cc(x, y), cost = new Float32Array(C * C).fill(1e9), back = new Int32Array(C * C).fill(-1), q = queue(); cost[from] = 0; q.push(0, from);
+  function route(x, y, good, sea, old = .3) {
+    const from = cc(x, y), cost = new Float64Array(C * C).fill(1e9), back = new Int32Array(C * C).fill(-1), q = queue(); cost[from] = 0; q.push(0, from);
     while (q.size) { const [d, k] = q.pop(); if (d > cost[k]) continue; if (good(k)) { const p = []; for (let c = k; c >= 0; c = back[c]) p.push([(c % C) * 2 + 1, (c / C | 0) * 2 + 1]); return p.reverse(); }
-      const kx = k % C, ky = k / C | 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const u = kx + a, v = ky + b; if ((!a && !b) || u < 0 || v < 0 || u >= C || v >= C) continue; const j = v * C + u, e = d + Math.hypot(a, b) * (sea ? wet[j] ? 1 : 80 : road[j] ? .3 : land[j]) + hash(j, 0, 9) * .1; if (e < cost[j]) { cost[j] = e; back[j] = k; q.push(e, j); } } }
+      const kx = k % C, ky = k / C | 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const u = kx + a, v = ky + b; if ((!a && !b) || u < 0 || v < 0 || u >= C || v >= C) continue; const j = v * C + u, e = d + Math.hypot(a, b) * (sea ? wet[j] ? 1 : 80 : road[j] ? old : land[j]) + hash(j, 0, 9) * .1; if (e < cost[j]) { cost[j] = e; back[j] = k; q.push(e, j); } } }
     return null;
   }
   // Goes through every texel near a line. put gets the texel and its distance from the line.
@@ -56,8 +56,25 @@ export function makeWays(world) {
     const farm = world.share[BIOMES.indexOf(b.region)]; if (b.region !== 'plains' && b.region !== 'coast') continue; const W = b.region === 'plains' ? 21 : 9;   // fields round the towns of the prairie and the coast
     near([x, y], [x, y], W, (k, d) => { const i = at(clamp(Math.round((k / 4 % T + .5) / F - .5), 0, N - 1), clamp(Math.round(((k / 4 / T | 0) + .5) / F - .5), 0, N - 1)); const v = H[i] < 9 ? 0 : clamp((1 - d / W) * 1.7 + noise(k / 4 % T / 34, (k / 4 / T | 0) / 34, 41) * .7, 0, 1) * clamp((.2 - slopeAt(world, i)) * 9, 0, 1) * clamp((farm[i] - .4) * 4, 0, 1) * 255; if (v > px[k + 2]) px[k + 2] = v; });
   }
-  const trunk = []; { const left = places.slice(1); road[cc(...places[0])] = 1; left.sort((a, b) => Math.hypot(a[0] - places[0][0], a[1] - places[0][1]) - Math.hypot(b[0] - places[0][0], b[1] - places[0][1])); for (const p of left) { const r = route(...p, k => road[k]); if (r) lay(r, p, .15); road[cc(...p)] = 1; } }
-  function lay(r, from, half) { for (const [x, y] of r) road[cc(x, y)] = 1; r[0] = from; const p = pave(r, half); trunk.push(p); return p; }
+  // The roads as they are drawn: points, and which points each one leads to. Everything that drives keeps to these.
+  const knots = [], next = [], grid = new Map();
+  function knot(x, y) { const k = knots.push([x, y]) - 1, b = Math.floor(y / 4) * 64 + Math.floor(x / 4); next.push([]); if (!grid.has(b)) grid.set(b, []); grid.get(b).push(k); return k; }
+  function closest(x, y, far = 1e9) { let best = -1, d = far; for (let r = 0; r < 64 && r * 4 - 4 < d; r++) for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) { if (Math.max(Math.abs(u), Math.abs(v)) !== r) continue; const bx = Math.floor(x / 4) + u, by = Math.floor(y / 4) + v; if (bx < 0 || by < 0 || bx > 63) continue; for (const k of grid.get(by * 64 + bx) || []) { const e = Math.hypot(knots[k][0] - x, knots[k][1] - y); if (e < d) { d = e; best = k; } } } return best; }
+  const join = (a, b) => { if (a === b || next[a].some(o => o[0] === b)) return; const d = Math.hypot(knots[a][0] - knots[b][0], knots[a][1] - knots[b][1]); next[a].push([b, d]); next[b].push([a, d]); };
+  knot(...places[0]); { const left = places.slice(1); road[cc(...places[0])] = 1; left.sort((a, b) => Math.hypot(a[0] - places[0][0], a[1] - places[0][1]) - Math.hypot(b[0] - places[0][0], b[1] - places[0][1])); for (const p of left) { const r = route(...p, k => road[k]); if (r) lay(r, p, .15); road[cc(...p)] = 1; } }
+  // Lays a new road and ties its far end to the road it meets.
+  function lay(r, from, half) {
+    const meet = closest(...r[r.length - 1]); for (const [x, y] of r) road[cc(x, y)] = 1; if (r.length > 1) r.pop(); r[0] = from; r.push(knots[meet]); const p = pave(r, half);
+    let was = knot(...p[0]); for (let k = 1; k < p.length - 1; k++) { const now = knot(...p[k]); join(was, now); was = now; } join(was, meet);
+  }
+  // Link roads, where two places are close but the way round is long.
+  function link(a, b, half) {
+    const g = cc(...b), r = route(...a, k => k === g, false, .85); if (!r) return; const on = r.map(([x, y]) => road[cc(x, y)]);
+    for (let k = 1; k < r.length; k++) if (!on[k]) { let e = k; while (e < r.length - 1 && !on[e]) e++; const p = r.slice(k - 1, e + 1); lay(p, knots[closest(...p[0])], half); k = e; }
+  }
+  const miles = p => { let l = 0; for (let k = 1; k < p.length; k++) l += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); return l; };
+  { const pairs = []; world.buyers.forEach((a, k) => world.buyers.slice(k + 1).forEach(b => pairs.push([Math.hypot(X(a.i) - X(b.i), Y(a.i) - Y(b.i)), a.i, b.i]))); let left = 10;
+    for (const [d, a, b] of pairs.sort((p, q) => p[0] - q[0])) { if (!left || d > 90) break; const p = drive(a, b); if (p && miles(p) > d * 1.55) { link([X(a), Y(a)], [X(b), Y(b)], .13); left--; } } }
   tex.needsUpdate = true;
 
   // A track to a new site, and the bare ground it stands on. r: how wide the ground is. pit: cut a hole that wide.
@@ -67,7 +84,12 @@ export function makeWays(world) {
   }
   // Lets a pit close up when the mine has gone.
   function fill(key, r) { const i = sites.get(key); if (i == null) return; sites.delete(key); near([X(i), Y(i)], [X(i), Y(i)], r + .3, k => { if (px[k + 3] > 140) px[k + 3] = 128; }); tex.needsUpdate = true; }
-  const drive = (a, b) => { const g = cc(X(b), Y(b)), p = route(X(a), Y(a), k => k === g); if (!p) return null; p[0] = [X(a), Y(a)]; p[p.length - 1] = [X(b), Y(b)]; return soften(p); };
+  // From one place to another by road, never over the grass. null if no road joins them.
+  function drive(a, b) {
+    const from = closest(X(a), Y(a), 1.6), goal = closest(X(b), Y(b), 1.6); if (from < 0 || goal < 0) return null; const cost = new Float64Array(knots.length).fill(1e9), back = new Int32Array(knots.length).fill(-1), q = queue(); cost[from] = 0; q.push(0, from);
+    while (q.size) { const [d, k] = q.pop(); if (k === goal) { const p = []; for (let c = k; c >= 0; c = back[c]) p.push(knots[c]); return p.length > 1 ? p.reverse() : null; } if (d > cost[k]) continue; for (const [j, l] of next[k]) if (d + l < cost[j]) { cost[j] = d + l; back[j] = k; q.push(d + l, j); } }
+    return null;
+  }
   const sail = (x, y, side) => { const p = route(x, y, k => wet[k] && (k % C === (side > 0 ? C - 1 : 0)), true); return p && soften(p, 3); };
   return { tex, px, taken, clear, site, fill, drive, sail, size, sites, isRoad: (x, y) => px[(clamp((y + .5) * F | 0, 0, T - 1) * T + clamp((x + .5) * F | 0, 0, T - 1)) * 4] > 100, field: (x, y) => px[(clamp((y + .5) * F | 0, 0, T - 1) * T + clamp((x + .5) * F | 0, 0, T - 1)) * 4 + 2], dispose: () => tex.dispose() };
 }

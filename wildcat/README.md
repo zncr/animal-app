@@ -24,6 +24,9 @@ No build step. Serve this folder (`python3 -m http.server`) and open it; opening
 | `js/partners.js`, `js/hedges.js`, `js/influence.js` | Shared wells, locked prices, lobbying and dirty tricks |
 | `js/seas.js`, `js/clean.js` | Other countries, tankers and giants; wind, solar, batteries and the carbon price |
 | `js/paper.js`, `js/sound.js` | The yearly front page; all sound, made in code |
+| `js/engineer.js` | How hard the ground is, and the hours and days that drilling and building take |
+| `js/helper.js`, `js/lesson.js` | Plain verdicts, best spots and one-button kit; the first lesson, step by step |
+| `js/selling.js`, `js/dues.js`, `js/rescue.js` | Stopping and starting sales, buyers at the gate; the landowner's share and company tax; second chances |
 | `js/systems.js` | The list of parts that run by themselves each day, in order |
 | `js/panels/`, `js/kit.js` | One file for each page or group of questions, and the helpers they share. `panels/index.js` says what a panel may export |
 | `js/game.js` | The company: every action a player can take, and one day of time |

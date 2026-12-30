@@ -68,3 +68,7 @@ Rules that keep the parts apart: everything except `section.js`, `view3d.js` and
 - One pipe for each fluid from each building, with no splitting.
 - 1900 games run at one day a second at 1x: about 13 hours of play to reach 2025, or just under an hour non-stop at 14x.
 - The helium, lithium and geothermal plants have no tests of their own yet.
+
+## The opening and the next step
+
+`js/opening.js` starts a new company: a tired well that still earns, six rumours (some true, some false, one true but drained), one scan crew, and a land sale on 1 March. It also keeps new rumours coming. `js/path.js` works out the next step for each aim (oil, gas, lithium, heat, metals, shale); the yellow bar shows it with one button.

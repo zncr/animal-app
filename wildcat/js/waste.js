@@ -51,7 +51,9 @@ export function day(g, r) {
   for (const n of wells) { const a = W.at[n.id] ||= fresh(), put = flow['n' + n.id]?.put || 0, q = put - keep(put); cap[n.id] = Math.min(BUILDINGS.inject.cap, a.max ?? 1e9, a.until > g.day ? a.limit : 1e9); a.put = Math.min(q, cap[n.id]); over += q - a.put; }
   for (const n of wells) if (over > 0) { const a = W.at[n.id], k = Math.min(over, cap[n.id] - a.put); if (k > 0) { a.put += k; over -= k; pay(g, cost(g, k * WASTE.haul), 'Water'); } }
   if (over > 0) pay(g, cost(g, over * CART), 'Water');
-  for (const n of wells) { const a = W.at[n.id]; a.p = a.p * (1 - 1 / 120) + a.put / 1000; }
+  // Water from a lithium or hot water plant goes back to the layer it came from. It fills the room it left, so the pressure hardly rises.
+  const back = n => { const from = g.pipes.filter(p => p.to === 'n' + n.id).map(p => g.nodes.find(o => 'n' + o.id === p.from)?.key); return from.length > 0 && from.every(k => k === 'lith' || k === 'geo'); };
+  for (const n of wells) { const a = W.at[n.id]; a.p = a.p * (1 - 1 / 120) + a.put / 1000 * (back(n) ? .12 : 1); }
   for (const n of wells) {
     const a = W.at[n.id], s = strain(g, n);
     if (a.limit != null && a.until <= g.day) { a.limit = null; tell(g, 'info', 'The limit on your disposal well has ended', 'The ground has been quiet enough. Too much water would start it again.', n.i); }

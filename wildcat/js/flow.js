@@ -206,10 +206,14 @@ function pass(g, ord, hold, real) {
       if (B.makes === 'helium') { const q = (f.he || 0) * .9; f.he = 0; n.made = q; ship(g, 'helium', q, sell, e.i, real); }
       if (B.makes === 'lithium') { const q = (f.li || 0) * 5.32 / 1000 * .8; n.made = q; ship(g, 'lithium', q, sell, e.i, real); f.water += f.brine || 0; }
       if (B.makes === 'power') { const q = (f.heat || 0) * .45; n.made = q; n.unsold = grid(q, e.i); f.water += f.brine || 0; }
-      if (f.oil > 0) { const k = send(id, 'oil', f); take[id] = Math.min(take[id], k); }
+      // Gas brings a trickle of light oil up with it. With no pipe for it, trucks take it from the separator itself, so that it never holds up the gas.
+      if (e.key === 'sep' && f.oil > 0 && !out[id + 'oil'] && f.gas > f.oil * 50) { const h = haul('oil', e.i, Math.min(f.oil, TRUCK.cap)); if (h.q) { n.truck = h.q; n.fee = h.fee / h.q; n.to = h.to; } }
+      else if (f.oil > 0) { const k = send(id, 'oil', f); take[id] = Math.min(take[id], k); }
       for (const k of FUELS) if (f[k] > 0) send(id, k, f);
       if (B.takes.includes('brine') && !B.makes && f.brine > 0) take[id] = Math.min(take[id], send(id, 'brine', f));
-      if (f.gas > 0) { const left = f.gas * (1 - send(id, 'gas', f)); n.burned = left; if (real && left > 0) pay(g, left * FLARE * L, 'Burning gas'); }
+      // A gas well is turned down to what the pipe can sell. Only the gas that comes up with oil is ever burned.
+      if (e.key === 'sep' && f.gas > f.oil * 50) { const k = send(id, 'gas', f); take[id] = Math.min(take[id], k); n.held = f.gas * (1 - k); }
+      else if (f.gas > 0) { const left = f.gas * (1 - send(id, 'gas', f)); n.burned = left; if (real && left > 0) pay(g, left * FLARE * L, 'Burning gas'); }
       if (f.water > 0) { const left = f.water * (1 - send(id, 'water', f)); n.carted = left; if (real && left > 0) pay(g, left * CART * L, 'Water'); }
     } else {
       const n = nodes[id] = { in: s }; let k = 1;

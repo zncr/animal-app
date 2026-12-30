@@ -153,7 +153,7 @@ export const BUILDINGS = {
   tank: { name: 'Tank battery', from: 1900, cost: 120e3, run: 90, takes: ['oil'], gives: ['oil'], keep: 9000, out: .6, text: 'Holds 9,000 barrels. Trucks collect from it. Oil leaves by pipe with almost no pressure, so only downhill.' },
   pump: { name: 'Pump station', from: 1900, cost: 420e3, run: 700, takes: ['oil', 'petrol', 'diesel', 'heating', 'water', 'brine'], gives: 'same', out: 45, cap: 60000, text: 'Pushes liquid up to about 45 bar. That is enough to climb roughly 500 m.' },
   comp: { name: 'Compressor', from: 1920, cost: 650e3, run: 1100, takes: ['gas'], gives: 'same', out: 70, cap: 60000, text: 'Squeezes gas so it can travel a long way through a pipe.' },
-  inject: { name: 'Disposal well', from: 1930, cost: 900e3, run: 500, takes: ['water'], gives: [], cap: 12000, text: 'Puts salty water back deep underground, which is much cheaper than carting it away.' },
+  inject: { name: 'Disposal well', from: 1930, cost: 900e3, run: 500, takes: ['water'], gives: [], cap: 20000, text: 'Puts salty water back deep underground, which is much cheaper than carting it away.' },
   helium: { name: 'Helium plant', from: 1920, cost: 5.5e6, run: 5200, takes: ['gas'], gives: ['gas'], out: 25, cap: 20000, makes: 'helium', text: 'Freezes gas until only the helium is left. Worth it if the gas holds more than about 0.5%.' },
   lith: { name: 'Lithium plant', from: 1975, cost: 9e6, run: 9000, takes: ['brine'], gives: ['water'], out: 4, cap: 30000, makes: 'lithium', text: 'Takes lithium out of brine from deep wells.' },
   geo: { name: 'Geothermal plant', from: 1960, cost: 7e6, run: 2600, takes: ['brine'], gives: ['water'], out: 4, cap: 40000, makes: 'power', text: 'Uses the heat of deep brine to make electricity.' },

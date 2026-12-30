@@ -1,0 +1,118 @@
+// What to do next, for whatever the player wants to get: one short list of steps, and one button that does the next one.
+// Works only from what the player could know. A step is { at, say, act: { text, cost, i, run }, wait, sel }.
+import { SURVEYS, BUILDINGS, RIGS, LAYERS, BLOCK, COMPLETE, N, ORES } from './data.js';
+import { X, Y, blockOf, slopeAt, TIGHT } from './geology.js';
+import { prospect, sight, covers, field, done, proved } from './survey.js';
+import { can, arrives, credit, cost } from './money.js';
+import { potential } from './flow.js';
+import { canDrill, guess, completeCost } from './drill.js';
+import { bestSpots, nextScan, setUp, doAll, sellTo, doLink, lifted } from './helper.js';
+import { whyNotLease } from './auctions.js';
+import { build, buildCost, lease, leaseCost, survey, surveyCost, drill, complete, plug, plugCost, busy, borrow, repay } from './game.js';
+import { big } from './kit.js';
+
+const dist = (a, b) => Math.hypot(X(a) - X(b), Y(a) - Y(b)), low = s => s.toLowerCase();
+// from: the scan that finds it. how: the whole thing in a few plain lines. pump: does it need one?
+export const AIMS = {
+  oil: { name: 'Oil', steps: ['Scan', 'Lease', 'Drill', 'Open the well', 'Build the kit', 'Sell'], pump: 'Later on.', how: 'Oil sits under domes of rock. Drill into one and the pressure pushes it up by itself. When the push fades, a pump jack lifts it. Trucks collect it from a tank.' },
+  gas: { name: 'Gas', steps: ['Scan', 'Lease', 'Drill', 'Open the well', 'Build the kit', 'Pipe it to a buyer'], pump: 'No.', how: 'Gas is found like oil, mostly in the deepest sandstone. It is light and squeezed tight, so it rushes up by itself. It cannot wait in a tank, so it needs a pipe to a city or a gas main. A compressor pushes it if the way is long.' },
+  lithium: { name: 'Lithium', steps: ['Scan for hot water', 'Lease', 'Drill', 'Open the well', 'Pump and plant', 'Trucks sell it'], pump: 'Yes, an electric one.', scan: 'mt', tool: 'lith', layer: 0, how: 'Lithium is dissolved in salty water deep underground. An electric pump brings the water up, a lithium plant takes the lithium out, and a second well puts the water back.' },
+  heat: { name: 'Heat', steps: ['Scan for hot water', 'Lease', 'Drill', 'Open the well', 'Pump and plant', 'Sell power'], pump: 'Yes, an electric one.', scan: 'mt', tool: 'geo', layer: 2, how: 'Water deep down is hotter than boiling. A pump brings it up, a plant turns the heat into electricity, and the water goes back down to warm up again.' },
+  metal: { name: 'Coal and metals', steps: ['Scan the soil', 'Lease', 'Drill a core', 'Build a mine', 'Trucks sell it'], pump: 'No, and no well either.', scan: 'chem', how: 'Coal, copper, gold and uranium are solid, so you dig them. A scan shows where to look, a thin core hole proves it is there, and a mine digs it out.' },
+  shale: { name: 'Shale oil', steps: ['Scan', 'Lease', 'Drill sideways', 'Frack it', 'Build the kit', 'Sell'], pump: 'Later on.', how: 'Black shale holds oil almost everywhere, but it is too tight to flow. Drill down, turn sideways along it, then crack it open with water and sand. That is fracking.' },
+};
+export const ready = (g, aim) => { const A = AIMS[aim]; if (aim === 'shale') return can(g, 'frac', COMPLETE.frac) ? 0 : arrives(g, 'frac', COMPLETE.frac); const y = [A.scan && !can(g, A.scan, SURVEYS[A.scan]) && arrives(g, A.scan, SURVEYS[A.scan]), A.tool && !can(g, A.tool, BUILDINGS[A.tool]) && arrives(g, A.tool, BUILDINGS[A.tool])].filter(Boolean); return y.length ? Math.max(...y) : 0; };
+
+// About what it takes, from the first scan to the first sale, in today's money.
+const NEED = { oil: 2.6e6, gas: 5e6, lithium: 13e6, heat: 12.5e6, metal: 6.6e6, shale: 7e6 };
+export const needs = (g, aim) => cost(g, NEED[aim]);
+
+// ---- Where to look ----
+let seenAt = { key: '' };
+const once = (g, name, make) => { const key = [g.seed, g.region, g.next, g.surveys.filter(s => s.ends <= g.day).length, g.wells.filter(w => w.state !== 'drilling').length, g.owner.reduce((a, o, k) => a + o * (k + 1), 0), g.year].join(); if (seenAt.key !== key) seenAt = { key, got: {} }; return name in seenAt.got ? seenAt.got[name] : seenAt.got[name] = make(); };
+const home = g => { const own = [...g.nodes.filter(n => n.key === 'office').map(n => n.i)]; return own.length ? own : [g.world.start]; }, away = (g, i, H) => Math.min(...H.map(h => dist(h, i)));
+const free = (g, i) => g.world.height[i] > 3 && g.owner[blockOf(i)] < 2 && !busy(g, i) && (g.owner[blockOf(i)] === 1 || !whyNotLease(g, blockOf(i)));
+// A fresh piece of ground for a scan: near an office, not looked at yet, on the best hints so far.
+function fresh(g, key) {
+  const S = SURVEYS[key], H = home(g), span = S.area === 'line' ? 40 : S.area * BLOCK / 2, old = g.surveys.filter(s => s.key === key); let best = null;
+  for (let y = 6; y < N; y += 7) for (let x = 6; x < N; x += 7) {
+    const i = y * N + x, d = away(g, i, H); if (d > 90 || g.world.height[i] < 3) continue;
+    for (const dir of S.area === 'line' ? ['x', 'y'] : ['x']) {
+      let sum = 0, n = 0; for (let a = -span; a <= span; a += 8) for (const b of S.area === 'line' ? [0] : [-span * .6, 0, span * .6]) { const u = x + (dir === 'x' ? a : b) | 0, v = y + (dir === 'x' ? b : a) | 0; n++; if (u < 0 || v < 0 || u >= N || v >= N) continue; const j = v * N + u; if (g.world.height[j] < 0 || g.owner[blockOf(j)] > 1) continue; if (S.trust > .1 ? sight(g, j).trust >= S.trust * .5 : old.some(s => covers(s, j))) continue; sum += S.trust > .1 ? .05 + Math.max(...prospect(g, j).filter(o => !o.tight).map(o => o.chance)) : .1; }
+      const score = sum / n - d * .0006; if (sum > 0 && (!best || score > best.score) && !old.some(s => covers(s, i) && (key !== 's2d' || s.dir === dir))) best = { i, dir, score };
+    }
+  }
+  return best;
+}
+// The best cell for this aim in what has been scanned: { i, k, chance }.
+function target(g, aim) {
+  const A = AIMS[aim], H = home(g); if (aim === 'oil' || aim === 'gas') return bestSpots(g, 1, aim)[0] || null;
+  let best = null; const L = A.scan ? ['chem', 'mag', 'rad', 'mt'].filter(k => aim === 'metal' ? k !== 'mt' : k === 'mt').flatMap(k => done(g, k).map(s => ({ s, f: field(g.world, k) }))) : null, cores = g.surveys.filter(s => s.key === 'core');
+  if (L && !L.length) return null;
+  for (let y = 1; y < N; y += 2) for (let x = 1; x < N; x += 2) {
+    const i = y * N + x; if (!free(g, i)) continue; let v = 0;
+    if (aim === 'shale') { const s = sight(g, i); if (s.trust < .3) continue; v = prospect(g, i).find(o => o.tight).sweet; if (g.wells.some(w => dist(w.i, i) < 14)) continue; }
+    else { for (const { s, f } of L) if (covers(s, i)) v = Math.max(v, f[i]); if (aim === 'metal' && cores.some(c => dist(c.i, i) < 5) || aim !== 'metal' && g.wells.some(w => w.comp?.fluid === 'brine' && dist(w.i, i) < 12)) continue; }
+    const score = v - away(g, i, H) * .0008 - slopeAt(g.world, i) * .3 + (g.owner[blockOf(i)] === 1 ? .05 : 0); if (v > 0 && (!best || score > best.score)) best = { i, v, score };
+  }
+  return best && best.v >= { lithium: .56, heat: .56, metal: .5, shale: .45 }[aim] ? { ...best, k: aim === 'shale' ? TIGHT : aim === 'metal' ? null : LAYERS.map((l, k) => l.reservoir ? k : -1).filter(k => k >= 0)[A.layer] } : null;
+}
+// The plan a careful driller would make: the cheapest rig that reaches, or one that can turn for shale.
+function planFor(g, i, k) {
+  const side = k === TIGHT ? 1500 : 0, L = Object.keys(RIGS).filter(r => can(g, r, RIGS[r])).map(rig => ({ i, k, rig, mud: 'mid', casing: 'basic', side: RIGS[rig].side ? side : 0, dir: 0, part: 0 })).filter(p => !canDrill(g, p) && (!side || p.side)).map(p => ({ p, cost: guess(g, p).cost }));
+  return L.sort((a, b) => a.cost - b.cost)[0] || null;
+}
+
+// ---- The next step ----
+const worth = (g, w, f) => { if (!(f.pay > 0) || f.fluid === 'tight') return 0; const q = potential(g, { ...w, open: true, comp: { k: f.k, how: 'natural', stages: 0, fluid: f.fluid, trap: f.trap, day: g.day, age: 0, cum: 0 } }, 6); return (q.oil || 0) * g.price.oil + (q.gas || 0) * g.price.gas; };
+function openUp(g, w, aim) {
+  const wet = w.found.filter(f => f.fluid === 'water'), dry = w.found.find(f => f.fluid === 'tight'), good = w.found.map(f => ({ f, v: worth(g, w, f) * (f.fluid === aim ? 3 : 1) })).filter(o => o.v > 0).sort((a, b) => b.v - a.v)[0]?.f, go = (f, how, text, say) => ({ at: 3, sel: 'w' + w.id, say, act: { text, cost: completeCost(g, w, f.k, how), i: w.i, run: () => complete(g, w.id, f.k, how) } });
+  if (AIMS[aim].scan === 'mt' && wet.length) return go(wet.at(-1), 'natural', 'Open the hot water', `${w.name} reached hot, salty water. Open it up.`);
+  if (aim === 'shale' && dry && can(g, 'frac', COMPLETE.frac)) return go(dry, 'frac', 'Frack it', `${w.name} runs along the black shale. Crack it open.`);
+  if (good) return go(good, 'natural', `Open the ${good.fluid}`, `${w.name} found ${good.fluid}, ${Math.round(good.pay)} m thick. Open it up and it can flow.`);
+  return { at: 3, sel: 'w' + w.id, say: `${w.name} found only salty water. It happens. Close it and try the next spot.`, act: { text: 'Close this hole', cost: plugCost(g), i: w.i, run: () => plug(g, w.id) } };
+}
+export function next(g, aim = g.aim || 'oil') {
+  if (g.over) return { at: 0, say: 'The company is closed. Start again from the menu.' };
+  const s = work(g, aim); if (!s.act) return s;
+  // Looking for something new must leave enough to finish the job: opening a well and building its kit. Money is borrowed to finish things, not to gamble, unless nothing is coming in at all.
+  const spare = s.look ? cost(g, s.look) : cost(g, 6e4), income = g.earned.slice(-30).reduce((a, b) => a + b, 0) / 30, short = s.act.cost + spare > g.cash;
+  if (!short) return g.debt > cost(g, 5e4) && s.look && g.cash > g.debt + s.act.cost + spare * 2 ? { ...s, say: 'You have more than enough to clear your debt. That saves 9% a year.', act: { text: `Pay back ${big(g.debt)}`, cost: 0, i: null, run: () => repay(g, g.debt) } } : s;
+  const need = s.act.cost + spare - g.cash, can = s.look && income > cost(g, 1500) ? 0 : credit(g);
+  if (can > need) return { ...s, say: `${s.say} You are ${big(need)} short, and the bank will lend it.`, act: { text: `Borrow ${big(need)}`, cost: 0, i: null, run: () => borrow(g, Math.ceil(need)) } };
+  return { ...s, short: true, wait: true, say: `Next: ${low(s.act.text)}, ${big(s.act.cost)}. ${income > cost(g, 1500) ? `Save ${big(need)} more first. Your wells bring in about ${big(income)} a day.` : `You are ${big(need)} short and the bank will not lend it. Sell something, or try something cheaper.`}`, act: null };
+}
+function work(g, aim) {
+  const A = AIMS[aim], my = g.wells.filter(w => w.owner === 1), last = A.steps.length - 1;
+  if (g.blow) return { at: 2, say: 'A well is out of control. Deal with it first.', wait: true };
+  const hole = my.find(w => w.state === 'decide'); if (hole) return openUp(g, hole, aim);
+  for (const w of my) if (w.state === 'flowing' && !g.pipes.some(p => p.from === 'w' + w.id)) { const p = setUp(g, w); if (!p || p.no) { if (p) return { at: 4, sel: 'w' + w.id, say: `${w.name}: ${low(p.no[0])}${p.no.slice(1)}.`, wait: true }; continue; } return { at: 4, sel: 'w' + w.id, say: p.brine ? `${w.name} is open. Build the pump, the plant and the pipes in one go.` : p.gas ? `${w.name} is open. Gas needs no pump, only a separator to dry it.` : `${w.name} is open. Build what it needs in one go.`, act: { text: 'Build it all', cost: p.cost, i: w.i, run: () => doAll(g, setUp(g, w)) } }; }
+  const slow = [...g.nodes, ...g.pipes].filter(o => o.ready > g.day); if (slow.length) return { at: Math.min(4, last), say: `The builders need ${Math.max(...slow.map(o => o.ready)) - g.day} more days.`, wait: true };
+  const deals = g.nodes.flatMap(n => sellTo(g, 'n' + n.id).map(o => ({ n, o }))).filter(({ o }) => o.kind === 'gas' ? o.back < 1500 : o.back < 500).sort((a, b) => (b.o.kind === aim) - (a.o.kind === aim) || a.o.back - b.o.back)[0];
+  if (deals) { const { n, o } = deals; return { at: last, sel: 'n' + n.id, say: o.kind === 'gas' ? `Your gas needs a way out. A ${o.km.toFixed(1)} km pipe to ${o.name} earns about ${big(o.day)} a day.` : `Trucks are dear. A ${o.km.toFixed(1)} km pipe to ${o.name} saves about ${big(o.gain)} a day.`, act: { text: o.kind === 'gas' ? 'Build the gas pipe' : 'Build the pipe', cost: o.cost, i: n.i, run: () => doLink(g, o) } }; }
+  const weak = my.find(w => w.comp?.fluid === 'oil' && w.state === 'flowing' && w.open && !g.nodes.some(n => n.on === w.id) && can(g, 'jack', BUILDINGS.jack) && g.flow?.nodes['w' + w.id]?.note?.includes('pump jack') && lifted(g, w, 'jack').oil > 20); if (weak) return { at: 4, sel: 'w' + weak.id, say: `${weak.name} has lost its push. A pump jack lifts the oil instead.`, act: { text: 'Add a pump jack', cost: buildCost(g, 'jack', weak.i), i: weak.i, run: () => build(g, 'jack', weak.i) } };
+  const rig = my.find(w => w.state === 'drilling'); if (rig) return { at: 2, sel: 'w' + rig.id, say: rig.site > 0 ? `${rig.name}: the crew is making a road and a level pad.` : rig.wait ? `${rig.name}: fixing a problem, ${rig.wait} more ${rig.wait === 1 ? 'day' : 'days'}.` : `${rig.name} is drilling. It is ${Math.round(rig.depth).toLocaleString('en-GB')} m down.`, wait: true };
+  const out = g.surveys.find(s => s.ends > g.day); if (out) return { at: out.key === 'core' ? 2 : 0, say: `The ${out.key === 'core' ? 'core crew' : 'scan crew'} is out for ${out.ends - g.day} more ${out.ends - g.day === 1 ? 'day' : 'days'}.`, wait: true };
+  const y = ready(g, aim); if (y) return { at: 0, say: `Nobody knows how to do this until about ${y}. Research can bring it sooner. Pick something else for now.` };
+  if (g.cash + credit(g) < needs(g, aim) * .9 && aim !== 'oil' && !(aim === 'metal' && Object.keys(proved(g)).length)) return { at: 0, say: `${AIMS[aim].name} takes about ${big(needs(g, aim))} from start to finish. Earn it with ${aim === 'gas' ? 'oil' : 'oil or gas'} first.`, act: { text: 'Look for oil instead', cost: 0, i: null, run: () => { g.aim = 'oil'; } } };
+  return find(g, aim);
+}
+const scan = (g, key, why) => { const f = once(g, 'fresh' + key, () => fresh(g, key)); if (!f) return null; const S = SURVEYS[key]; return { at: 0, look: 1.4e6, say: why, act: { text: S.name, cost: surveyCost(g, key, f.i), i: f.i, run: () => survey(g, key, f.i, f.dir) } }; };
+const get = (g, i, why) => ({ at: 1, look: 1.8e6, say: why, act: { text: 'Lease the land', cost: leaseCost(g, blockOf(i)), i, run: () => lease(g, blockOf(i)) } });
+function find(g, aim) {
+  const A = AIMS[aim], spot = once(g, 'spot' + aim, () => target(g, aim)), own = spot && g.owner[blockOf(spot.i)] === 1, odds = spot?.chance != null && `about ${Math.max(1, Math.round(spot.chance * 10))} in 10`, none = { at: 0, say: 'Everything near your office has been scanned. Build another office further out, or pick something else to look for.' };
+  if (aim === 'metal') {
+    const P = proved(g), w = g.world, ore = Object.keys(P).find(o => !g.nodes.some(n => n.ore === +o)); if (ore != null) { const i = g.surveys.filter(s => s.key === 'core' && w.oreAt[s.i] === +ore).map(s => s.i).find(i => !busy(g, i) && g.owner[blockOf(i)] === 1); if (i != null) return { at: 3, say: `The core hole proved ${low(ORES[w.ores[ore].kind].name)}. Dig it out.`, act: { text: 'Build a mine', cost: buildCost(g, 'mine', i), i, run: () => build(g, 'mine', i) } }; }
+    if (!spot) return scan(g, 'chem', 'Bags of soil are tested for traces of metal.') || scan(g, 'mag', 'A plane looks for magnetic rock, which often holds copper.') || none;
+    return own ? { at: 2, say: 'A core hole shows what the rock really holds.', act: { text: 'Drill a core', cost: surveyCost(g, 'core', spot.i), i: spot.i, run: () => survey(g, 'core', spot.i) } } : get(g, spot.i, 'This patch has the strongest traces. Lease it first.');
+  }
+  if (A.scan) { if (!spot) return scan(g, A.scan, 'Look for hot, salty water deep down.') || none; }
+  else {
+    const tools = ['s2d', 'grav', 'walk'].filter(k => can(g, k, SURVEYS[k])), enough = tools[0] === 's2d' ? .33 : .16;
+    if (aim !== 'shale' && spot && spot.chance < .5 && nextScan(g, spot.i) === 's3d') { const c = surveyCost(g, 's3d', spot.i); if (c < g.cash * .2) return { at: 0, look: 2e6, say: `The best spot so far has ${odds}. Look closer before you spend more.`, act: { text: SURVEYS.s3d.name, cost: c, i: spot.i, run: () => survey(g, 's3d', spot.i) } }; }
+    if (!spot || aim !== 'shale' && spot.chance < enough) { for (const k of tools) { const s = scan(g, k, spot ? `The best spot so far has only ${odds}. Look somewhere new.` : g.surveys.length ? 'Nothing good there. Look somewhere new.' : 'First find out what is under the ground.'); if (s) return s; } if (!spot) return none; }
+  }
+  const p = once(g, 'plan' + aim, () => planFor(g, spot.i, spot.k)), say = aim === 'shale' ? 'The shale looks rich here.' : A.scan ? 'The water here looks hot and salty.' : `Good spot: ${odds} for ${spot.name ? `the ${spot.name}` : aim}.`;
+  if (!p) return { at: 2, say: `No rig of today reaches the ${LAYERS[spot.k].name}. Pick something else for now.` };
+  return own ? { at: 2, look: aim === 'shale' ? 3e6 : A.scan ? 9e6 : 7e5, say, act: { text: aim === 'shale' ? 'Drill sideways' : 'Drill here', cost: p.cost, i: spot.i, run: () => drill(g, p.p) } } : get(g, spot.i, `${say} Lease the land to drill it.`);
+}

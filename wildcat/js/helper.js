@@ -1,11 +1,12 @@
 // Advice in plain words, worked out only from what the player could know: how good a spot looks, which scan to run next,
 // the best places found so far, and the whole set of kit a well or building needs, priced and built in one go.
 import { amount, range } from './amount.js';
-import { SURVEYS, BUILDINGS, PIPES, BLOCK, N } from './data.js';
+import { SURVEYS, BUILDINGS, PIPES, BLOCK, N, LAYERS } from './data.js';
+import { whyNotLease } from './auctions.js';
 import { X, Y, blockOf, slopeAt } from './geology.js';
 import { prospect, sight, covers } from './survey.js';
-import { cost, can, stopped } from './money.js';
-import { gives, accepts, end, potential, pipeLimit, pipeCost, route, pathLength, endName, pressures } from './flow.js';
+import { cost, can, stopped, arrives } from './money.js';
+import { gives, accepts, end, potential, drained, pipeLimit, pipeCost, route, pathLength, endName, pressures } from './flow.js';
 import { bid, room } from './trade.js';
 import { pipeDays } from './engineer.js';
 import { build, buildCost, canBuild, pipe, busy, surveyCost } from './game.js';
@@ -30,11 +31,16 @@ export function verdict(g, i) {
   if (p >= .15) return out('fair', next ? 'Look closer first' : 'A long shot', `The chance of a find is ${n}.`); return out('poor', 'Not worth drilling', 'The rock here is not folded into a trap, so oil would have slipped away.');
 }
 // The best places in everything scanned so far, a kilometre or more apart.
-let memo = { key: '' };
-export function bestSpots(g, want = 3) {
-  const S = g.surveys.filter(s => s.ends <= g.day && s.key !== 'core'), key = [g.seed, g.region, S.length, g.wells.filter(w => w.state !== 'drilling').length, g.wells.length, g.nodes.length, g.owner.join('').length, g.owner.reduce((a, o, k) => a + o * k, 0), g.people?.geo?.id].join(); if (memo.key === key) return memo.spots; const all = [];
-  if (S.length) for (let y = 1; y < N; y += 2) for (let x = 1; x < N; x += 2) { const i = y * N + x, o = g.owner[blockOf(i)]; if (o > 1 || !S.some(s => s.key === 's2d' ? Math.abs((s.dir === 'x' ? y - Y(s.i) : x - X(s.i))) < 3 && Math.abs(s.dir === 'x' ? x - X(s.i) : y - Y(s.i)) < 50 : covers(s, i)) || busy(g, i)) continue; const t = topOf(g, i); if (t.by && t.chance >= .2) all.push({ i, chance: t.chance, name: t.name, mine: o === 1 }); }
-  all.sort((a, b) => b.chance - a.chance); const spots = []; for (const o of all) { if (spots.length >= want) break; if (!spots.some(p => dist(p.i, o.i) < BLOCK)) spots.push(o); } memo = { key, spots }; return spots;
+// aim leans it towards layers that more often hold oil, or gas.
+let memos = {};
+// A fold that has wells of yours already needs no more, unless it is still nearly full.
+const crowded = (g, i, k) => { const t = g.world.trapAt[k][i], L = g.wells.filter(w => w.owner === 1 && w.comp?.trap === t && t >= 0); return L.length > 1 || L.length === 1 && (drained(g, L[0]) > .3 || dist(L[0].i, i) < 6); };
+const lean = (g, i, aim) => !aim ? topOf(g, i) : prospect(g, i).filter(o => !o.tight && !crowded(g, i, o.k)).map(o => { const s = LAYERS[o.k].reservoir.gas; return { ...o, s: o.chance * (aim === 'gas' ? s : 1 - s) }; }).sort((a, b) => b.s - a.s)[0];
+export function bestSpots(g, want = 3, aim = '') {
+  const memo = memos[aim] || { key: '' };
+  const S = g.surveys.filter(s => s.ends <= g.day && s.key !== 'core'), key = [want, g.seed, g.region, S.length, g.wells.filter(w => w.state !== 'drilling').length, g.wells.length, g.nodes.length, g.owner.join('').length, g.owner.reduce((a, o, k) => a + o * k, 0), g.people?.geo?.id].join(); if (memo.key === key) return memo.spots; const all = [];
+  if (S.length) for (let y = 1; y < N; y += 2) for (let x = 1; x < N; x += 2) { const i = y * N + x, o = g.owner[blockOf(i)]; if (o > 1 || !S.some(s => s.key === 's2d' ? Math.abs((s.dir === 'x' ? y - Y(s.i) : x - X(s.i))) < 3 && Math.abs(s.dir === 'x' ? x - X(s.i) : y - Y(s.i)) < 50 : covers(s, i)) || busy(g, i)) continue; const t = lean(g, i, aim); if (t?.by && t.chance >= (aim ? .15 : .2) && (!aim || g.world.height[i] > 3 && (o === 1 || !whyNotLease(g, blockOf(i))))) all.push({ i, chance: t.chance, s: t.s ?? t.chance, name: t.name, mine: o === 1, k: t.k }); }
+  all.sort((a, b) => b.s - a.s); const spots = []; for (const o of all) { if (spots.length >= want) break; if (!spots.some(p => dist(p.i, o.i) < BLOCK)) spots.push(o); } memos[aim] = { key, spots }; return spots;
 }
 
 // What a well would give with another pump on it, or none, whatever it has now if key is left out.
@@ -44,8 +50,8 @@ export function lifted(g, w, key) { if (key === undefined) return potential(g, w
 const small = (g, path, kind, need, pIn, pOut) => { let best = null; for (const k of Object.keys(PIPES)) { if (!can(g, k, PIPES[k])) continue; const c = pipeLimit(g.world, path, kind, k, pIn, pOut).cap; if (c > 1) best = { size: k, cap: c }; if (c >= need) break; } return best; };
 // Everything an open well still needs before its oil or gas can be sold. steps: [{ text, cost, run(ids) }]
 export function setUp(g, w) {
-  if (!w.comp || w.owner !== 1 || w.state !== 'flowing' || w.comp.fluid === 'brine' || g.pipes.some(p => p.from === 'w' + w.id)) return null; const steps = [], q = potential(g, w, 6), weak = q.note?.includes('pump jack') && can(g, 'jack', BUILDINGS.jack) && !g.nodes.some(n => n.on === w.id), flow = Math.max(300, q.oil + q.water);
-  const near = g.nodes.filter(n => n.key === 'sep' && dist(n.i, w.i) < 20).sort((a, b) => dist(a.i, w.i) - dist(b.i, w.i))[0], land = []; if (!near || !g.pipes.some(p => p.from === 'n' + near.id && p.kind === 'oil')) for (let i = 0; i < N * N; i++) if (dist(i, w.i) < 11 && dist(i, w.i) >= 1.9 && !canBuild(g, 'sep', i) && !canBuild(g, 'tank', i)) land.push(i); land.sort((a, b) => dist(a, w.i) + slopeAt(g.world, a) * 25 - dist(b, w.i) - slopeAt(g.world, b) * 25);
+  if (!w.comp || w.owner !== 1 || w.state !== 'flowing' || g.pipes.some(p => p.from === 'w' + w.id)) return null; if (w.comp.fluid === 'brine') return brineKit(g, w); const steps = [], q = potential(g, w, 6), weak = q.note?.includes('pump jack') && can(g, 'jack', BUILDINGS.jack) && !g.nodes.some(n => n.on === w.id), flow = Math.max(300, q.oil + q.water + q.gas * .02);
+  const gassy = n => g.wells.some(o => o.comp?.fluid === 'gas' && g.pipes.some(p => p.from === 'w' + o.id && p.to === 'n' + n.id)), near = g.nodes.filter(n => n.key === 'sep' && dist(n.i, w.i) < 20 && gassy(n) === (w.comp.fluid === 'gas')).sort((a, b) => dist(a.i, w.i) - dist(b.i, w.i))[0], land = []; if (!near || !g.pipes.some(p => p.from === 'n' + near.id && p.kind === 'oil')) for (let i = 0; i < N * N; i++) if (dist(i, w.i) < 11 && dist(i, w.i) >= 1.9 && !canBuild(g, 'sep', i) && !canBuild(g, 'tank', i)) land.push(i); land.sort((a, b) => dist(a, w.i) + slopeAt(g.world, a) * 25 - dist(b, w.i) - slopeAt(g.world, b) * 25);
   const add = (text, c, run) => steps.push({ text, cost: c, run }), line = (a, b, kind, from, to, name) => { const path = route(g.world, a, b, 0); if (!path) return false; const s = small(g, path, kind, flow * 1.2, kind === 'raw' ? Math.max(30, q.p || 0) : BUILDINGS.sep.out, kind === 'raw' ? BUILDINGS.sep.out : .2); if (!s) return false; add(name, pipeCost(g, path, s.size), ids => pipe(g, from(ids), to(ids), kind, s.size, 0)); return true; }, make = (key, i) => add(BUILDINGS[key].name, buildCost(g, key, i), ids => { const no = build(g, key, i); if (!no) ids[key] = 'n' + g.nodes.at(-1).id; return no; });
   if (weak) make('jack', w.i); let sep = near?.i; if (!near) { if (!land.length) return { steps, cost: 0, no: 'There is no level ground on your lease near this well' }; sep = land[0]; make('sep', sep); }
   const raw = near ? 'n' + near.id : null; if (!line(w.i, sep, 'raw', () => 'w' + w.id, ids => raw || ids.sep, 'Pipe from the well to the separator')) return { steps, cost: 0, no: 'No pipe can reach the separator from here' };
@@ -55,6 +61,16 @@ export function setUp(g, w) {
     if (!old) make('tank', spot); if (!line(sep, spot, 'oil', ids => raw || ids.sep, ids => old ? 'n' + old.id : ids.tank, 'Pipe from the separator to the tank')) return { steps, cost: 0, no: 'The tank would stand too high for the oil to reach' };
   }
   return { steps, cost: steps.reduce((a, s) => a + s.cost, 0), gas: w.comp.fluid === 'gas' };
+}
+// Hot salty water: a pump down the well, a plant that takes the lithium or the heat out, and a well that puts the water back.
+export function brineKit(g, w, want = g.aim === 'heat' ? 'geo' : 'lith') {
+  const steps = [], add = (text, c, run) => steps.push({ text, cost: c, run }), fail = no => ({ steps, cost: 0, brine: true, no }), key = [want, want === 'geo' ? 'lith' : 'geo'].find(k => can(g, k, BUILDINGS[k])); if (!key) return fail(`A ${BUILDINGS[want].name.toLowerCase()} arrives in ${arrives(g, want, BUILDINGS[want])}`);
+  const make = (k, i) => add(BUILDINGS[k].name, buildCost(g, k, i), ids => { const no = build(g, k, i); if (!no) ids[k] = 'n' + g.nodes.at(-1).id; return no; }), lift = !g.nodes.some(n => n.on === w.id) && can(g, 'esp', BUILDINGS.esp); if (lift) make('esp', w.i);
+  const q = lift ? lifted(g, w, 'esp') : potential(g, w, 6), flow = Math.max(500, q.brine || 0), land = []; for (let i = 0; i < N * N; i++) { const d = dist(i, w.i); if (d < 11 && d >= 2 && !canBuild(g, key, i)) land.push(i); } land.sort((a, b) => dist(a, w.i) + slopeAt(g.world, a) * 25 - dist(b, w.i) - slopeAt(g.world, b) * 25);
+  const line = (a, b, kind, pIn, from, to, name) => { const path = route(g.world, a, b, 0), s = path && small(g, path, kind, flow * 1.05, pIn, .2); if (!s) return false; add(name, pipeCost(g, path, s.size), ids => pipe(g, from(ids), to(ids), kind, s.size, 0)); return true; };
+  const at = land.slice(0, 40).find(i => { const path = route(g.world, w.i, i, 0); return path && small(g, path, 'brine', flow, q.p || 8, .2); }); if (at == null) return fail('There is no good level ground for the plant on your lease near this well'); make(key, at); line(w.i, at, 'brine', q.p || 8, () => 'w' + w.id, ids => ids[key], 'Pipe from the well to the plant');
+  const down = can(g, 'inject', BUILDINGS.inject) && land.slice(0, 60).find(i => { if (dist(i, at) < 2) return false; const path = route(g.world, at, i, 0); return path && small(g, path, 'water', flow, BUILDINGS[key].out, .2)?.cap >= flow; }); if (down != null && down !== false) { make('inject', down); line(at, down, 'water', BUILDINGS[key].out, ids => ids[key], ids => ids.inject, 'Pipe to put the water back'); }
+  return { steps, cost: steps.reduce((a, s) => a + s.cost, 0), brine: true };
 }
 export function doAll(g, plan) { if (!plan) return 'Nothing to do'; if (plan.no) return plan.no; if (plan.cost * 1.01 > g.cash) return 'Not enough cash for all of it'; const ids = {}; for (const s of plan.steps) { const no = s.run(ids); if (no) return no; } return null; }
 
@@ -78,10 +94,10 @@ let links = { key: '' };
 export function sellTo(g, id) {
   const e = end(g, id), f = g.flow?.nodes[id]?.in || {}, key = [g.seed, id, g.day / 15 | 0, g.next, g.pipes.length, g.nodes.length, !!g.flow].join(); if (links.key === key) return links.list; const list = [];
   if (e && id[0] === 'n' && !stopped(g, id)) for (const kind of gives(g, id).filter(k => k !== 'water' && k !== 'brine' && real(g, id, k) && !g.pipes.some(p => p.from === id && p.kind === k))) {
-    const need = Math.max(f[kind] || g.flow?.nodes[id]?.out?.[kind] || 0, kind === 'gas' ? 200 : 100); let best = null; if (kind === 'gas' && !(f.gas > 100) || kind === 'oil' && !(f.oil > 50)) continue;
-    for (const { b, k } of g.world.buyers.map((b, k) => ({ b, k })).filter(o => buys(g, 'b' + o.k, kind)).sort((a, c) => dist(a.b.i, e.i) - dist(c.b.i, e.i)).slice(0, 3)) {
-      const r = reach(g, id, 'b' + k, kind, need); if (!r) continue; const day = Math.min(need, r.cap) * bid(g, b, kind), gain = day * (kind === 'oil' ? .12 : 1), o = { ...r, name: b.name, day, gain, back: r.cost / Math.max(1, gain) };
-      if (!best || o.back < best.back) best = o;
+    const wells = kind === 'gas' ? g.wells.filter(w => w.comp?.fluid === 'gas' && w.open && g.pipes.some(p => p.from === 'w' + w.id && p.to === id)).reduce((a, w) => a + potential(g, w, 12).gas, 0) : 0, need = Math.max(f[kind] || g.flow?.nodes[id]?.out?.[kind] || 0, wells, kind === 'gas' ? 200 : 100); let best = null; if (kind === 'gas' && !(Math.max(f.gas || 0, wells) > 100) || kind === 'oil' && !(f.oil > 50)) continue;
+    for (const { b, k } of g.world.buyers.map((b, k) => ({ b, k })).filter(o => buys(g, 'b' + o.k, kind)).sort((a, c) => dist(a.b.i, e.i) - dist(c.b.i, e.i)).filter((o, n, L) => n < 3 || kind === 'gas' && o.b.key === 'gasline' && L.findIndex(q => q.b.key === 'gasline') === n)) {
+      const want = Math.min(need, Math.max(1, room(g, b, kind))), r = reach(g, id, 'b' + k, kind, want); if (!r) continue; const day = Math.min(want, r.cap) * bid(g, b, kind), gain = day * (kind === 'oil' ? .12 : .85), o = { ...r, name: b.name, day, gain, back: r.cost / Math.max(1, gain), left: gain * 700 - r.cost };
+      if (!best || o.left > best.left) best = o;   // what is left after two years, so a dearer pipe that sells far more wins
     } if (best) list.push(best);
   }
   links = { key, list }; return list;

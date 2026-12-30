@@ -38,7 +38,7 @@ export function drawBelow(cv, g, i0, target, aim) {
   x.globalAlpha = 1; for (const o of own) { const u = (X(o.i) - X(i0) + half + .5) * px, d = o.owner === 1 ? o.depth : column(w, o.i)[Math.max(0, o.reached - 1)].top; x.strokeStyle = '#111'; x.lineWidth = 4; x.beginPath(); x.moveTo(u, y(0)); x.lineTo(u, y(d)); if (o.run) x.lineTo(u + (o.dir === 2 ? -1 : 1) * o.run / CELL * px, y(d)); x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke(); }
   const c = (half + .5) * px; if (aim) { x.strokeStyle = '#d8391f'; x.lineWidth = 2; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(c, 2); x.lineTo(c, target ? y(target) : H); x.stroke(); x.setLineDash([]); } if (target) { x.fillStyle = '#d8391f'; x.beginPath(); x.arc(c, y(target), 5, 0, 7); x.fill(); }
   x.font = font(13); x.textBaseline = 'middle'; const say = (t, u, v, al = 'left') => { x.textAlign = al; x.lineWidth = 3; x.strokeStyle = any ? 'rgba(255,255,255,.85)' : 'transparent'; x.strokeText(t, u, v); x.fillStyle = any ? '#111' : ink; x.fillText(t, u, v); };
-  for (const d of [1000, 2000, 3000]) say(`${d / 1000} km`, 6, y(d)); if (!any) say('Nobody has looked here yet', W / 2, H / 2, 'center'); show();
+  for (const d of [1000, 2000, 3000]) say(`${d / 1000} km`, 6, y(d)); if (!any) say('Nobody has looked here yet', W / 2, H / 2, 'center'); if (aim && any) { say('A well here', c + 8, 9); if (target) say(`Aims here: ${Math.round(target / 10) * 10} m`, c + 10, y(target) + 14); } show();
 }
 
 // The ground along a pipe and the height the pressure could lift the liquid to. Where the line meets the ground, flow stops.

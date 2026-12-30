@@ -3,7 +3,7 @@ import { ERAS } from './data.js';
 import { fmt } from './drill.js';
 export { fmt };
 export const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-export const big = (n, u = '$') => { const a = Math.abs(n), s = n < 0 ? '-' : ''; return s + u + (a >= 1e9 ? (a / 1e9).toFixed(2) + 'bn' : a >= 1e6 ? (a / 1e6).toFixed(a < 1e7 ? 2 : 1) + 'm' : a >= 1e4 ? Math.round(a / 1e3) + 'k' : a >= 100 || a === 0 ? fmt(a) : a.toFixed(2)); };
+export const big = (n, u = '$') => { const a = Math.abs(n), s = n < 0 ? '-' : ''; return s + u + (a >= 1e9 ? (a / 1e9).toFixed(2) + 'bn' : a >= 999500 ? (a / 1e6).toFixed(a < 1e7 ? 2 : 1) + 'm' : a >= 1e4 ? Math.round(a / 1e3) + 'k' : a >= 100 || a === 0 ? fmt(a) : a.toFixed(2)); };
 export const day = (g, d = g.day) => new Date(Date.UTC(ERAS[g.era].year, 0, 1 + d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 export const pct = p => Math.round(p * 100) + '%', press = v => `aria-pressed="${!!v}"`;
 // Rows of name and value. The class sum draws a line above the last one.

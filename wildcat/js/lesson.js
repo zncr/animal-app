@@ -15,7 +15,7 @@ export function begin() {
 }
 const well = g => g.wells.find(w => w.owner === 1), node = (g, key) => g.nodes.find(n => n.key === key), id = o => 'n' + o?.id;
 const place = (key, where, name, what) => ({ say: ui => ui.tool !== 'build' ? `${what} Tap Build.` : ui.build !== key ? `Choose ${name}.` : 'Tap the yellow label on the map to choose the place, then press the red button.', at: L => L[where], el: ui => ui.tool !== 'build' ? '[data-tool=build]' : ui.build !== key ? `[data-do=kind][data-v=${key}]` : '[data-do=build]:not([disabled])', done: g => !!node(g, key) });
-const join = (a, b, first, last, what) => ({ say: ui => ui.tool !== 'pipe' ? `${what} Tap Pipes.` : !ui.from ? `Tap the ${first}. That is where the pipe starts.` : !ui.to ? `Now tap the yellow label at the ${last}.` : 'The page shows if it will flow. Oil does not run uphill without a push. Press the red button.', at: (L, ui) => !ui.from ? L[a] : L[b], el: ui => ui.tool !== 'pipe' ? '[data-tool=pipe]' : ui.to ? '[data-do=pipe]' : null });
+const join = (a, b, first, last, what) => ({ say: ui => ui.tool !== 'pipe' ? `${what} Tap Pipes.` : !ui.from ? `Tap the ${first}. That is where the pipe starts.` : !ui.to ? `Now tap the yellow label at the ${last}.` : 'The game picks the size, and adds a pump if the ground needs one. Press the red button.', at: (L, ui) => !ui.from ? L[a] : L[b], el: ui => ui.tool !== 'pipe' ? '[data-tool=pipe]' : ui.to ? '[data-do=joinUp]' : null });
 const fast = '[data-speed="14"]';
 export const STEPS = [
   { say: 'Welcome. An old company found oil near here, at the yellow label, and never drilled it properly. Let us check, drill, and sell the oil. Tap Scan.', at: L => L.well, el: () => '[data-tool=scan]', done: (g, ui) => ui.tool === 'scan' },

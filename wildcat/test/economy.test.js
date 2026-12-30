@@ -23,7 +23,7 @@ test('a barrel adds up, whatever the mix, and the money matches the goods', () =
   const { g, n } = plant(); for (const [k, v] of [['petrol', .3], ['heating', .45], ['diesel', .2]]) { assert.equal(setMix(g, n.id, k, v), null); const o = made(g, n, 1000); near(o.petrol + o.diesel + o.heating + o.plastics / REFINE.tonne + o.heavy + o.lost, 1000, .01); assert.ok(o.heavy >= 0); assert.ok(sum(mixOf(g, n)) <= all(n) + 1e-9); }
   for (let d = 0; d < 12; d++) { quiet(g); G.tick(g); } const f = g.flow, x = f.nodes['n' + n.id]; assert.ok(x.in.oil > 100); near(f.sold.oil || 0, 0); near(x.in.oil * .95, PRODUCTS.reduce((a, k) => a + (f.sold[k] || 0) / (k === 'plastics' ? REFINE.tonne : 1), 0) + x.heavy, .1);
   for (const k of ['petrol', 'diesel', 'heating']) near(sum(Object.fromEntries(Object.entries(f.bought).map(([b, o]) => [b, o[k] || 0]))), f.sold[k] || 0, .01);
-  assert.match(G.canBuild(g, 'refine', 0), /already have one/);
+  for (let k = 0; k < 2; k++) g.nodes.push({ id: g.next++, key: 'refine', i: 1 + k, ready: 1e9 }); assert.match(G.canBuild(g, 'refine', 0), /already have 3/); g.nodes.length -= 2;
 });
 test('a refinery with a fair amount of crude pays back in one to three and a half years', () => {
   // Both companies live in the same market, or chance swings in the oil price would drown the difference.

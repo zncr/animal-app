@@ -34,6 +34,12 @@ export function bestMix(g, id) {
   }
   for (const k in m) m[k] = +m[k].toFixed(3); n.mix = m; return null;
 }
+// What a barrel of crude would sell for with a given set of units and its best mix.
+export function worthOf(g, n, units) {
+  const o = { ...n, units, mix: undefined }, h = Object.create(g); h.nodes = g.nodes.map(q => q === n ? o : q); bestMix(h, n.id); const m = o.mix; let sum = 0, used = 0;
+  for (const k of PRODUCTS) { used += m[k]; if (m[k]) sum += m[k] * (k === 'plastics' ? REFINE.tonne : 1) * (outlets(h, o, k)[0]?.net || 0); }
+  return sum + Math.max(0, 1 - REFINE.lost - used) * g.price.oil * REFINE.left;
+}
 // Who would buy a product, best first, after the cost of getting it there.
 export function outlets(g, n, good) {
   const out = []; g.world.buyers.forEach((b, k) => {
@@ -42,8 +48,9 @@ export function outlets(g, n, good) {
   }); return out.filter(o => o.left > .01).sort((a, b) => b.net - a.net);
 }
 export const unitCost = (g, n, key) => cost(g, UNITS[key].cost, n.i);
-export function addUnit(g, id, key) {
+export function addUnit(g, id, key, help) {   // help: takes care of part of the bill, and says no if it cannot
   const n = g.nodes.find(n => n.id === id), U = UNITS[key]; if (!n || !U) return 'That refinery is gone'; if (n.units?.includes(key)) return 'You already have this unit';
-  if (!can(g, key, U)) return `This arrives in ${arrives(g, key, U)}`; const c = unitCost(g, n, key); if (c > g.cash) return 'Not enough cash';
+  if (!can(g, key, U)) return `This arrives in ${arrives(g, key, U)}`; const half = n.mate?.kind === 'half', c = unitCost(g, n, key) * (half ? .5 : 1), no = help?.(n); if (no) return no; if (c > g.cash) return 'Not enough cash';
+  if (half) { n.mate.put += c; const f = g.firms?.[n.mate.who - 2]; if (f) f.cash -= c; }
   const m = mixOf(g, n); pay(g, c, 'Building'); (n.units ||= []).push(key); n.mix = { ...m }; return bestMix(g, id);
 }

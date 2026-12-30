@@ -15,7 +15,7 @@ const ground = (g, r) => r.oil * g.price.oil * .045 + r.gas * g.price.gas * .06;
 export function parts(g, who) {   // the pieces, so the page can show where the value comes from
   const land = blocksOf(g, who).reduce((a, b) => a + landPrice(g, b), 0);
   if (who > 1) { const f = firm(g, who); return { cash: f.cash, debt: -f.debt, ground: ground(g, claims(g, who)), land, income: Math.max(0, f.inc * 365 * 2), sites: 0 }; }
-  const b = g.book[1]; return { cash: g.cash, debt: -g.debt, ground: ground(g, { oil: b.oil.prov + b.oil.prob * .4, gas: b.gas.prov + b.gas.prob * .4 }), land, income: Math.max(0, profit(g) * 12 * 2), sites: g.nodes.reduce((a, n) => a + cost(g, BUILDINGS[n.key].cost) * .35, 0) };
+  const b = g.book[1]; return { cash: g.cash, debt: -g.debt - g.nodes.reduce((a, n) => a + (n.loan?.left || 0), 0), ground: ground(g, { oil: b.oil.prov + b.oil.prob * .4, gas: b.gas.prov + b.gas.prob * .4 }), land, income: Math.max(0, profit(g) * 12 * 2), sites: g.nodes.reduce((a, n) => a + cost(g, BUILDINGS[n.key].cost) * .35 * (1 - (n.mate?.part || 0)), 0) };
 }
 export const worth = (g, who) => Math.max(6e4 * lv(g), Object.values(parts(g, who)).reduce((a, b) => a + b, 0));
 const mood = (g, who) => who === 1 ? g.you : firm(g, who);

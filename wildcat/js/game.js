@@ -1,5 +1,6 @@
 // The company: everything the player can do, and what happens each day. No drawing and no page code here,
 // so it can all be tested in Node. Every action returns null when it worked, or a sentence saying why not.
+import { raise, tied } from './backing.js';
 import { ERAS, SURVEYS, BUILDINGS, PIPES, ORES, GOODS, LEASE, NB, BLOCK, CELL } from './data.js';
 import { makeWorld, blockOf, X, Y, at, inside, slopeAt } from './geology.js';
 import { rng } from './rng.js';
@@ -77,23 +78,23 @@ export const buildCost = (g, key, i) => cost(g, BUILDINGS[key].cost * cheaper(g,
 const shore = (w, i) => { for (let dx = -9; dx < 10; dx++) for (let dy = -9; dy < 10; dy++) { const x = X(i) + dx, y = Y(i) + dy; if (inside(x, y) && w.height[at(x, y)] < -50) return Math.min(...[-3, 0, 3].flatMap(a => [-3, 0, 3].map(b => inside(X(i) + a, Y(i) + b) ? w.height[at(X(i) + a, Y(i) + b)] : 99))) < 0; } return false; };
 export function canBuild(g, key, i) {
   const B = BUILDINGS[key]; if (!can(g, key, B)) return `This arrives in ${arrives(g, key, B)}`;
-  if (B.onWell) { const w = g.wells.find(w => w.i === i && w.owner === 1 && w.state === 'flowing'); if (!w) return 'Choose one of your open wells'; if (g.nodes.some(n => n.on === w.id)) return 'This well already has a pump'; return null; }
+  if (B.onWell) { const w = g.wells.find(w => w.i === i && w.owner === 1 && w.state === 'flowing'); if (!w) return 'Choose one of your open wells'; const old = g.nodes.find(n => n.on === w.id); if (old && !(key === 'esp' && old.key === 'jack')) return 'This well already has a pump'; return null; }
   if (B.lifts) { if (fieldAt(g, i) == null) return 'Build this above an oil field that one of your wells has opened'; if (kits(g, fieldAt(g, i)).filter(n => n.key === key).length > 1) return 'Two of these are all this field can use'; }
   if (B.onOld) { const w = g.wells.find(w => w.i === i && w.owner === 1); if (!w || w.state !== 'plugged' || !w.comp) return 'Choose one of your old wells that has produced and been plugged'; if (g.nodes.some(n => n.i === i && n.key === key)) return 'This well already stores carbon'; return null; }
   if (B.apart && g.nodes.some(n => n.key === key && Math.hypot(X(n.i) - X(i), Y(n.i) - Y(i)) < B.apart)) return 'Too close to your other farm. They need room between them';
   if (B.atSea) { const z = g.world.height[i]; return z >= 0 ? 'This has to stand in the sea' : z < -B.atSea ? `Too deep here. The limit is ${B.atSea} m` : !mine(g, i) ? 'You need the lease here' : busy(g, i) ? 'Something is already built here' : null; }
-  if (B.one && g.nodes.some(n => n.key === key)) return 'You already have one. Tap it to add units'; if (busy(g, i)) return 'Something is already built here'; if (!mine(g, i) && !['pump', 'comp'].includes(key) && !B.anywhere) return 'You need the lease here';
+  if (B.upto && g.nodes.filter(n => n.key === key).length >= B.upto) return `You already have ${B.upto}. Tap one to add units`; if (busy(g, i)) return 'Something is already built here'; if (!mine(g, i) && !['pump', 'comp'].includes(key) && !B.anywhere) return 'You need the lease here';
   if (g.world.height[i] < 0 && key !== 'sep' && key !== 'pump' && key !== 'comp') return 'This has to be on land';
   if (B.onOre) { const o = g.world.oreAt[i]; if (o < 0 || !proved(g)[o]) return 'Prove an ore body with a core hole first'; if (g.nodes.some(n => n.ore === o)) return 'This ore body already has a mine'; }
   if (B.shore && !shore(g.world, i)) return 'This has to stand by the sea, on the side where the water is deep';
   if (slopeAt(g.world, i) > .45) return 'The ground is too steep'; return null;
 }
-export function build(g, key, i) {
-  const no = canBuild(g, key, i); if (no) return no; const c = buildCost(g, key, i); if (c > g.cash) return 'Not enough cash'; pay(g, c, 'Building');
-  const n = { id: g.next++, key, i }; if (BUILDINGS[key].onWell) n.on = g.wells.find(w => w.i === i).id; if (BUILDINGS[key].onOre) n.ore = g.world.oreAt[i]; if (key === 'tank') n.stock = 0; if (BUILDINGS[key].lifts) n.trap = fieldAt(g, i);
+export function build(g, key, i, way = 'own') {
+  const no = canBuild(g, key, i); if (no) return no; const c = buildCost(g, key, i); const extra = raise(g, key, c, way); if (typeof extra === 'string') return extra;
+  const n = { id: g.next++, key, i, ...extra }; if (BUILDINGS[key].onWell) n.on = g.wells.find(w => w.i === i).id; if (BUILDINGS[key].onOre) n.ore = g.world.oreAt[i]; if (key === 'tank') n.stock = 0; if (BUILDINGS[key].lifts) n.trap = fieldAt(g, i);
   const d = buildDays(g, key, i); if (d) n.ready = g.day + d; g.nodes.push(n); return null;
 }
-export function remove(g, id) { if (id[0] === 'p') g.pipes = g.pipes.filter(p => 'p' + p.id !== id); else { g.nodes = g.nodes.filter(n => 'n' + n.id !== id); g.pipes = g.pipes.filter(p => p.from !== id && p.to !== id); } return null; }
+export function remove(g, id) { if (id[0] === 'p') g.pipes = g.pipes.filter(p => 'p' + p.id !== id); else { const no = tied(g.nodes.find(n => 'n' + n.id === id)); if (no) return no; g.nodes = g.nodes.filter(n => 'n' + n.id !== id); g.pipes = g.pipes.filter(p => p.from !== id && p.to !== id); } return null; }
 
 // What could be piped between two ends, and how well it would work. Used by the planner before anything is paid.
 export const kindsBetween = (g, a, b) => gives(g, a).filter(k => accepts(g, b, k));

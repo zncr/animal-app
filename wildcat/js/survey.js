@@ -5,6 +5,8 @@ import { at, X, Y, inside, payAt, RES, TIGHT, SALT } from './geology.js';
 import { noise, fbm, hash, clamp } from './rng.js';
 import { skill, quirk } from './people.js';
 import { curve } from './money.js';
+import { known } from './opening.js';
+import { drained } from './flow.js';
 
 // The first and last cell of a seismic line, counted along its own direction.
 export const lineSpan = s => { const c = s.dir === 'x' ? X(s.i) : Y(s.i); if (s.half) return [Math.max(0, c - s.half), Math.min(N - 1, c + s.half)]; const a = clamp(c - LINE / 2, 0, N - LINE); return [a, a + LINE - 1]; };
@@ -94,11 +96,15 @@ export function prospect(g, i) {
       p = lit ? p * (doubt ? .45 : 1) : .015; if (doubt) why = 'Your geologist doubts the bright spot here';
     }
     p += by ? quirk(g, 'geo', 'bias') : 0;
+    // A dry hole beside the leak says more than the leak does.
+    for (const s of known(g, i)) if (s.k === k && !g.wells.some(o => o.reached > k && (o.owner === 1 || o.state === 'dry') && Math.hypot(X(o.i) - X(s.i), Y(o.i) - Y(s.i)) < 6 && payAt(w, k, o.i) <= 0)) { const v = .6 - .04 * Math.max(0, Math.hypot(X(s.i) - X(i), Y(s.i) - Y(i)) - 1); if (v > p) { p = v; why = `Real ${s.fluid} leaks out here`; } }
     if (k === RES[0] && near) { p += .13; why = 'Oil seep close by'; }
     // Wells already drilled into the same fold count for more than any scan.
     const holes = t ? g.wells.filter(o => o.reached > k && w.trapAt[k][o.i] === id && (o.owner === 1 || o.state !== 'drilling')) : [];
     const hit = holes.find(o => payAt(w, k, o.i) > 0), dry = holes.filter(o => payAt(w, k, o.i) <= 0);
-    if (hit) { const up = w.tops[k][hit.i] - w.tops[k][i]; p = clamp(.88 + up / 250, .1, .95); why = 'Same fold as a well that found it'; }
+    if (hit) { const up = w.tops[k][hit.i] - w.tops[k][i]; const spent = hit.owner === 1 && hit.comp?.trap === id ? drained(g, hit) : 0; // Oil floats on water with a flat surface between them. As deep as a dry hole in the same fold means water; as high as a find means oil.
+      const D = w.tops[k][i], find = Math.max(...holes.filter(o => payAt(w, k, o.i) > 0).map(o => w.tops[k][o.i])), wet = Math.min(...dry.map(o => w.tops[k][o.i]).filter(d => d > find), 1e9), mid = D <= find ? 1 : D >= wet ? 0 : wet < 1e9 ? 1 - (D - find) / (wet - find) : 1;
+      p = clamp(.88 + up / 250, .1, .95) * (.05 + .95 * mid) * (spent > .5 ? .25 : 1); why = spent > .5 ? `${hit.name} has already emptied most of this fold` : 'Same fold as a well that found it'; }
     else if (dry.length && trust > .3) { const up = Math.max(...dry.map(o => w.tops[k][o.i])) - w.tops[k][i]; p *= up > 40 ? .6 : .12; why = 'A dry hole was drilled in this fold'; }
     out.push({ k, name: LAYERS[k].name, depth: Math.max(50, seenTop(w, k, i, sigma) + h), sigma, chance: clamp(p, .02, .95), why, by });
   }

@@ -6,6 +6,7 @@ import { hash } from './rng.js';
 import { tell, lv, earn } from './money.js';
 import { fmt } from './drill.js';
 import { drained } from './flow.js';
+import { pull } from './opening.js';
 import { siteAt, schedule, expected } from './engineer.js';
 
 export const START = 150;     // no rival does anything before this day, so a new company can find its feet
@@ -49,7 +50,7 @@ export const landPrice = (g, b) => LEASE.cost * lv(g) * REGIONS[biome(g.world, c
 // The most a rival would pay for a block at auction, from its own foggy guess and its cash.
 export function limit(g, who, b, near = proven(g)) {
   const f = firm(g, who), R = RIVALS[who - 2]; if (f.state !== 'up' || blocksOf(g, who).length >= MOST) return 0;
-  const s = look(g, b, who, near); if (s < 1.2) return 0;
+  const s = look(g, b, who, near) + pull(g, who, b); if (s < 1.2) return 0;
   return Math.min(landPrice(g, b) * .42 * Math.pow(s, 1.55) * (.55 + R.nerve) * (1.15 - blocksOf(g, who).length / MOST) * Math.pow(g.price.oil / (70 * lv(g)), .7), f.cash * (.2 + .3 * R.nerve));
 }
 export const wellBill = (g, i) => (g.world.height[i] < 0 ? 9e6 : 2.1e6) * REGIONS[biome(g.world, i)].cost * lv(g);

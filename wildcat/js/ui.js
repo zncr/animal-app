@@ -20,7 +20,10 @@ import { pipePage, goals } from './panels/piping.js';
 import { fundCard, pick as payWay, backers } from './panels/backing.js';
 import { amountCard, rockKey, mapKey, underKey, pumpCard } from './panels/explain.js';
 import { verdictCard, spotList, scanCards, buildCards, setUpCard, todo } from './panels/guide.js';
-import { nextScan, join, doLink } from './helper.js';
+import { nextScan, join, doLink, oldKit } from './helper.js';
+import * as opening from './opening.js';
+import { next as nextStep } from './path.js';
+import { pathPage } from './panels/path.js';
 import * as lesson from './lesson.js';
 import { PANELS } from './panels/index.js';
 import { drawBelow, drawProfile } from './section.js';
@@ -38,7 +41,7 @@ const cut = '<img class="cut" id="cut" alt="Cut through the ground, west to east
 const P = {
   spot() {
     if (ui.sel) { const e = end(g, ui.sel); if (e) return ui.sel[0] === 'w' ? P.well(e) + (ui.under && e.owner === 1 ? viewBar(ui.below, e) : '') + more('well', e) : ui.sel[0] === 'n' ? P.node(e) + more('node', e) : P.buyer(e) + more('buyer', e); ui.sel = null; }
-    const i = ui.at; if (i == null) return `<h2>Pick a spot</h2><p class="note">Tap the land to see what is known about it. Drag to move, pinch to zoom, and turn with two fingers or the right mouse button.</p>${ui.under ? viewBar(ui.below) : ''}`;
+    const i = ui.at; if (i == null) return `${pathPage(g)}${ui.under ? viewBar(ui.below) : ''}`;
     const b = blockOf(i), own = g.owner[b], w = g.world, z = w.height[i], rig = g.wells.find(o => o.i === i && o.owner > 1), see = prospect(g, i), k = ui.plan.k ?? best(see), ore = w.oreAt[i], ok = ore >= 0 && proved(g)[ore];
     return `<h2>Block ${blockName(b)}</h2><p class="note">${own === 1 ? 'Your lease' : own ? `Leased by ${RIVALS[own - 2].name}` : 'Not leased'}. ${z < 0 ? `Sea, ${fmt(-z)} m deep` : `${fmt(z)} m above the sea`}${slopeAt(w, i) > .15 ? ', on a steep slope' : ''}.${rig ? ` ${rig.name} has a ${rig.state === 'dry' ? 'dry hole' : rig.state === 'drilling' ? 'rig drilling' : 'producing well'} here.` : ''}</p>${rig && rig.state !== 'dry' ? '' : verdictCard(g, i) + amountCard(g, i)}${cut}${rockKey}
     ${ok ? `<p class="ok">Proved ${ORES[w.ores[ore].kind].name.toLowerCase()} here, ${w.ores[ore].depth} m down. Build a mine on it.</p>` : ''}
@@ -126,6 +129,8 @@ const DO = {
   pipe() { if (say(G.pipe(g, ui.from, ui.to, ui.kind, ui.size, ui.careful))) { ui.from = ui.to; ui.to = null; if (ui.from[0] === 'b') ui.from = null; if (!speed) run(1); } },
   borrow: () => say(G.borrow(g, Math.min(cost(g, 1e6), credit(g)))), repay: () => say(G.repay(g, Math.min(cost(g, 1e6), g.debt))),
   tab: v => ui.tab = v || null, steps: v => g.steps = !!v, harsh: v => g.harsh = v, quick(v) { g.quick = !!v; if (v) for (const o of [...g.nodes, ...g.pipes]) delete o.ready; }, dive(v) { view.dive(+v, end(g, ui.sel)); }, below(v) { ui.below = v; view.showing(v); }, sun(v) { look.day = !!v; view.daylight(!v); keepLook(); }, low(v) { look.low = !!v; view.quality(look.low); keepLook(); }, quiet(v) { look.quiet = !!v; sound.set(!v); keepLook(); if (!v) sound.wake(); },
+  step() { const s = nextStep(g), i = s.act?.i; if (!s.act || !say(s.act.run())) return; ui.tool = 'spot'; ui.sel = ui.at = null; if (i != null) view.look(i, 34); if (!speed && s.act.cost) run(4); sync(); },
+  aim(v) { g.aim = v; }, tipScan(v, d) { const t = g.tips.find(t => t.id === +v); if (t && say(G.survey(g, d.k, t.i)) && !speed) run(4); },
   lessonDone(v) { lesson.finish(g); teach.n = ''; if (v === 'new') menu(); }, goto(v) { choose(+v); view.look(+v); },
 };
 const keepLook = () => { try { localStorage.setItem(LOOK, JSON.stringify(look)); } catch { /* not kept */ } };
@@ -146,9 +151,14 @@ function onPick(i) {
 // ---- Painting the page ----
 // The lesson takes the place of the hint: one thing to do, and a ring round the thing to press.
 function teach() { const s = lesson.now(g), n = `<b>Lesson, ${g.lesson.n + 1} of ${lesson.STEPS.length}</b><span>${typeof s.say === 'function' ? s.say(ui) : s.say}</span>${s.last ? '<button class="main" data-do="lessonDone" data-v="keep">Carry on with this company</button><button data-do="lessonDone" data-v="new">Start my own</button>' : '<button data-do="lessonDone" data-v="keep">Skip the lesson</button>'}`; $('hint').className = 'lesson'; if (teach.n !== n) { teach.n = n; $('hint').innerHTML = n; } }
+// The next step, always in the same place, with the one button that does it.
+function hint() {
+  const s = nextStep(g), b = s.act ? `<button class="main" data-do="step">${esc(s.act.text)}${s.act.cost ? `, ${big(s.act.cost)}` : ''}</button>` : s.wait && !speed && !g.over ? '<button class="quiet" data-speed="4">Let time run</button>' : '', n = `<span>${esc(s.say)}</span>${b}`;
+  $('hint').className = ''; if (teach.n !== n) { teach.n = n; $('hint').innerHTML = n; }
+}
 function ring() { const s = g?.lesson && lesson.now(g), q = s?.el?.(ui), e = q && document.querySelector(q); document.querySelectorAll('.lit').forEach(o => o !== e && o.classList.remove('lit')); if (e && !e.classList.contains('lit')) { e.classList.add('lit'); if ($('body').contains(e)) e.scrollIntoView({ block: 'center' }); } }
 function refresh(all) {
-  if (!g) return; $('coName').textContent = g.name; $('date').textContent = day(g); $('cash').textContent = big(g.cash); $('cash').className = g.cash < 0 ? 'neg' : ''; $('oil').textContent = big(g.price.oil) + ' a bbl'; if (lesson.check(g, ui) && !lesson.now(g).wait) speed = 0; if (g.lesson) teach(); else { $('hint').className = ''; $('hint').textContent = G.nextStep(g); }
+  if (!g) return; $('coName').textContent = g.name; $('date').textContent = day(g); $('cash').textContent = big(g.cash); $('cash').className = g.cash < 0 ? 'neg' : ''; $('oil').textContent = big(g.price.oil) + ' a bbl'; if (lesson.check(g, ui) && !lesson.now(g).wait) speed = 0; if (g.lesson) teach(); else hint();
   document.querySelectorAll('[data-speed]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.speed === speed)); document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === ui.tool)); $('under').setAttribute('aria-pressed', ui.under);
   dialog(); if (held && !all) return; const h = P[ui.tool](); if (h !== html) { html = h; const f = document.activeElement?.id, open = new Map([...$('body').querySelectorAll('details')].map(d => [d.firstElementChild.textContent, d.open])), top = $('panel').scrollTop; $('body').innerHTML = h; [...$('body').querySelectorAll('details')].forEach(d => d.open = open.get(d.firstElementChild.textContent) ?? d.open); if (all !== 'top') $('panel').scrollTop = top; if (f && $('body').contains($(f))) $(f).focus(); pictures(); }
   ring(); if (all) { ghosts(); paintMap(); }
@@ -219,8 +229,8 @@ function start(hot) {
   const cards = (el, set, key, text) => { const draw = () => { $(el).innerHTML = Object.entries(set).map(([k, o]) => `<button type="button" data-v="${k}" ${press(pick[key] === k)}>${o.name}<small>${text(o)}</small></button>`).join(''); }; draw(); $(el).onclick = e => { const b = e.target.closest('button'); if (!b) return; pick[key] = b.dataset.v; draw(); if (key === 'region') backdrop(); }; };
   const backdrop = () => { const b = G.newGame({ seed: 20, region: pick.region }); view.setGame(b); view.look(b.world.start, 75); view.sync([]); }; cards('fEra', ERAS, 'era', o => o.text); cards('fReg', REGIONS, 'region', o => o.text); cards('fHard', HARSH, 'harsh', o => o.text); view.quality(look.low); if (look.day) view.daylight(false);
   $('fLearn').onclick = () => { begin(lesson.begin()); view.look(g.lesson.well, 34); };
-  $('found').onsubmit = e => { e.preventDefault(); begin(G.newGame({ seed: 1 + Math.floor(Math.random() * 1e6), region: pick.region, era: pick.era, harsh: pick.harsh, name: $('fName').value.trim() || 'Wildcat Resources' })); };
-  document.addEventListener('click', e => { const b = e.target.closest('button, [data-do]'); if (!b || b.disabled) return; const d = b.dataset; if (d.do) { act(d.do, d.v, d); sync(); refresh(['scan', 'kind', 'tab'].includes(d.do) ? 'top' : true); if (['scan', 'kind', 'tab'].includes(d.do)) $('panel').scrollTop = 0; } else if (d.speed) run(+d.speed); else if (d.tool) { ui.tool = d.tool; refresh('top'); sync(); $('panel').scrollTop = 0; } });
+  $('found').onsubmit = e => { e.preventDefault(); const n = G.newGame({ seed: 1 + Math.floor(Math.random() * 1e6), region: pick.region, era: pick.era, harsh: pick.harsh, name: $('fName').value.trim() || 'Wildcat Resources' }); opening.begin(n, oldKit); begin(n); view.look(n.world.start, 70); };
+  document.addEventListener('click', e => { const b = e.target.closest('button, [data-do]'); if (!b || b.disabled) return; const d = b.dataset; if (d.do) { act(d.do, d.v, d); if (/^auc(Join|Bid|Loan|Drop|Next)$/.test(d.do) && g.auction?.phase) { dialog(); $('cash').textContent = big(g.cash); return; } sync(); refresh(['scan', 'kind', 'tab'].includes(d.do) ? 'top' : true); if (['scan', 'kind', 'tab'].includes(d.do)) $('panel').scrollTop = 0; } else if (d.speed) run(+d.speed); else if (d.tool) { ui.tool = d.tool; refresh('top'); sync(); $('panel').scrollTop = 0; } });
   $('body').addEventListener('input', e => { const k = e.target.dataset.set; if (!k) return; if (k === 'side') { ui.plan.side = +e.target.value; $('sideO').textContent = ui.plan.side ? fmt(ui.plan.side) + ' m' : 'no'; } else ui[k] = +e.target.value; }); $('body').addEventListener('change', e => { const d = e.target.dataset; if (d.change) act(d.change, e.target.value, d); if (d.set || d.change) { held = false; refresh(true); } });
   $('panel').addEventListener('pointerdown', () => held = true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => held = false, 60));
   $('under').onclick = () => { ui.under = !ui.under; view.under(ui.under ? 1 : 0); refresh(); paintKey(); }; $('toMenu').onclick = menu; addEventListener('resize', () => { html = ''; if ($('menu').hidden) refresh(true); });

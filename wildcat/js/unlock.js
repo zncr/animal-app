@@ -1,7 +1,7 @@
 // Opens the game up a page at a time, so that a new player meets one idea after another. Can be switched off.
 import { tell, lv } from './money.js';
 
-const flowing = g => g.wells.filter(w => w.owner === 1 && w.state === 'flowing').length, earned = g => g.brought / lv(g);
+const flowing = g => g.wells.filter(w => w.owner === 1 && w.state === 'flowing' && !w.gift).length, earned = g => g.brought / lv(g);
 // page: its name in the Company menu. when: what has to have happened. builds: what appears in the Build list with it.
 export const STAGES = [
   { page: 'Events', when: g => flowing(g) > 0, say: 'Choose how well your kit is looked after. More upkeep means fewer accidents.' },

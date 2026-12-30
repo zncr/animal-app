@@ -18,6 +18,7 @@ import { meaning } from './helper.js';
 import { dryMoney, rules } from './rescue.js';
 import { SYSTEMS, CALM } from './systems.js';
 import { whyNotLease } from './auctions.js';
+import { crewBusy, verdictOf } from './opening.js';
 
 const hide = (g, k, v) => Object.defineProperty(g, k, { value: v, enumerable: false, writable: true, configurable: true });
 export function newGame({ seed = 1, region = 'plains', era = 'modern', name = 'Wildcat Resources', harsh = 'fair', quick = false } = {}) {
@@ -48,6 +49,7 @@ export function survey(g, key, i, dir = 'x') {
   if (key === 'core' && !mine(g, i)) return 'You need the lease to drill a core hole'; if (key === 'core' && g.world.height[i] < 0) return 'Core holes are for dry land';
   const s = { id: g.next, key, i, dir, starts: g.day, ends: g.day + S.days }; if (key === 's2d') s.grid = 1;
   if (g.surveys.some(o => o.key === key && (key === 's2d' ? Math.hypot(X(o.i) - X(i), Y(o.i) - Y(i)) < 9 && (o.grid || o.dir === dir) : covers(o, i)))) return 'You have already scanned here';
+  const crew = key !== 'core' && crewBusy(g); if (crew) return `Your scan crew is out for ${crew.ends - g.day} more ${crew.ends - g.day === 1 ? 'day' : 'days'}. You only have one until the bidding`;
   const c = surveyCost(g, key, i); if (c > g.cash) return 'Not enough cash';
   pay(g, c, 'Scans'); g.surveys.push(s); g.next++; return null;
 }
@@ -57,7 +59,8 @@ function surveysDay(g) {
     const S = SURVEYS[s.key], w = g.world; let text = 'The results are on the map.';
     if (s.key === 'walk') { const n = w.seeps.filter(o => covers(s, o.i)).length; text = n ? `They found ${n === 1 ? 'an oil seep' : n + ' oil seeps'}. Oil is leaking from something underneath.` : 'No seeps here. That does not rule oil out: a good trap does not leak.'; }
     if (s.key === 'core') { const o = w.ores[w.oreAt[s.i]]; text = o ? `The core cut ${ORES[o.kind].name.toLowerCase()} at ${o.depth} m. This ore body is proved and can be mined.` : 'Nothing worth mining in the core.'; }
-    const best = meaning(g, s); if (best) text = s.key === 'walk' ? `${text} ${best}` : best; tell(g, 'info', `${S.name} finished`, text, s.i, { survey: s.id });
+    const tip = s.key === 'walk' && g.tips?.find(t => covers(s, t.i)); if (tip) text = verdictOf(g, tip);
+    const best = meaning(g, s); if (best && !(tip && !tip.real)) text = s.key === 'walk' ? `${text} ${best}` : best; tell(g, 'info', `${S.name} finished`, text, s.i, { survey: s.id });
   }
 }
 
@@ -139,22 +142,4 @@ function minesDay(g) {
     g.mined[o.id] = (g.mined[o.id] || 0) + t; const q = t * o.grade; pay(g, cost(g, t * O.cost, n.i), 'Mining');
     g.flow.sold[o.kind] = (g.flow.sold[o.kind] || 0) + q; g.flow.nodes['n' + n.id] = { dug: t, made: q, good: o.kind, left }; const b = nearest(g, n.i, o.kind); earn(g, q * bid(g, b, o.kind), GOODS[o.kind].name); pay(g, q * g.price[o.kind] * .04, 'Trucks');
   }
-}
-// The next sensible step for a new player, in one line.
-export function nextStep(g) {
-  const my = g.wells.filter(w => w.owner === 1), flow = my.filter(w => w.state === 'flowing'), has = k => g.nodes.some(n => n.key === k), linked = id => g.pipes.some(p => p.from === id);
-  if (g.over) return 'The company is closed. Start again from the menu.';
-  if (my.some(w => w.state === 'decide')) return 'A hole is finished. Tap it and decide what to do with it.';
-  if (!g.surveys.length && !my.length) return g.year < 1927 ? 'Open Scan and send a geologist to look for oil seeps.' : 'Open Scan and shoot a 2D seismic line to see a slice of the ground.';
-  if (g.surveys.some(s => s.ends > g.day) && !my.length) return 'The scan crew is out. Let time run until they report.';
-  if (!g.owner.includes(1)) return 'Open Scan to see the best spots so far. Go to one and lease its block.';
-  if (!my.length) return 'Tap a spot on your land and plan a well.';
-  if (my.some(w => w.state === 'drilling')) return 'The rig is turning. Trouble shows up here with what it costs and why.';
-  const loose = flow.find(w => !linked('w' + w.id)); if (loose) return `${loose.name} is open but has nothing to carry its oil away. Tap it, and build everything in one go.`;
-  if (g.nodes.some(n => n.ready > g.day)) return 'The builders are at work. Let time run until they finish.';
-  if (flow.length && !has('tank') && !has('refine')) return 'Build a tank battery near the separator. Trucks can sell from it.';
-  const sep = g.nodes.find(n => n.key === 'sep' && !g.pipes.some(p => p.from === 'n' + n.id && p.kind === 'oil')); if (flow.length && sep) return `Pipe the oil from the separator to ${has('tank') ? 'the tank' : 'your refinery'}.`;
-  const weak = flow.find(w => g.flow?.nodes['w' + w.id]?.note?.includes('pump jack')); if (weak) return `${weak.name} has lost its push. Put a pump jack on it.`;
-  if (flow.length && g.nodes.some(n => n.key === 'tank' && g.flow?.nodes['n' + n.id]?.truck >= 890)) return 'Your trucks are full. A pipeline to a buyer would carry more and cost less.';
-  return flow.length ? 'Scan for the next field, or try the other resources.' : 'That hole was dry. Scan more before you spend again.';
 }

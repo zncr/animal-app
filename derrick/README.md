@@ -1,6 +1,6 @@
 # Derrick
 
-A calm oil company game in 3D. It keeps the idea of `../wildcat` (find land, build it up, sell the oil) and starts the playing of it afresh.
+An oil company game in 3D, calm to play and hard to beat. It keeps the idea of `../wildcat` (find land, build it up, sell the oil) and starts the playing of it afresh.
 
 - **Nothing rushes you.** Time stops for every decision and only one is shown at a time. The strip at the top of the panel names the one thing most worth doing next.
 - **Scan** land in up to three steps. Each costs more and shows more: the chance of oil, how much, how deep, how hard the rock is.
@@ -10,6 +10,17 @@ A calm oil company game in 3D. It keeps the idea of `../wildcat` (find land, bui
 - **Sell** to towns that pay different prices, by truck or pipe, now or later, or under a deal.
 
 Oil only for now. Gas and refineries come later.
+
+## How hard
+
+Three levels, chosen at the start. `HARD` in `js/company.js` holds the numbers.
+
+- The oil is a thin band with water under it, and gas above it in big finds. Hole that runs through the water gives water.
+- On Hard and Brutal, faults break the ground. The oil jumps up or down there, and a well cannot reach across.
+- Rock pushes the bit off line, bends use up pipe, and the mud has to be heavy enough to hold gas, but heavy mud is slow and dear.
+- Rivals bid higher, prices swing more, running costs rise, and the bank stops helping. A month in the red ends the company.
+
+Land in games saved before this has no level and plays as it did.
 
 ## Run it
 
@@ -24,7 +35,9 @@ Tests: `npm test`.
 | `js/ground.js` | What is under each piece of land, and what each scan shows |
 | `js/bit.js` | The rigs, steering the bit, trouble on the way down, the crew |
 | `js/company.js` | Land, sales, building, pumping, selling, the clock, the next step |
-| `js/cut.js`, `js/drillview.js` | The picture of the rock and the drilling screen |
+| `js/cut.js`, `js/rockshader.js` | The lit picture of the rock, the bit and the rigs, drawn on the graphics card |
+| `js/flat.js` | The plain drawing used when a device has no 3D |
+| `js/drillview.js` | The drilling screen |
 | `js/scene.js` | Which models stand where on the map |
 | `js/ui.js` | The page: panel, cards, clock, saving |
 | `land/` | The 3D land, taken from `../wildcat` and trimmed |

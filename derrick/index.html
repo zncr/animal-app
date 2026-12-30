@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Derrick oil game</title>
-<meta name="claude:search" content="A calm oil tycoon game in 3D. You scan land, bid for it against rivals, then steer the drill yourself through a cut-open picture of the rock, dodging gas and granite to run the hole through oil. After that you build pumps, tanks and pipes in ranks and sell to different towns. Time stops whenever something needs a decision. Similar to Turmoil or an oil field simulator.">
+<meta name="claude:search" content="An oil tycoon game in 3D that is easy to follow and hard to beat. You scan land, bid for it against rivals, then steer the drill yourself through a cut-open picture of the rock, dodging gas and granite to run the hole through oil. After that you build pumps, tanks and pipes in ranks and sell to different towns. Time stops whenever something needs a decision. Similar to Turmoil or an oil field simulator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -35,7 +35,7 @@
     <h1>Derrick</h1>
     <p>Scan the land, win it at a sale, and steer the drill into the oil yourself. Nothing moves on while you are deciding.</p>
     <button id="cont" class="main" hidden>Carry on</button>
-    <form id="found"><label for="fName">Company name</label><input id="fName" maxlength="22" value="Derrick Oil" autocomplete="off"><button id="fGo" class="main">Start a new company</button></form>
+    <form id="found"><label for="fName">Company name</label><input id="fName" maxlength="22" value="Derrick Oil" autocomplete="off"><fieldset><legend>How hard</legend><div class="level"><label><input type="radio" name="hard" value="1"><span>Fair</span></label><label><input type="radio" name="hard" value="2" checked><span>Hard</span></label><label><input type="radio" name="hard" value="3"><span>Brutal</span></label></div><p id="levelT"></p></fieldset><button id="fGo" class="main">Start a new company</button></form>
     <p id="wait" role="status" hidden>Making the land</p>
   </div>
 </main>

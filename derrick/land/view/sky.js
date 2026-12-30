@@ -10,7 +10,7 @@ import { air } from './air.js';
 // The day: when, where the light stands (degrees round and up), its colour and strength, light from the sky, darkness 0 to 1, tint of the sky.
 // The sun goes round behind the land you look at, so that shadows fall towards you. The moon takes over while neither shines.
 const DAY = [[0, 142, 13, '#ffb06a', 3, 1.05, .14, '#ffd9bd'], [.06, 148, 27, '#ffd6a0', 3.8, 1.3, 0, '#fff0e0'], [.16, 160, 40, '#ffe9c8', 3.9, 1.35, 0, '#ffffff'], [.34, 182, 46, '#fff0d8', 4, 1.4, 0, '#ffffff'], [.54, 226, 43, '#ffeac6', 3.9, 1.35, 0, '#ffffff'], [.67, 286, 26, '#ffd298', 3.8, 1.3, .04, '#fff0dc'], [.74, 316, 12, '#ff9c55', 3.4, 1.35, .28, '#ffc19a'], [.785, 326, 5, '#ff6e42', 1.3, .95, .74, '#b98586'], [.8, 328, 4, '#ff6e42', 0, .85, .88, '#5b5a92'], [.801, 150, 26, '#9dbcff', 0, .85, .88, '#5b5a92'], [.83, 158, 36, '#9dbcff', 1.9, 1.5, 1, '#17264a'], [.94, 190, 40, '#9dbcff', 1.9, 1.5, 1, '#17264a'], [.962, 200, 34, '#9dbcff', 0, .8, .85, '#4a5288'], [.963, 136, 4, '#ff8a5c', 0, .8, .85, '#4a5288'], [.98, 139, 7, '#ff935c', 1.4, .95, .55, '#c49a98'], [1, 142, 13, '#ffb06a', 3, 1.05, .14, '#ffd9bd']].map(r => r.map((v, k) => k === 3 || k === 7 ? col(v) : v));
-export const NOON = .3, LENGTH = 420;   // the hour kept when days do not pass, and the seconds in one day
+export const NOON = .085, LENGTH = 420;   // the hour kept when days do not pass, and the seconds in one day
 const WEATHER = { storm: ['#59656e', .32, .85, .5], snow: ['#c3ccd4', .6, 1, .75], dust: ['#c99e68', .6, .9, .35] };   // haze, sun, sky light, how far you can see
 
 export function makeSky(scene, sun, hemi) {

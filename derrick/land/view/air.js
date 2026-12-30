@@ -45,7 +45,7 @@ export function makeAir(grain) {
     #endif
   #endif`;
   // Deep shadows, a long shoulder so that white walls and snow keep their shape, and slightly richer colour
-  swap('tonemapping_pars_fragment', 'vec3 CustomToneMapping( vec3 color ) { return color; }', 'vec3 CustomToneMapping( vec3 color ) { color*=toneMappingExposure; float l=dot(color,vec3(.2126,.7152,.0722)); color=max(mix(vec3(l),color,1.11),0.); color=(color*(2.51*color+.03))/(color*(2.43*color+.59)+.14); return saturate(mix(color,color*vec3(1.035,1.,.95)+vec3(0.,.002,.006),.7)); }');
+  swap('tonemapping_pars_fragment', 'vec3 CustomToneMapping( vec3 color ) { return color; }', 'vec3 CustomToneMapping( vec3 color ) { color*=toneMappingExposure; float l=dot(color,vec3(.2126,.7152,.0722)); color=max(mix(vec3(l),color,.94),0.); float gx=max(0.,color.g-max(color.r,color.b)); color+=gx*vec3(.42,-.16,.05); color=pow(color/.34,vec3(1.13))*.34; color=(color*(2.51*color+.03))/(color*(2.43*color+.59)+.14); return saturate(mix(color,color*vec3(1.04,.995,.93)+vec3(0.,.004,.012),.8)); }');
 }
 // Marks the ground, so that it alone is darkened under trees and round buildings.
 export const ground = group => group.traverse(o => { const m = o.material; if (m?.isMeshLambertMaterial || m?.isMeshPhongMaterial || m?.isMeshStandardMaterial) if (!m.defines?.GROUND) { m.defines = { ...m.defines, GROUND: 1 }; m.needsUpdate = true; } });

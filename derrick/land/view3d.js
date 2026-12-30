@@ -241,7 +241,7 @@ export function createView(canvas, labels, onPick) {
   function fly(t) { if (!flight) return; const o = flight; o.t ||= t; const k = clamp((t - o.t) / 650, 0, 1), e = k * k * (3 - 2 * k); ctl.target.lerpVectors(o.a, o.b, e); cam.position.lerpVectors(o.c, o.d, e); if (k === 1) flight = null; }
   // Keeps the camera out of the hills, and turning round the ground rather than a point deep inside it or high above.
   function clearHills(dt) { if (xray || flight) return; const e = (Math.max(0, up(h(ctl.target.x, ctl.target.z))) - ctl.target.y) * (1 - Math.exp(-dt * 4)); if (Math.abs(e) > 1e-4) { ctl.target.y += e; cam.position.y += e; } const p = cam.position; let top = 0; for (const [x, z] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) top = Math.max(top, up(h(p.x + x, p.z + z))); if (p.y < top + .9) p.y = top + .9; }
-  const look = (i, near = 26) => { const d = cam.position.clone().sub(ctl.target).setLength(near), t = new THREE.Vector3(X(i), ground(i), Y(i)); d.y = Math.max(d.y, near * .52); d.setLength(near); go(t, d.add(t)); };
+  const look = (i, near = 26) => { const d = cam.position.clone().sub(ctl.target).setLength(near), t = new THREE.Vector3(X(i), ground(i), Y(i)); d.y = Math.max(d.y, near * .46); d.setLength(near); go(t, d.add(t)); };
   // Starts something that lasts for some seconds. i: the cell where it happens, which weather and tremors do not need.
   // kind: blowout, fire, spill, storm, snow, dust or tremor. No seconds, or 0, ends what is going on of that kind.
   function effect(kind, i, seconds = 0) { if (!(seconds > 0)) return effects.stop(kind); const y = i == null ? 0 : deck(i); effects.start(kind, i == null ? 0 : X(i), y, i == null ? 0 : Y(i), seconds); }

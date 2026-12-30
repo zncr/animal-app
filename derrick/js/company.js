@@ -4,7 +4,7 @@ import { makeWorld, slopeAt, X, Y, at } from '../land/geology.js';
 import { route } from '../land/path.js';
 import { N, CELL } from '../land/data.js';
 import { rng, clamp, hash } from '../land/rng.js';
-import { ground, SCANS, reading, SIZES, WIDE, sizeOf } from './ground.js';
+import { ground, SCANS, reading, SIZES, WIDE, sizeOf, before } from './ground.js';
 import { RIGS, start, crew } from './bit.js';
 
 export const YEAR = 1985, RIVAL = [{ name: 'Halloran Oil', colour: '#c0392b', nerve: 1.2, say: ['Mine.', 'I can smell it.', 'Too rich for you?'] }, { name: 'Meridian Energy', colour: '#7d4bb3', nerve: 1, say: ['We will go on.', 'Our people like it.', 'One more.'] }, { name: 'Bluestem', colour: '#1f7fa8', nerve: .75, say: ['Well, perhaps.', 'A little more.', 'If we must.'] }];
@@ -22,6 +22,12 @@ export const PARTS = {
 };
 export const CREWS = [null, { name: 'One crew', n: 1 }, { name: 'Two crews', n: 2, cost: 90e3 }, { name: 'Three crews', n: 3, cost: 330e3 }, { name: 'Four crews', n: 4, cost: 1.1e6 }, { name: 'Six crews', n: 6, cost: 3.5e6 }];
 export const FIELD = [null, 'Lone well', 'Small field', 'Oil field', 'Big field', 'Giant field'], STAGES = ['Clearing the ground', 'Laying foundations', 'Putting up the frame', 'Finishing'];
+// How hard the game is. cash to start with, fight: how high rivals go, run: daily costs, swing: how wild the price is, truth: how often
+// scans mislead, saves: how many times the bank will rescue you, rate: interest, breaks: how often pumps fail.
+export const HARD = [null, { name: 'Fair', cash: 9e5, fight: 1, run: 1, swing: 1, saves: 99, rate: .1, breaks: 1, land: 0, text: 'No faults in the ground, kind rivals, and a bank that always helps.' },
+  { name: 'Hard', cash: 85e4, fight: 1.2, run: 1.3, swing: 1.4, saves: 1, rate: .13, breaks: 1.7, land: 40, text: 'Broken ground, rivals who know their land, and one rescue from the bank.' },
+  { name: 'Brutal', cash: 7e5, fight: 1.45, run: 1.7, swing: 1.8, saves: 0, rate: .17, breaks: 2.5, land: 80, text: 'Everything goes wrong more often. Run out of money and it is over.' }];
+export const rules = g => HARD[g.hard || 1];
 export const SITE = 46e3, SLOTS = 8, slotX = k => 120 + k * (WIDE - 240) / (SLOTS - 1);
 // Where to stand: off to one side, so that the hole can bend and run along the pocket.
 export function standAt(seen, rig, scanned = true, used = new Set()) { const side = RIGS[rig].turn + seen.half * .6, want = scanned ? [seen.x - side, seen.x + side] : [WIDE / 2]; let best = 1e9, slot = null; for (let k = 0; k < SLOTS; k++) if (!used.has(k)) { const v = Math.min(...want.map(q => Math.abs(q - slotX(k)))); if (v < best) { best = v; slot = k; } } return slot; }
@@ -31,8 +37,8 @@ const big = c => c >= 1e6 ? `$${(c / 1e6).toFixed(c < 1e7 ? 2 : 1)}m` : c >= 1e4
 
 // ---- A new company ----
 const hide = (g, k, v) => Object.defineProperty(g, k, { value: v, writable: true, configurable: true, enumerable: false });
-export function newGame({ seed = 1, name = 'Derrick Oil' } = {}) {
-  const g = { v: 1, seed, name, day: 0, next: 1, cash: 900e3, debt: 0, price: 62, drift: 0, wave: seed % 7, prices: [], rig: 1, crews: 1, plots: [], rivals: RIVAL.map(() => ({ found: 0 })), inbox: [], news: [], day30: [], sold: 0, best: 0, dry: 0, hits: 0, lastAsk: 0, deals: [], hold: false, rnd: seed * 9 + 1, saved: 0 };
+export function newGame({ seed = 1, name = 'Derrick Oil', hard = 1 } = {}) {
+  const g = { v: 1, seed, name, hard, day: 0, next: 1, cash: HARD[hard].cash, debt: 0, price: 62, drift: 0, wave: seed % 7, prices: [], rig: 1, crews: 1, plots: [], rivals: RIVAL.map(() => ({ found: 0 })), inbox: [], news: [], day30: [], sold: 0, best: 0, dry: 0, hits: 0, lastAsk: 0, deals: [], hold: false, rnd: seed * 9 + 1, saved: 0 };
   wake(g); g.glut = Object.fromEntries(buyers(g).map(b => [b.k, 0])); for (let k = 0; k < 60; k++) priceDay(g);
   addPlot(g, { size: 'small', oil: true, near: 34, sale: 34 }); addPlot(g, { size: 'medium', oil: true, near: 52, sale: 62, deepest: 1000 }); addPlot(g, { size: 'small', oil: false, near: 42, sale: 48 }); addPlot(g, { size: 'medium', near: 62, sale: 84 });
   g.plots.sort((a, b) => hash(a.id, 4, seed) - hash(b.id, 4, seed)); g.sel = null; tell(g, 'good', `${name} opens its doors`, 'Four pieces of land are coming up for sale.'); return g;
@@ -48,13 +54,13 @@ const NAMES = ['Miller', 'Cross Creek', 'Hawk Ridge', 'Old Mill', 'Sutter', 'Twi
 function addPlot(g, o = {}) {
   const r = g.r, w = g.world, tell1 = o.sale == null, top = Math.max(g.rig, 1), pull = r(), size = o.size || (top >= 4 ? pull < .1 ? 'medium' : pull < .55 ? 'large' : 'giant' : top === 3 ? pull < .25 ? 'medium' : pull < .85 ? 'large' : 'giant' : top === 2 ? pull < .2 ? 'small' : pull < .75 ? 'medium' : 'large' : pull < .5 ? 'small' : pull < .95 ? 'medium' : 'large');
   const reach = o.near || 50 + g.day / 25 + top * 12; let spot = null; for (let go = 0; go < 900 && spot == null; go++) { const x = r.int(9, N - 10), y = r.int(9, N - 10), i = at(x, y); if (dist(i, w.start) > reach + go / 12 || dist(i, w.start) < 9 || g.plots.some(p => dist(p.i, i) < 17) || w.buyers.some(b => dist(b.i, i) < 14)) continue; let low = 1e9, tilt = 0; for (const [a, b] of [[-6, -6], [6, -6], [-6, 5], [6, 5], [0, 0], [-6, 0], [6, 0]]) { const j = at(x + a, y + b); low = Math.min(low, w.height[j]); tilt = Math.max(tilt, slopeAt(w, j)); } if (low < 5 || tilt > .2 + go / 3000) continue; spot = i; }
-  if (spot == null) return null; let seed = r.int(1, 1e9); for (let k = 0; k < 40; k++) { const G = ground({ seed, size, oil: true }); if (!o.near || !o.oil || G.main.y < (o.deepest || 760) && easy({ seed, size, oil: true, like: G.bbl, scan: 2, fair: true })) break; seed = r.int(1, 1e9); }
-  const oil = o.oil ?? r() < .56, G = ground({ seed, size, oil }), like = oil ? G.bbl : r.in(...SIZES[size].bbl), roads = buyers(g).map(b => [b.k, +(dist(b.i, spot) * CELL / 1000 * 1.25).toFixed(1)]).sort((a, b) => a[1] - b[1]), flat = slopeAt(w, spot), site = clamp(1.35 - roads[0][1] * .035 - flat, .75, 1.35);
-  const used = new Set(g.plots.map(p => p.name)), free = NAMES.filter(n => !used.has(n)), p = { id: g.next++, name: free.length ? r.pick(free) : `Block ${g.next}`, seed, size, oil, like, i: spot, km: roads, site: +site.toFixed(2), owner: 0, scan: 0, seen: false, fair: !!o.near, wells: [], parts: { tank: 0, clean: 0, out: 0, camp: 0 }, jobs: [], stock: 0, buyer: roads[0][0], sale: g.day + (o.sale || r.int(38, 64)), born: g.day };
+  if (spot == null) return null; let seed = r.int(1, 1e9); for (let k = 0; k < 40; k++) { const G = ground({ seed, size, oil: true, hard: g.hard }); if (!o.near || !o.oil || G.main.y < (o.deepest || 760) && easy({ seed, size, oil: true, hard: g.hard, like: G.bbl, scan: 2, fair: true })) break; seed = r.int(1, 1e9); }
+  const oil = o.oil ?? r() < .56, G = ground({ seed, size, oil, hard: g.hard }), like = oil ? G.bbl : r.in(...SIZES[size].bbl), roads = buyers(g).map(b => [b.k, +(dist(b.i, spot) * CELL / 1000 * 1.25).toFixed(1)]).sort((a, b) => a[1] - b[1]), flat = slopeAt(w, spot), site = clamp(1.35 - roads[0][1] * .035 - flat, .75, 1.35);
+  const used = new Set(g.plots.map(p => p.name)), free = NAMES.filter(n => !used.has(n)), p = { id: g.next++, name: free.length ? r.pick(free) : `Block ${g.next}`, hard: g.hard, seed, size, oil, like, i: spot, km: roads, site: +site.toFixed(2), owner: 0, scan: 0, seen: false, fair: !!o.near, wells: [], parts: { tank: 0, clean: 0, out: 0, camp: 0 }, jobs: [], stock: 0, buyer: roads[0][0], sale: g.day + (o.sale || r.int(38, 64)), born: g.day };
   const gap = g.plots.filter(q => q.owner === 0).map(q => q.sale); while (gap.some(d => Math.abs(d - p.sale) < 18)) p.sale += 4; p.ask = nice(worthLand(like * Math.exp(r.in(-.5, .5)), p) * .3); g.plots.push(p); if (tell1) tell(g, 'info', `${p.name} is coming up for sale`, `${p.km[0][1]} km from ${buyer(g, p.km[0][0]).name}. The sale is in ${p.sale - g.day} days.`, p.id); return p;
 }
 // The first oil on offer can be reached with the first rig, by somebody who follows the scan.
-function easy(p) { const s = reading(p, 2), d = start(p, slotX(standAt(s, 1)), 1); return crew(p, d, s, () => true).contact > 60; }
+function easy(p) { const s = reading(p, 2), d = start(p, slotX(standAt(s, 1)), 1); return crew(p, d, s, () => true).contact > (p.hard > 1 ? 35 : 60); }
 export const nice = v => { const m = 10 ** Math.max(2, Math.floor(Math.log10(Math.max(1, v))) - 1); return Math.max(5000, Math.round(v / m) * m); };
 const worthLand = (bbl, p) => Math.pow(bbl, .95) * 3.4 * p.site;
 export const buyer = (g, k) => buyers(g).find(b => b.k === k), plot = (g, id) => g.plots.find(p => p.id === +id), mine = g => g.plots.filter(p => p.owner === 1), forSale = g => g.plots.filter(p => p.owner === 0).sort((a, b) => a.sale - b.sale);
@@ -74,7 +80,7 @@ export function scan(g, id, level) { const p = plot(g, id), S = SCANS[level]; if
 // Rivals have done their own homework, so what they will pay says a little about the land, and is sometimes wrong.
 export const step = v => nice(v * .12);
 export function openSale(g, id) {
-  const p = plot(g, id); if (!p || p.owner !== 0) return 'It is not for sale'; const r = rng(p.seed + 99), lim = {}; RIVAL.forEach((R, k) => { const v = worthLand(p.like, p) * (p.oil ? 1 : .62) * R.nerve * Math.exp(r.norm() * .42) * (r() < .22 ? .3 : 1) * .8 * Math.min(1, .56 + g.day / 800); if (v > p.ask) lim[k + 2] = nice(v); });
+  const p = plot(g, id); if (!p || p.owner !== 0) return 'It is not for sale'; const r = rng(p.seed + 99), lim = {}; RIVAL.forEach((R, k) => { const v = worthLand(p.like, p) * (p.oil ? 1 : .62) * R.nerve * Math.exp(r.norm() * .42) * (r() < .22 / rules(g).fight ? .3 : 1) * .8 * rules(g).fight * Math.min(1, .56 + g.day / 800); if (v > p.ask) lim[k + 2] = nice(v); });
   g.sale = { plot: p.id, price: p.ask, lead: 0, lim, out: [], log: [], turn: 0, done: false }; return null;
 }
 export const nextBid = s => s.lead ? s.price + step(s.price) : s.price;
@@ -96,17 +102,21 @@ function own(g, p) { p.owner = 1; p.left = ground(p).cells.map(() => 1); }
 export const room = (g, p) => PARTS.camp.ranks[Math.max(1, p.parts.camp)][1], live = p => p.wells.filter(w => w.state !== 'dry');
 export const canDrill = (g, p) => live(p).length >= room(g, p) ? `Better roads are needed before a ${['', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'][live(p).length + 1]} well` : null;
 // Which cells of the pocket a hole can empty, and how well. Oil further than 95 m from the hole does not move.
-export function reachOf(p, path) { const G = ground(p), out = []; if (!G.bbl) return out; const pts = path.filter(([x, y], k) => (k % 2 === 0 || k === path.length - 1) && Math.abs(x - G.main.x) < G.main.half + 120 && Math.abs(y - G.main.y) < 420); if (!pts.length) return out; G.cells.forEach(([x, y], k) => { let d = 1e9; for (const [a, b] of pts) d = Math.min(d, Math.hypot(a - x, (b - y) * 1.3)); if (d < 95) out.push([k, +(1 - d / 105).toFixed(2)]); }); return out; }
+// A fault seals: oil on one side of it never reaches a hole on the other.
+const across = (G, x, y) => before(G, x, y) !== y;
+export function reachOf(p, path) { const G = ground(p), out = []; if (!G.bbl) return out; const pts = path.filter(([x, y], k) => (k % 2 === 0 || k === path.length - 1) && Math.abs(x - G.main.x) < G.main.half + 120 && Math.abs(y - G.main.y) < 420); if (!pts.length) return out; G.cells.forEach(([x, y], k) => { let d = 1e9; const s = across(G, x, y); for (const [a, b] of pts) if (across(G, a, b) === s) d = Math.min(d, Math.hypot(a - x, (b - y) * 1.3)); if (d < 95) out.push([k, +(1 - d / 105).toFixed(2)]); }); return out; }
 const force = p => { const G = ground(p); return G.perm * (.7 + G.main.y / 2600); };
 // Barrels a day a hole could give with a strong enough pump. contact: metres of hole inside the oil.
-export const flowOf = (p, contact) => contact < 4 ? 0 : 6 + contact * force(p) * .8;
+export const flowOf = (p, contact, bad = 0) => contact < 4 ? 0 : (6 + contact * force(p) * (p.hard ? 1.25 : .8)) * (p.hard ? purity(contact, bad) : 1);
+// Metres of hole in the water under the oil let water into the well, and it takes the place of oil.
+export const purity = (contact, bad) => contact / (contact + bad * 1.1);
 export const leftNear = (p, w) => { let a = 0, b = 0; for (const [k, v] of w.reach) { a += v * p.left[k]; b += v; } return b ? a / b : 0; };
 export const potential = (p, w) => w.flow * Math.pow(leftNear(p, w), .8);
 export const gives = (p, w) => { if (w.state !== 'on' || w.broken) return 0; const q = potential(p, w); return Math.min(q, Math.max(PUMPS[w.pump].lift, q * .5 * Math.max(0, (leftNear(p, w) - .5) * 2))); };   // a fresh well pushes some oil up by itself
 // A hole in the oil shows the shape of the pocket as well as the best scan would, so later wells are easier to aim.
 export function finishHole(g, id, d, slot) {
-  const p = plot(g, id), n = p.wells.length + 1, days = Math.round(d.days + d.cut / 90), hit = d.contact >= 8, w = { id: g.next++, n, slot, path: d.path, contact: Math.round(d.contact), flow: 0, reach: [], pump: 0, made: 0, state: 'drilling', since: g.day, ready: g.day + days, spent: Math.round(d.cost) };
-  if (hit) { w.flow = +flowOf(p, d.contact).toFixed(1); w.reach = reachOf(p, d.path); } w.hit = hit; p.wells = p.wells.filter(o => !(o.slot === slot && o.state === 'dry')); p.wells.push(w); if (hit) { g.hits++; p.struck = true; p.scan = 3; } else { g.dry++; p.missed = (p.missed || 0) + 1; } delete p.hole; return w;
+  const p = plot(g, id), n = p.wells.length + 1, days = Math.round(d.days + d.cut / 90), hit = d.contact >= 8, w = { id: g.next++, n, slot, path: d.path, contact: Math.round(d.contact), wet: p.hard ? +(1 - purity(d.contact, d.bad || 0)).toFixed(2) : 0, flow: 0, reach: [], pump: 0, made: 0, state: 'drilling', since: g.day, ready: g.day + days, spent: Math.round(d.cost) };
+  if (hit) { w.flow = +flowOf(p, d.contact, d.bad).toFixed(1); w.reach = reachOf(p, d.path); } w.hit = hit; p.wells = p.wells.filter(o => !(o.slot === slot && o.state === 'dry')); p.wells.push(w); if (hit) { g.hits++; p.struck = true; p.scan = 3; } else { g.dry++; p.missed = (p.missed || 0) + 1; } delete p.hole; return w;
 }
 export const grade = c => c < 8 ? 'Dry hole' : c < 40 ? 'Just touched it' : c < 110 ? 'Good well' : c < 260 ? 'Great well' : 'Gusher';
 
@@ -147,28 +157,28 @@ export function sellAll(g, id) { let got = 0, q = 0; for (const p of id ? [plot(
 function sellTo(g, p, q) { const b = buyer(g, p.buyer), v = q * netAt(g, p); g.glut[b.k] = Math.max(0, (g.glut[b.k] || 0) + Math.max(0, q / b.wants - .7) * .05); g.cash += v; g.today = (g.today || 0) + v; g.sold += q; g.soldTo ||= {}; g.soldTo[b.k] = (g.soldTo[b.k] || 0) + q; p.soldToday = (p.soldToday || 0) + q; return v; }
 
 // ---- A day ----
-function priceDay(g) { const r = g.r; g.drift = clamp(g.drift * .994 + r.norm() * .016, -.55, .5); g.price = 62 * Math.exp(g.drift + .16 * Math.sin(g.wave + g.day / 95)); if (g.day % 5 === 0 || g.prices.length < 60) { g.prices.push(+g.price.toFixed(1)); if (g.prices.length > 100) g.prices.shift(); } }
+function priceDay(g) { const r = g.r; g.drift = clamp(g.drift * .994 + r.norm() * .016 * rules(g).swing, -.55 * rules(g).swing ** .7, .5); g.price = 62 * Math.exp(g.drift + .16 * Math.sin(g.wave + g.day / 95)); if (g.day % 5 === 0 || g.prices.length < 60) { g.prices.push(+g.price.toFixed(1)); if (g.prices.length > 100) g.prices.shift(); } }
 export function tick(g) {
-  if (g.inbox.length || g.sale || g.plots.some(p => p.hole)) return false; const r = g.r; g.day++; g.today = 0; g.soldTo = {}; priceDay(g);
+  if (g.bust || g.inbox.length || g.sale || g.plots.some(p => p.hole)) return false; const r = g.r; g.day++; g.today = 0; g.soldTo = {}; priceDay(g);
   for (const p of mine(g)) {
-    let run = p.parts.tank ? [0, 60, 130, 300, 700, 1600][p.parts.camp] : 0; p.soldToday = 0;
+    let run = p.parts.tank ? [0, 60, 130, 300, 700, 1600][p.parts.camp] : 0; run += rules(g).land * p.site; p.soldToday = 0;
     for (const w of p.wells) { if (w.state === 'drilling' && g.day >= w.ready) { w.state = w.hit ? 'on' : 'dry'; tell(g, w.hit ? 'good' : 'bad', w.hit ? `Well ${w.n} at ${p.name} is ready` : `Well ${w.n} at ${p.name} is closed`, w.hit ? 'Give it a pump, and somewhere for the oil to go.' : 'There was no oil in it.', p.id); } if (w.state === 'on' && w.pump) run += PUMPS[w.pump].run; }
     for (const j of p.jobs) if (j.start != null) j.done++; for (const j of p.jobs.filter(j => j.done >= j.days)) { p.jobs = p.jobs.filter(o => o !== j); finish(g, p, j); }
-    g.cash -= run; g.today -= run; const on = p.wells.filter(w => w.state === 'on'); p.rate = 0; if (!on.length) continue; if (!p.parts.tank) { for (const w of on) w.rate = 0; continue; }
+    run *= rules(g).run; g.cash -= run; g.today -= run; const on = p.wells.filter(w => w.state === 'on'); p.rate = 0; if (!on.length) continue; if (!p.parts.tank) { for (const w of on) w.rate = 0; continue; }
     const want = on.map(w => gives(p, w)), all = want.reduce((a, b) => a + b, 0), cap = PARTS.tank.ranks[p.parts.tank][1], out = PARTS.out.ranks[p.parts.out][1], leaves = g.hold ? 0 : out, take = Math.min(all, PARTS.clean.ranks[p.parts.clean][1], Math.max(0, cap - p.stock + leaves)), f = all > 0 ? take / all : 0, G = ground(p), per = G.bbl / G.cells.length;
     on.forEach((w, k) => { const q = want[k] * f; w.rate = q; w.made += q; if (q <= 0) return; let s = 0; for (const [c, v] of w.reach) s += v * p.left[c]; if (s > 0) for (const [c, v] of w.reach) p.left[c] = Math.max(0, p.left[c] - q * v * p.left[c] / s / per); }); p.rate = take; if (g.day % 3 === 0) seep(p, G); p.stock += take;
     if (!g.hold) { const q = Math.min(p.stock, out); if (q > 0) { sellTo(g, p, q); p.stock -= q; } } p.full = p.stock >= cap - 1;
-    if (g.day - g.lastAsk > 24 && r() < .0016 * on.filter(w => w.pump).length) { const w = r.pick(on.filter(w => w.pump)); if (w && !w.broken) { w.broken = true; g.lastAsk = g.day; g.inbox.push({ kind: 'broken', plot: p.id, well: w.id }); } }
+    if (g.day - g.lastAsk > 24 && r() < .0016 * rules(g).breaks * on.filter(w => w.pump).length) { const w = r.pick(on.filter(w => w.pump)); if (w && !w.broken) { w.broken = true; g.lastAsk = g.day; g.inbox.push({ kind: 'broken', plot: p.id, well: w.id }); } }
   }
   hire(g); for (const k in g.glut) { const b = buyer(g, +k); g.glut[k] = clamp(g.glut[k] - .02 + 0 * b.wants, 0, 1); }
   for (const p of g.plots) if (p.scanning && g.day >= p.scanning.end) { p.scan = p.scanning.level; p.scanning = null; g.inbox.push({ kind: 'scan', plot: p.id }); }
   for (const p of g.plots) if (p.owner > 1 && p.theirs && g.day >= p.theirs) { p.theirs = null; p.result = p.oil ? 'oil' : 'dry'; if (p.oil) g.rivals[p.owner - 2].found++; tell(g, 'rival', p.oil ? `${who(g, p.owner)} struck oil at ${p.name}` : `${who(g, p.owner)} drilled a dry hole at ${p.name}`, p.oil ? `A ${SIZES[p.size].name.toLowerCase()} find.` : 'You were right to leave it, or lucky.', p.id); }
-  deals(g, r); g.cash -= g.debt * .1 / 365; g.today -= g.debt * .1 / 365; g.day30.push(g.today); if (g.day30.length > 30) g.day30.shift(); g.best = Math.max(g.best, mine(g).reduce((a, p) => a + (p.rate || 0), 0));
+  deals(g, r); const rent = g.debt * rules(g).rate / 365; g.cash -= rent; g.today -= rent; g.day30.push(g.today); if (g.day30.length > 30) g.day30.shift(); g.best = Math.max(g.best, mine(g).reduce((a, p) => a + (p.rate || 0), 0));
   const due = g.plots.find(p => p.owner === 0 && g.day >= p.sale); if (due && !due.scanning) { if (!due.skip && (due.scan || due.star || !mine(g).length)) g.inbox.push({ kind: 'sale', plot: due.id }); else { openSale(g, due.id); pass(g); closeSale(g); } } if (forSale(g).length < 4 && g.day % 9 === 0) addPlot(g);
-  const stuck = mine(g).reduce((a, p) => a + (p.rate || 0), 0) < 45 && !mine(g).some(p => p.hole || p.jobs.length || p.wells.some(w => w.state === 'drilling')) && g.cash + credit(g) < 300e3; if (stuck && !g.inbox.some(o => o.kind === 'bank')) g.inbox.push({ kind: 'bank' }); return true;
+  const stuck = mine(g).reduce((a, p) => a + (p.rate || 0), 0) < 45 && !mine(g).some(p => p.hole || p.jobs.length || p.wells.some(w => w.state === 'drilling')) && g.cash + credit(g) < 300e3; if (g.cash < 0 && credit(g) > 1) borrow(g, Math.max(2e4, -g.cash * 1.2)); if (stuck && !g.inbox.some(o => o.kind === 'bank') && (g.saved < rules(g).saves || !g.warned)) g.inbox.push({ kind: g.saved < rules(g).saves ? 'bank' : 'warn' }); if (g.cash < 0 && credit(g) < 1e4) { g.red = (g.red || 0) + 1; if (g.red >= 30) { g.bust = true; g.inbox = [{ kind: 'bust' }]; } } else g.red = 0; return true;
 }
 // Oil creeps from full rock into emptied rock next to it.
-const nextTo = new Map(); function seep(p, G) { let J = nextTo.get(G); if (!J) { const at = new Map(G.cells.map(([x, y], k) => [x + ',' + y, k])); J = G.cells.map(([x, y]) => [[20, 0], [0, 10]].map(([a, b]) => { for (const e of [0, 5, -5]) for (const f of [0]) { const k = at.get((x + a) + ',' + (y + b + e * f)); if (k != null) return k; } return -1; }).filter(k => k >= 0)); nextTo.set(G, J); } J.forEach((l, k) => { for (const j of l) { const d = (p.left[k] - p.left[j]) * .02; p.left[k] -= d; p.left[j] += d; } }); }
+const nextTo = new Map(); function seep(p, G) { let J = nextTo.get(G); if (!J) { const at = new Map(G.cells.map(([x, y], k) => [x + ',' + y, k])); J = G.cells.map(([x, y]) => [[20, 0], [0, 10]].map(([a, b]) => { for (const e of [0, 5, -5]) for (const f of [0]) { const k = at.get((x + a) + ',' + (y + b + e * f)); if (k != null && across(G, x, y) === across(G, ...G.cells[k])) return k; } return -1; }).filter(k => k >= 0)); nextTo.set(G, J); } J.forEach((l, k) => { for (const j of l) { const d = (p.left[k] - p.left[j]) * .02; p.left[k] -= d; p.left[j] += d; } }); }
 // Buyers who want a steady supply.
 function deals(g, r) {
   const rate = mine(g).reduce((a, p) => a + (p.rate || 0), 0);
@@ -180,7 +190,7 @@ export function reply(g, pick) {
   const o = g.inbox[0]; if (!o) return null; const p = o.plot && plot(g, o.plot);
   if (o.kind === 'broken') { const w = p.wells.find(w => w.id === o.well), c = mendCost(w); if (pick === 'good') { if (!pay(g, c)) return 'Not enough cash'; w.broken = false; } else { if (!pay(g, Math.min(g.cash, c * .3))) return 'Not enough cash'; w.broken = false; w.pump = Math.max(1, w.pump - (hash(g.day, w.id, g.seed) < .45 && w.pump > 1 ? 1 : 0)); if (w.pump < PUMPS.length && hash(g.day, w.id, g.seed) < .45 && PUMPS[w.pump + 1]) o.worse = true; } }
   if (o.kind === 'deal' && pick === 'yes') g.deals.push({ k: o.k, q: o.q, more: o.more, ends: g.day + o.days, got: 0, missed: 0 });
-  if (o.kind === 'bank') { g.cash += 450e3; g.debt += 450e3; g.saved++; } if (o.kind === 'sale') { if (pick === 'skip') { openSale(g, p.id); pass(g); return closeSale(g); } return openSale(g, p.id); } g.inbox.shift(); return null;
+  if (o.kind === 'bust') return null; if (o.kind === 'warn') g.warned = true; if (o.kind === 'bank') { g.cash += 450e3; g.debt += 450e3; g.saved++; } if (o.kind === 'sale') { if (pick === 'skip') { openSale(g, p.id); pass(g); return closeSale(g); } return openSale(g, p.id); } g.inbox.shift(); return null;
 }
 export const mendCost = w => Math.round(PUMPS[w.pump].cost * .22);
 export function saleNow(g, id) { const p = plot(g, id); if (!p || p.owner) return 'It is not for sale'; if (p.scanning) return 'Wait for the scan first'; g.inbox.push({ kind: 'sale', plot: p.id }); return null; }

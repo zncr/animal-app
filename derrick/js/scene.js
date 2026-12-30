@@ -30,5 +30,5 @@ export function scene(g, sel, go) {
 }
 // Outlines on the ground: white for land on offer, warmer where the scans look good; yours in red; rivals in their colours.
 export function paint(g, sel) {
-  return (x, s) => { for (const p of g.plots) { const a = (X(p.i) - 7) * s, b = (Y(p.i) - 7) * s, w = 14.5 * s, h = 14 * s, c = p.owner === 1 ? '#e8392c' : p.owner > 1 ? RIVAL[p.owner - 2].colour : '#ffffff'; if (p.owner === 0 && p.scan) { const q = see(g, p).chance; x.fillStyle = q > .5 ? `rgba(255,170,50,${(q - .5) * .7})` : `rgba(120,150,170,${(.5 - q) * .5})`; x.fillRect(a, b, w, h); } if (p.owner === 0) x.setLineDash([16, 9]); x.lineWidth = sel === p.id ? 5 : 3; x.strokeStyle = c; x.strokeRect(a, b, w, h); x.setLineDash([]); } };
+  return (x, s) => { for (const p of g.plots) { const a = (X(p.i) - 7) * s, b = (Y(p.i) - 7) * s, w = 14.5 * s, h = 14 * s, c = p.owner === 1 ? '#ffae3b' : p.owner > 1 ? RIVAL[p.owner - 2].colour : '#ffffff'; if (p.owner === 0 && p.scan) { const q = see(g, p).chance; x.fillStyle = q > .5 ? `rgba(255,170,50,${(q - .5) * .7})` : `rgba(120,150,170,${(.5 - q) * .5})`; x.fillRect(a, b, w, h); } if (p.owner === 0) x.setLineDash([16, 9]); x.lineWidth = sel === p.id ? 2.6 : 1.8; x.strokeStyle = c; x.strokeRect(a, b, w, h); x.setLineDash([]); } };
 }

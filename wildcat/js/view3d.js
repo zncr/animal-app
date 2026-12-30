@@ -214,6 +214,7 @@ export function createView(canvas, labels, onPick) {
     for (const p of g.pipes) { const f = g.flow?.pipes[p.id]; if (f && f.stop >= 0 && f.cap === 0) spot('stop', p.path[f.stop], { make: EXTRA.stop, y: deck(p.path[f.stop]) + 1.3 }); if (!seen.has('p' + p.id)) { seen.add('p' + p.id); for (const i of p.path) ways.clear(X(i), Y(i), .3); laid = true; } }
     for (const k of [...ways.sites.keys()]) if (k[0] === 'n' && !g.nodes.some(n => 'n' + n.id === k)) { ways.fill(k, 1.33); seen.delete(k); }
     if (laid) { plants.prune(); dirty = true; } if (fleet.show(list)) dirty = true; if (pipes.sync(g, rel.top)) dirty = true; for (const k of smoking) if (!puffing.has(k)) effects.puffs(k, null); smoking = puffing; traffic.sync(g);
+    land.era(g.year);
     g.world.buyers.forEach((b, k) => { const m = keep(`town${k}-${placeKey(b, ways, g)}`, stuff, () => { const m = whole(b.key === 'city' ? city(b, rel, ways, g) : (PLACES[b.key] || PLACES.rail)(g.year)); m.position.set(X(b.i), deck(b.i), Y(b.i)); return m; }); smoke('town' + k, m.userData.puffs, m.position); });
     // One cut-open picture for each field, round the well with the most rock to show, and more for wells too far off to be in it
     const proved = {}; for (const w of g.wells) if (w.owner === 1 && w.state !== 'drilling') for (const f of w.found) if (f.pay > 0 && f.trap != null && f.fluid !== 'tight') (proved[f.trap] ||= []).push({ w, f });

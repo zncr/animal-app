@@ -45,13 +45,13 @@ export function makeLand(world, rel, ways, drape) {
     const z = world.height[i]; tint(i % N, i / N | 0, z, clamp((slopeAt(world, i) - .15) * 4, 0, .8), k => S[k][i]).multiplyScalar(z < 2 ? 1 : clamp(1 + (z - blur[i]) * .011, .7, 1.16)).convertLinearToSRGB();
     base.set([clamp(out.r, 0, 1) * 255, clamp(out.g, 0, 1) * 255, clamp(out.b, 0, 1) * 255, 255], i * 4); for (let k = 0; k < 4; k++) kind[i * 4 + k] = S[k][i] * 255;
   }
-  const maps = { uBase: { value: picture(base, N, { srgb: true }) }, uForm: { value: picture(nd, W, { type: THREE.HalfFloatType }) }, uKind: { value: picture(kind, N) }, uWays: { value: ways.tex }, uMarks: { value: ways.marks }, uTile: { value: detail() }, uDrape: { value: drape }, uDrapeA: { value: 1 }, uSpill: { value: spills } };
+  const maps = { uBase: { value: picture(base, N, { srgb: true }) }, uForm: { value: picture(nd, W, { type: THREE.HalfFloatType }) }, uKind: { value: picture(kind, N) }, uWays: { value: ways.tex }, uMarks: { value: ways.marks }, uTile: { value: detail() }, uDrape: { value: drape }, uDrapeA: { value: 1 }, uSpill: { value: spills }, uPaved: { value: 1 } };
 
   // One shader for the land on the map and, with OUT set, for the country beyond it, which has its colours in its corners instead of in pictures.
   const skin = defines => { const m = new THREE.MeshLambertMaterial(); m.defines = defines; return extend(m, { ...maps, uGrain: U.grain, uTime: U.time, uNight: U.night, uXray: U.xray, uWhite: U.white, uSun: U.sun, uSunCol: U.sunCol, uHaze: U.haze }, {
     common: 'varying vec3 vP;\n#ifdef OUT\nattribute vec4 tone,land; attribute vec3 kin; varying vec4 vTone,vLand; varying vec3 vKin;\n#endif', 'only:beginnormal_vertex': 'vec3 objectNormal=vec3(0.,1.,0.);', begin_vertex: 'vP=(modelMatrix*vec4(position,1.)).xyz;\n#ifdef OUT\nvTone=tone; vLand=land; vKin=kin;\n#endif',
   }, {
-    common: `varying vec3 vP; uniform sampler2D uBase,uForm,uKind,uWays,uMarks,uDrape,uGrain,uTile; uniform float uTime,uNight,uXray,uWhite,uDrapeA; uniform vec3 uSun,uSunCol,uHaze; uniform vec4 uSpill[4]; vec3 gN,gW; float gWet=0.;\n${HASH}
+    common: `varying vec3 vP; uniform sampler2D uBase,uForm,uKind,uWays,uMarks,uDrape,uGrain,uTile; uniform float uTime,uNight,uXray,uWhite,uDrapeA,uPaved; uniform vec3 uSun,uSunCol,uHaze; uniform vec4 uSpill[4]; vec3 gN,gW; float gWet=0.;\n${HASH}
       #ifdef OUT
         varying vec4 vTone,vLand; varying vec3 vKin;
       #endif
@@ -112,7 +112,7 @@ export function makeLand(world, rel, ways, drape) {
         if(way.r>.12&&high>.5){ vec4 mk=texture2D(uMarks,uvw); float ar=min(fwidth(way.r),.2)+.012, off=abs(mk.r*255.-128.)/180., tar=smoothstep(.35,.65,mk.g), ed=way.r+(t2.g-.5)*.10*(1.-tar)+(n2-.5)*.06*(1.-tar), rd=smoothstep(.5-ar,.5+ar,ed), pix=fwidth(off)+.002; vec3 dirt=mix(mix(vec3(.47,.37,.25),vec3(.70,.50,.30),sand),vec3(.55,.52,.49),cold);
           c=mix(c,dirt*(.75+.5*t1.g),smoothstep(.20,.46,ed)*mix(.5,.7,tar)*(1.-.4*lie));
           vec3 tr=dirt*(.80+.42*t1.g); float rut=1.-smoothstep(.014,.030+pix,abs(off-.052)); tr=mix(tr,tr*.62,rut*mid); tr=mix(tr,mix(c,vec3(.30,.36,.14)*(.6+.8*t1.r),.7*(1.-max(sand,lie))),(1.-smoothstep(.012,.026+pix,off))*mid*.75);
-          vec3 ta=mix(vec3(.175,.172,.17),vec3(.30,.265,.22),sand*.7)*(.86+.18*n2+.20*(t1.g-.4)); ta=mix(ta,ta*1.22,(1.-smoothstep(.0,.035,abs(off-.075)))*.6); float full=smoothstep(.80,.97,mk.a);
+          vec3 ta=mix(vec3(.175,.172,.17),vec3(.30,.265,.22),sand*.7)*(.86+.18*n2+.20*(t1.g-.4)); ta=mix(ta,ta*1.22,(1.-smoothstep(.0,.035,abs(off-.075)))*.6); ta=mix(dirt*(.72+.40*t1.g+.12*n2)*(1.-.35*rut*mid),ta,uPaved); float full=smoothstep(.80,.97,mk.a)*step(.95,uPaved);
           float dash=smoothstep(.56,.62,mk.b)*(1.-smoothstep(.009,.011+pix*1.2,off))*full; ta=mix(ta,vec3(.93,.78,.36),dash*.95*(1.-smoothstep(26.,80.,dist)));
           c=mix(c,mix(tr,ta,tar),rd); }
         #endif
@@ -207,5 +207,7 @@ export function makeLand(world, rel, ways, drape) {
 
   function under(v) { const on = v > 0; if (mat.transparent !== on) { mat.transparent = on; mat.depthWrite = !on; mat.needsUpdate = true; } maps.uDrapeA.value = 1 - .5 * v; far.visible = v < .99; far.children.forEach(m => { if (m.isInstancedMesh) m.visible = !on; }); ways.bridges.visible = !on && ways.spans.length > 0; }
   function dispose() { group.traverse(o => o.geometry?.dispose()); mat.dispose(); wide.dispose(); bark.dispose(); far.children.forEach(m => m.isInstancedMesh && m.dispose()); sea.dispose(); for (const k of ['uBase', 'uForm', 'uKind']) maps[k].value.dispose(); }
-  return { group, ranges, under, dispose };
+  // Main roads were packed earth until cars came. Tarmac spreads between the wars, and painted lines follow it.
+  const era = y => { maps.uPaved.value = Math.min(1, Math.max(0, (y - 1912) / 16)); };
+  return { group, ranges, under, era, dispose };
 }

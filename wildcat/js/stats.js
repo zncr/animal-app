@@ -10,7 +10,7 @@ import { whole } from './shares.js';
 import { flowDay } from './flow.js';
 
 // Spending and income that does not come round every month.
-const ONCE = new Set(['Scans', 'Drilling', 'Building', 'Pipelines', 'Land', 'Shares', 'Shares sold', 'Takeovers', 'Research', 'Dividends paid', 'Emergencies', 'Clean-up', 'Contract fines', 'Trade talks', 'Influence', 'Partners', 'Insurance paid out']);
+export const ONCE = new Set(['Big projects', 'Deals', 'Price cover', 'Scans', 'Drilling', 'Building', 'Pipelines', 'Land', 'Shares', 'Shares sold', 'Takeovers', 'Research', 'Dividends paid', 'Emergencies', 'Clean-up', 'Contract fines', 'Trade talks', 'Influence', 'Partners', 'Insurance paid out']);
 const sum = o => { let s = 0; for (const k in o) s += o[k]; return s; };
 export const net = m => { let s = 0; for (const k in m.in) if (!ONCE.has(k)) s += m.in[k]; for (const k in m.out) if (!ONCE.has(k)) s -= m.out[k]; return s; };
 // What a usual month leaves, without one-off spending. Averaged over the last n months.

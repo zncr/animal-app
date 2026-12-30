@@ -1,14 +1,17 @@
 // What to do next, for whatever the player wants to get: one short list of steps, and one button that does the next one.
 // Works only from what the player could know. A step is { at, say, act: { text, cost, i, run }, wait, sel }.
 import { kitFor } from './gear.js';
+import { traitOf, trapOf, knownTrait, openCures, cureCost, cure, burden, CURES, KINDS } from './character.js';
+import { profit } from './stats.js';
 import { LOOKS, CREWS, look, clean, lookCost, crewCost } from './spills.js';
 import { SURVEYS, BUILDINGS, RIGS, LAYERS, BLOCK, COMPLETE, N, ORES } from './data.js';
 import { X, Y, blockOf, slopeAt, TIGHT } from './geology.js';
-import { prospect, sight, covers, field, done, proved } from './survey.js';
+import { seen, prospect, sight, covers, field, done, proved } from './survey.js';
 import { can, arrives, credit, cost } from './money.js';
 import { potential } from './flow.js';
 import { canDrill, guess, completeCost } from './drill.js';
-import { bestSpots, nextScan, setUp, doAll, sellTo, doLink, lifted } from './helper.js';
+import { bestSpots, nextScan, setUp, doAll, sellTo, doLink } from './helper.js';
+import { gain } from './panels/explain.js';
 import { whyNotLease } from './auctions.js';
 import { build, buildCost, lease, leaseCost, survey, surveyCost, drill, complete, plug, plugCost, busy, borrow, repay } from './game.js';
 import { early, checked, tale, live, OPENS } from './opening.js';
@@ -66,7 +69,8 @@ function target(g, aim) {
 // The plan a careful driller would make: the cheapest rig that reaches, or one that can turn for shale.
 function planFor(g, i, k) {
   const side = k === TIGHT ? 1500 : 0, L = Object.keys(RIGS).filter(r => can(g, r, RIGS[r])).map(rig => ({ i, k, rig, mud: 'mid', casing: 'basic', side: RIGS[rig].side ? side : 0, dir: 0, part: 0 })).filter(p => !canDrill(g, p) && (!side || p.side)).map(p => ({ p, cost: guess(g, p).cost }));
-  return L.sort((a, b) => a.cost - b.cost)[0] || null;
+  const best = L.sort((a, b) => a.cost - b.cost)[0] || null, t = g.world.traps[g.world.trapAt[k]?.[i]]; if (!best || knownTrait(g, t, seen(g, 's3d', i)) !== 'tense') return best;
+  const p = { ...best.p, mud: 'heavy', casing: 'full' }; return { p, cost: guess(g, p).cost };   // very high pressure is known here, so go in ready for it
 }
 
 // ---- The next step ----
@@ -81,7 +85,7 @@ function openUp(g, w, aim) {
 // Worked out once for each state of the company, because the page asks for it many times a second.
 let had = { key: '' };
 export function next(g, aim = AIMS[g.aim] ? g.aim : 'oil') {
-  const key = [g.seed, g.region, g.day, g.next, aim, Math.round(g.cash), Math.round(g.debt), g.pipes.length, g.nodes.length, g.blow?.step, g.spill?.state, !!g.spill?.look, g.wells.map(w => w.state[0] + (w.open ? 1 : 0)).join(''), g.owner.reduce((a, o, k) => o === 1 ? a + k + 1 : a, 0)].join(); if (had.key !== key || had.g !== g) had = { key, g, s: decide(g, aim) }; return had.s;
+  const key = [g.seed, g.region, g.day, g.next, aim, Math.round(g.cash), Math.round(g.debt), g.pipes.length, g.nodes.length, g.blow?.step, g.spill?.state, !!g.spill?.look, g.wells.map(w => w.state[0] + (w.fix || '') + (w.open ? 1 : 0)).join(''), g.owner.reduce((a, o, k) => o === 1 ? a + k + 1 : a, 0)].join(); if (had.key !== key || had.g !== g) had = { key, g, s: decide(g, aim) }; return had.s;
 }
 // A leak comes before anything else.
 function spillStep(g) {
@@ -89,18 +93,23 @@ function spillStep(g) {
   if (s.state === 'lost') return { at: 0, say: `About ${Math.round(s.rate)} barrels a day are leaking away somewhere. Find it before somebody else does.`, act: { text: LOOKS[fly].name, cost: lookCost(g, fly), i: null, run: () => look(g, fly) } };
   const how = crewCost(g, 'big') < g.cash * .25 ? 'big' : 'small'; return { at: 0, say: `There are ${Math.round(s.bbl).toLocaleString('en-GB')} barrels of oil on the ground, and more each day. Stop it and clean it up.`, act: { text: `Send ${CREWS[how].name.toLowerCase()}`, cost: crewCost(g, how), i: s.i, run: () => clean(g, how) } };
 }
+// A field with a nature of its own needs its cure before its wells pay as they should.
+function cureStep(g) {
+  for (const w of g.wells) { if (w.owner !== 1 || w.fix || w.state !== 'flowing' || w.rest) continue; const c = traitOf(g, trapOf(g, w)), key = c && openCures(g, c)[0], b = key && burden(g, w); if (!b || b * 500 < cureCost(g, key)) continue; return { at: 4, sel: 'w' + w.id, say: `${w.name} has ${KINDS[c].name.toLowerCase()}. ${CURES[key].text}`, act: { text: `Add ${CURES[key].name.replace(/^A /, 'a ').replace(/^T/, 't')}`, cost: cureCost(g, key), i: w.i, run: () => cure(g, w.id, key) } }; }
+  return null;
+}
 function decide(g, aim) {
   if (g.over) return { at: 0, say: 'The company is closed. Start again from the menu.' };
-  const s = spillStep(g) || work(g, aim); if (!s.act) return s;
+  const s = spillStep(g) || cureStep(g) || work(g, aim); if (!s.act) return s;
   // Looking for something new must leave enough to finish the job: opening a well and building its kit. Money is borrowed to finish things, not to gamble, unless nothing is coming in at all.
-  const spare = s.look ? cost(g, s.look) : cost(g, 6e4), income = g.earned.slice(-30).reduce((a, b) => a + b, 0) / 30, short = s.act.cost + spare > g.cash;
-  if (s.look && g.debt > Math.max(cost(g, 3e6), income * 250)) return { ...s, act: null, wait: true, say: `You owe the bank ${big(g.debt)}. Let your wells pay some of it back before you look for more. They bring in about ${big(Math.max(0, income))} a day.` };
+  const spare = s.look ? cost(g, s.look) : cost(g, 6e4), income = g.earned.slice(-30).reduce((a, b) => a + b, 0) / 30, short = s.act.cost + spare > g.cash, left = g.months.length ? profit(g, 2) / 30 : income;
+  if (s.look && g.debt > Math.max(cost(g, 3e6), income * 250)) return { ...s, act: null, wait: true, say: `You owe the bank ${big(g.debt)}. Let your wells pay some of it back before you look for more. After costs they bring in about ${big(Math.max(0, left))} a day.` };
   if (!short) return g.debt > cost(g, 5e4) && s.look && g.cash > g.debt + s.act.cost + spare * 2 ? { ...s, say: 'You have more than enough to clear your debt. That saves 9% a year.', act: { text: `Pay back ${big(g.debt)}`, cost: 0, i: null, run: () => repay(g, g.debt) } } : s;
   const need = s.act.cost * 1.02 + spare - g.cash, can = s.look && income > cost(g, 1500) && !(s.odds >= .65 && need < credit(g) * .6) ? 0 : credit(g);
   // Gas in a proved well is as good as money, so whoever buys it will lend what the pipe needs.
   if (s.lend && can <= need) return { ...s, say: `${s.say} You are ${big(need)} short, so the buyer lends it. You pay it back like any loan.`, act: { ...s.act, run: () => { g.debt += need; g.cash += need; const no = s.act.run(); if (no) { g.debt -= need; g.cash -= need; } return no; } } };
   if (can > need) return { ...s, say: `${s.say} You are ${big(need)} short, and the bank will lend it.`, act: { text: `Borrow ${big(need)}`, cost: 0, i: null, run: () => borrow(g, Math.ceil(need)) } };
-  return { ...s, short: true, wait: true, say: `Next: ${low(s.act.text)}, ${big(s.act.cost)}. ${income > cost(g, 1500) ? `Save ${big(need)} more first. Your wells bring in about ${big(income)} a day.` : `You are ${big(need)} short and the bank will not lend it. Sell something, or try something cheaper.`}`, act: null };
+  return { ...s, short: true, wait: true, say: `Next: ${low(s.act.text)}, ${big(s.act.cost)}. ${income > cost(g, 1500) ? `Save ${big(need)} more first. ${left > 0 ? `After all costs your wells leave about ${big(left)} a day.` : 'Your wells do not cover their costs at the moment. Tap your cash to see why.'}` : `You are ${big(need)} short and the bank will not lend it. Sell something, or try something cheaper.`}`, act: null };
 }
 function work(g, aim) {
   const A = AIMS[aim], my = g.wells.filter(w => w.owner === 1), last = A.steps.length - 1;
@@ -110,7 +119,9 @@ function work(g, aim) {
   const slow = [...g.nodes, ...g.pipes].filter(o => o.ready > g.day); if (slow.length) return { at: Math.min(4, last), say: `The builders need ${Math.max(...slow.map(o => o.ready)) - g.day} more days.`, wait: true };
   const deals = g.nodes.flatMap(n => sellTo(g, 'n' + n.id).map(o => ({ n, o }))).filter(({ n, o }) => o.kind === 'gas' && g.wells.some(w => w.comp?.fluid === 'gas' && g.pipes.some(p => p.from === 'w' + w.id && p.to === 'n' + n.id)) ? o.back < 1500 : !early(g) && o.back < 450 && o.cost < g.cash * .5).sort((a, b) => (b.o.kind === aim) - (a.o.kind === aim) || a.o.back - b.o.back)[0];
   if (deals) { const { n, o } = deals; return { at: last, lend: o.kind === 'gas' && o.back < 700, sel: 'n' + n.id, say: o.kind === 'gas' ? `Your gas needs a way out. A ${o.km.toFixed(1)} km pipe to ${o.name} earns about ${big(o.day)} a day.` : `Trucks are dear. A ${o.km.toFixed(1)} km pipe to ${o.name} saves about ${big(o.gain)} a day.`, act: { text: o.kind === 'gas' ? 'Build the gas pipe' : 'Build the pipe', cost: o.cost, i: n.i, run: () => doLink(g, o) } }; }
-  const weak = my.find(w => w.comp?.fluid === 'oil' && w.state === 'flowing' && w.open && !g.nodes.some(n => n.on === w.id) && can(g, 'jack', BUILDINGS.jack) && g.flow?.nodes['w' + w.id]?.note?.includes('pump jack') && lifted(g, w, 'jack').oil > 20); if (weak) return { at: 4, sel: 'w' + weak.id, say: `${weak.name} has lost its push. A pump jack lifts the oil instead.`, act: { text: 'Add a pump jack', cost: buildCost(g, 'jack', weak.i), i: weak.i, run: () => build(g, 'jack', weak.i) } };
+  // A pump is the cheapest oil there is, so it goes on as soon as it pays for itself within half a year, not when the well is dying.
+  const weak = my.filter(w => w.comp?.fluid === 'oil' && w.state === 'flowing' && w.open && !g.nodes.some(n => n.on === w.id)).flatMap(w => ['jack', 'esp'].filter(k => can(g, k, BUILDINGS[k])).map(k => ({ w, k, o: gain(g, w, k) }))).filter(({ o }) => o && o.more > 20 && o.back < 180).sort((a, b) => (b.o.day - b.o.cost / 400) - (a.o.day - a.o.cost / 400))[0];
+  if (weak) { const { w, k, o } = weak, name = k === 'jack' ? 'pump jack' : 'electric pump'; return { at: 4, sel: 'w' + w.id, say: `${w.name} ${o.now < 5 ? 'has lost its push' : `gives ${Math.round(o.now)} barrels a day by itself`}. ${name === 'pump jack' ? 'A' : 'An'} ${name} would lift about ${Math.round(o.more)} more.`, act: { text: `Add ${name === 'pump jack' ? 'a' : 'an'} ${name}`, cost: o.cost, i: w.i, run: () => build(g, k, w.i) } }; }
   const rig = my.find(w => w.state === 'drilling'); if (rig) return { at: 2, sel: 'w' + rig.id, say: rig.site > 0 ? `${rig.name}: the crew is making a road and a level pad.` : rig.wait ? `${rig.name}: fixing a problem, ${rig.wait} more ${rig.wait === 1 ? 'day' : 'days'}.` : `${rig.name} is drilling. It is ${Math.round(rig.depth).toLocaleString('en-GB')} m down.`, wait: true };
   const out = !early(g) && g.surveys.find(s => s.ends > g.day); if (out) return { at: out.key === 'core' ? 2 : 0, say: `The ${out.key === 'core' ? 'core crew' : 'scan crew'} is out for ${out.ends - g.day} more ${out.ends - g.day === 1 ? 'day' : 'days'}.`, wait: true };
   const y = ready(g, aim), told = aim !== 'metal' && !AIMS[aim].scan && rumour(g); if (told) return told; if (y) return { at: 0, say: `Nobody knows how to do this until about ${y}. Research can bring it sooner. Pick something else for now.` };

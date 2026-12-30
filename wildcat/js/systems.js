@@ -27,6 +27,12 @@ import * as spills from './spills.js';
 import * as gear from './gear.js';
 import * as backing from './backing.js';
 import * as engineer from './engineer.js';
+import * as character from './character.js';
+import * as grudges from './grudges.js';
+import * as projects from './projects.js';
+import * as turns from './turns.js';
+import * as reasons from './reasons.js';
+import * as story from './story.js';
 // The few that also run during the lesson. The rest would only interrupt it.
 export const CALM = [people, clean, cities, reserves, revive, engineer, selling];
-export const SYSTEMS = [people, gear, research, clean, cities, reserves, rivals, auctions, shares, waste, seas, blowout, partners, backing, revive, hedges, oldwells, spills, events, engineer, selling, dues, rescue, opening, paper, influence, unlock];
+export const SYSTEMS = [people, gear, research, clean, cities, reserves, rivals, auctions, shares, waste, seas, blowout, partners, backing, revive, hedges, oldwells, spills, events, engineer, selling, dues, rescue, opening, paper, influence, unlock, character, grudges, turns, projects, reasons, story];

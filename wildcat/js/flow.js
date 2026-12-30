@@ -1,5 +1,6 @@
 // How wells flow and how pipes carry it. Pressure is in bar, lengths in metres, liquid in barrels a day,
 // gas in thousand cubic feet a day. One bar lifts oil about 12 m, and that is what makes hills matter.
+import { ease } from './character.js';
 import { BUILDINGS, PIPES, FLUIDS, CELL, N, TRUCK, CART, FLARE, GOODS, REFINE, UPKEEP } from './data.js';
 import { X, Y, at, inside, heat, column, slopeAt, payAt } from './geology.js';
 import { clamp } from './rng.js';
@@ -92,7 +93,7 @@ export function potential(g, w, back = 3) {
     const a = P * 14.5, b = back * 1.15 * 14.5, q = a > b ? t.perm * pay * boost * (a * a - b * b) / 123000 * .16 : 0;
     return { oil: q * .004, gas: q, water: q * .004 * (1 + 8 * x) + (q ? extra(c) : 0), he: q * t.he / 100, p: Math.max(0, P * .8), note: q < 100 ? 'The field has lost its pressure' : null };
   }
-  const J = .1027 * t.perm * pay * boost / (t.visc * 12), cut = clamp(.03 + .9 * Math.pow(x, 1.4) + .25 * (1 - Math.min(1, col.pay / 16)), 0, .96), own = P - head(860 + 190 * cut, deep + Math.max(0, -W.height[w.i]));
+  const J = .1027 * t.perm * pay * boost * ease(g, w, t) / (t.visc * 12), cut = clamp(.03 + .9 * Math.pow(x, 1.4) + .25 * (1 - Math.min(1, col.pay / 16)), 0, .96), own = P - head(860 + 190 * cut, deep + Math.max(0, -W.height[w.i]));
   const free = J * Math.max(0, own - back), q = lift ? Math.max(free, Math.min(lift, J * Math.max(0, P * .7 - back * .3))) : free;
   return { oil: q * (1 - cut), gas: q * (1 - cut) * t.gor, water: q * cut + (q > 0 ? extra(c) : 0), he: 0, p: lift ? Math.max(own, 30) : Math.max(0, own), note: q < 5 ? 'Not enough pressure to reach the surface. It needs a pump jack' : lift && q >= lift * .98 ? 'The pump is at its limit' : null };
 }

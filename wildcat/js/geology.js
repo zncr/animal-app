@@ -47,7 +47,7 @@ function build(seed) {
     for (const f of faults) { const side = (x - f.x) * f.nx + (y - f.y) * f.ny + 5 * noise(x / 26, y / 26, f.bend); s += f.throw * (1 / (1 + Math.exp(-side * 1.6)) - .5); }
     fold[i] = s; bulge[i] = b;
   }
-  w.faults = faults;
+  w.faults = faults; w.bulge = bulge;
 
   // The land surface. Folds show a little in the hills, as they do in real country.
   const hs = r.int(1, 1e6), h = w.height = new Float32Array(NN), ci = BIOMES.indexOf('coast'), ai = BIOMES.indexOf('arctic');

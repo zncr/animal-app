@@ -14,6 +14,9 @@ export const STAGES = [
   { page: 'Locked prices', when: g => earned(g) > 2.5e6, say: 'Agree a price now for what you sell later, in case the market falls.' },
   { page: 'World', when: g => earned(g) > 4e6, builds: ['port'], say: 'Build a port by the sea and send tankers to other countries.' },
   { page: 'Influence', when: g => earned(g) > 4e6, say: 'Lobby the government, or try things that are not quite allowed.' },
+  { page: 'Last month', when: g => g.months.length > 0 || earned(g) > .5e6, say: 'It gives the three biggest reasons why your money changed, and one thing to fix. Tapping your cash opens it too.' },
+  { page: 'Our story', when: g => (g.story?.list.length || 0) > 2 || earned(g) > 1e6, say: 'The days worth remembering, and your score so far.' },
+  { page: 'Big projects', when: g => g.year >= 1905 && earned(g) > 9e6, say: 'Years of work and a great deal of money, for an income that does not run dry with your wells.' },
   { page: 'Clean energy', when: g => g.year >= 1985 && (earned(g) > 5e6 || g.year >= 2030), builds: ['wind', 'seawind', 'solar', 'battery', 'ccs'], say: 'Wind and sun earn steadily and never run dry.' },
 ];
 export function start(g) { g.brought = 0; g.steps = true; g.opened = []; }

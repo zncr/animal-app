@@ -60,7 +60,7 @@ export function movers(g, k) {
   const m = g.market, out = []; if (!m) return out; const add = (name, by) => { if (Math.abs(by) > .004) out.push({ name, by }); };
   if (m.finds[k]) add('Recent finds', m.finds[k]);
   if (m.out[k] > 0) add('Wells on this map', -.07 * small(g) * Math.log2(1 + m.out[k] / (k === 'oil' ? 4000 : 40000)));
-  if (g.era === 'wild') { const h = curve(HISTORY, clock(g)) * REAL; if (k === 'oil') add('The times we live in', h); else if (k === 'gas') add('The times we live in', h * .35); }
+  if (g.era === 'wild' && !g.rand) { const h = curve(HISTORY, clock(g)) * REAL; if (k === 'oil') add('The times we live in', h); else if (k === 'gas') add('The times we live in', h * .35); }
   add('World demand', (CYCLE[k] || 0) * Math.log(m.demand));
   // An event's push fades over its last third.
   for (const e of g.effects || []) if (e.kind === 'price' && e.good === k) add(e.name, e.by * clamp((e.ends - g.day) / Math.max(1, (e.ends - e.from) / 3), 0, 1));
@@ -81,7 +81,7 @@ export function foundOil(g, { barrels, type = 'oil', who = 1, i = null }) {
 }
 const big = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' billion' : n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' million' : Math.round(n / 1e3) + ' thousand';
 export function marketDay(g, r) {
-  if (g.era === 'wild') { const t = clock(g), now = TIMES.find(o => o[0] <= t && o[0] > t - 1 / 365.25); if (now) tell(g, 'info', now[1], now[2]); }
+  if (g.era === 'wild' && !g.rand) { const t = clock(g), now = TIMES.find(o => o[0] <= t && o[0] > t - 1 / 365.25); if (now) tell(g, 'info', now[1], now[2]); }
   for (const k in GOODS) { const s = GOODS[k].swing; g.drift[k] = clamp(g.drift[k] * (1 - .0035) + r.norm() * s / 19, -1.1, 1.1); }
   const m = g.market; for (const k in m.finds) m.finds[k] *= .9972;
   m.demand += (1 + active(g, 'slump').reduce((a, e) => a + e.by, 0) - m.demand) / 60;

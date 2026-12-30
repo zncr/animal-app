@@ -68,6 +68,7 @@ export function begin(g, kit) {
   for (const f of g.firms) { const n = 1 + (r() < .55 ? 1 : 0); let from = r.int(5, 16); for (let k = 0; k < n; k++) { const t = r.pick(g.tips.filter(t => !t.by.some(o => o.who === f.who))); if (t) t.by.push({ who: f.who, from, to: from + 12 }); from += r.int(15, 22); } }
   g.tips.sort((a, b) => hash(a.i, 1, g.seed) - hash(b.i, 1, g.seed)); g.tips.forEach((t, k) => t.n = k + 1); g.tipN = g.tips.length;
   Object.assign(g.auction, { lots: g.tips.map(t => ({ b: blockOf(t.i), floor: Math.round(landPrice(g, blockOf(t.i)) * .8 / (g.year < 1950 ? 100 : 1000)) * (g.year < 1950 ? 100 : 1000), wells: 0, asked: false, tip: t.id })), opens: OPENS, phase: null, at: 0 });
+  g.plain = [...new Set([...g.tips.map(t => t.trap), ...g.wells.map(w => w.comp?.trap)].filter(t => t != null))];   // the first finds are ordinary ones
   g.news = []; tell(g, 'info', `${g.name} is open for business`, `People talk of oil in ${g.tips.length} places. They are marked on the map. You have one scan crew, and the land goes up for bidding on 1 March, so choose which rumours to check first.${w ? ' Your old well, Old Hollis, still earns a little.' : ''}`, g.world.start);
 }
 // What a rival who has been there makes of it: true ones pull them on, false ones put most of them off. Now and then one bluffs.

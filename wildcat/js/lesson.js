@@ -8,7 +8,7 @@ import { call, stored, tanks } from './selling.js';
 
 const dist = (a, b) => Math.hypot(X(a) - X(b), Y(a) - Y(b));
 export function begin() {
-  const g = newGame({ seed: 5, era: 'modern', harsh: 'gentle', name: 'Old Mill Oil', quick: true }), w = g.world;
+  const g = newGame({ seed: 5, era: 'modern', harsh: 'gentle', name: 'Old Mill Oil', quick: true }), w = g.world; g.traits = g.more = g.rand = false;
   const t = w.traps.filter(t => t.fill && t.type === 'oil' && t.layer === RES[0] && w.height[t.crestAt] > 5 && biome(w, t.crestAt) === 'plains' && dist(t.crestAt, w.start) < 55).sort((a, b) => b.inPlace - a.inPlace)[0], well = t.crestAt;
   const free = [...Array(N * N).keys()].filter(i => blockOf(i) === blockOf(well) && dist(i, well) >= 2.4 && slopeAt(w, i) < .3 && w.height[i] > 5).sort((a, b) => dist(a, well) - dist(b, well)), sep = free[0], tank = free.find(i => dist(i, sep) >= 2.4 && pipeLimit(w, [sep, i], 'oil', 'p3', 6, .2).cap > 500);
   g.lesson = { n: 0, well, sep, tank }; return g;

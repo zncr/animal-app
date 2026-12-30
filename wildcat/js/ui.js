@@ -28,6 +28,7 @@ import { next as nextStep } from './path.js';
 import { pathPage } from './panels/path.js';
 import * as lesson from './lesson.js';
 import { PANELS } from './panels/index.js';
+import { change } from './panels/month.js';
 import { drawBelow, drawProfile } from './section.js';
 
 const $ = id => document.getElementById(id), KEY = 'wildcat.save2', LOOK = 'wildcat.look';
@@ -134,7 +135,7 @@ const DO = {
   tab: v => ui.tab = v || null, steps: v => g.steps = !!v, harsh: v => g.harsh = v, quick(v) { g.quick = !!v; if (v) for (const o of [...g.nodes, ...g.pipes]) delete o.ready; }, dive(v) { view.dive(+v, end(g, ui.sel)); }, below(v) { ui.below = v; view.showing(v); }, sun(v) { look.day = !!v; view.daylight(!v); keepLook(); }, low(v) { look.low = !!v; view.quality(look.low); keepLook(); }, quiet(v) { look.quiet = !!v; sound.set(!v); keepLook(); if (!v) sound.wake(); },
   step() { const s = nextStep(g), i = s.act?.i; if (!s.act || !say(s.act.run())) return; ui.tool = 'spot'; ui.sel = ui.at = null; if (i != null) view.look(i, 34); if (!speed && s.act.cost) run(4); sync(); },
   aim(v) { g.aim = v; }, tipScan(v, d) { const t = g.tips.find(t => t.id === +v); if (t && say(G.survey(g, d.k, t.i))) { ui.sel = ui.at = null; if (!speed) run(4); } },
-  lessonDone(v) { lesson.finish(g); teach.n = ''; if (v === 'new') menu(); }, goto(v) { choose(+v); view.look(+v); },
+  lessonDone(v) { lesson.finish(g); teach.n = ''; if (v === 'new') menu(); }, goto(v) { choose(+v); view.look(+v); }, whyMoney() { if (g.lesson) return; ui.tool = 'company'; ui.tab = 'Last month'; },
 };
 const keepLook = () => { try { localStorage.setItem(LOOK, JSON.stringify(look)); } catch { /* not kept */ } };
 // What can be heard depends on what works near the middle of the view.
@@ -167,7 +168,7 @@ function pickOne(s) {
 }
 function ring() { const s = g?.lesson && lesson.now(g), q = s?.el?.(ui), e = q && document.querySelector(q); document.querySelectorAll('.lit').forEach(o => o !== e && o.classList.remove('lit')); if (e && !e.classList.contains('lit')) { e.classList.add('lit'); if ($('body').contains(e)) e.scrollIntoView({ block: 'center' }); } }
 function refresh(all) {
-  if (!g) return; $('coName').textContent = g.name; $('date').textContent = day(g); $('cash').textContent = big(g.cash); $('cash').className = g.cash < 0 ? 'neg' : ''; $('oil').textContent = big(g.price.oil) + ' a bbl'; if (lesson.check(g, ui) && !lesson.now(g).wait) speed = 0; if (g.lesson) teach(); else hint();
+  if (!g) return; $('coName').textContent = g.name; $('date').textContent = day(g); $('cash').textContent = big(g.cash); $('cash').className = g.cash < 0 ? 'neg' : ''; $('oil').textContent = big(g.price.oil) + ' a bbl'; { const c = g.lesson ? null : change(g), t = c == null ? 'Cash' : `${c < 0 ? '▼' : '▲'} ${big(Math.abs(c))}<i class="opt"> last month</i>`; if (hint.c !== t) $('cashL').innerHTML = hint.c = t; $('cashL').className = c < 0 ? 'neg' : ''; } if (lesson.check(g, ui) && !lesson.now(g).wait) speed = 0; if (g.lesson) teach(); else hint();
   document.querySelectorAll('[data-speed]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.speed === speed)); document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === ui.tool)); $('under').setAttribute('aria-pressed', ui.under);
   dialog(); if (held && !all) return; const h = P[ui.tool](); if (h !== html) { html = h; const f = document.activeElement?.id, open = new Map([...$('body').querySelectorAll('details')].map(d => [d.firstElementChild.textContent, d.open])), top = $('panel').scrollTop; $('body').innerHTML = h; [...$('body').querySelectorAll('details')].forEach(d => d.open = open.get(d.firstElementChild.textContent) ?? d.open); if (all !== 'top') $('panel').scrollTop = top; if (f && $('body').contains($(f))) $(f).focus(); pictures(); }
   ring(); if (all) { ghosts(); paintMap(); }

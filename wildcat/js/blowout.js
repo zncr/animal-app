@@ -40,7 +40,7 @@ export function act(g, key) {
 }
 function end(g, w, rough) {
   const B = g.blow, clean = cost(g, B.spill * 420 * rough, w.i), care = cost(g, B.hurt * 380e3 * rough); if (clean + care) { pay(g, clean + care, 'Emergencies'); w.spent += clean + care; } B.bill += clean + care;
-  w.wait = (w.wait || 0) + B.days; if (B.lost) { w.state = 'plugged'; w.open = false; w.wait = 0; } if (B.spill > 500) g.trust = Math.max(-5, (g.trust || 0) - (B.spill > 2500 ? 3 : 1));
+  w.wait = (w.wait || 0) + B.days; if (B.lost) { w.blown = true; w.state = 'plugged'; w.open = false; w.wait = 0; } if (B.spill > 500) g.trust = Math.max(-5, (g.trust || 0) - (B.spill > 2500 ? 3 : 1));
   const bits = [`It cost $${Math.round(B.bill).toLocaleString('en-GB')} in all`, B.lost ? 'the hole is lost' : `drilling starts again in ${B.days} ${B.days === 1 ? 'day' : 'days'}`]; if (B.spill > 50) bits.push(`about ${Math.round(B.spill).toLocaleString('en-GB')} barrels were spilled`); if (B.hurt) bits.push(`${B.hurt} of the crew ${B.hurt > 1 ? 'were' : 'was'} hurt`);
   const text = bits.join(', ') + '.'; g.blew = { name: w.name, text, said: B.said, good: !B.hurt && B.spill < 500 }; tell(g, B.step ? 'bad' : 'good', `${w.name} is under control`, text, w.i); g.blow = null; return null;
 }

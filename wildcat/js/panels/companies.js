@@ -2,6 +2,8 @@
 import { RIVALS, REGIONS, SHARES } from '../data.js';
 import * as S from '../shares.js';
 import { nameOf, firm, blocksOf } from '../rivals.js';
+import { word } from '../grudges.js';
+import { when } from '../story.js';
 import { claims } from '../reserves.js';
 import { esc, big, dl, spark, press } from '../kit.js';
 
@@ -13,7 +15,8 @@ function rival(g, f) {
   const R = RIVALS[f.who - 2], n = esc(R.name); if (f.state !== 'up') return `<h3>${n}</h3><p class="note">${f.state === 'gone' ? 'You own this company now.' : 'Broke. The bank is selling its land and wells by auction.'}</p>`;
   const my = g.wells.filter(w => w.owner === f.who), b = g.book[f.who], need = 50.1 - f.yours, sizes = [1, 5, 10].filter(p => f.yours + p < 50);
   return `<h3>${n}</h3><p class="note">${R.about} Works mostly in the ${REGIONS[f.home].name.toLowerCase()}.</p>
-  ${dl([['Share price', price(g, f.who)], ['You own', part(f.yours)], ['Income a year', big(f.inc * 365)], ['Working wells', my.filter(w => w.state === 'flowing').length], ['Blocks of land', blocksOf(g, f.who).length], ['Oil it says it has', mb(claims(g, f.who).oil)], ['Our own guess', mb(b.oil.prov + b.oil.prob)], f.div > 0 && f.yours > 0 && ['Paid to you last month', big(f.div * f.yours / 100)]])}
+  ${dl([['Share price', price(g, f.who)], ['You own', part(f.yours)], ['Income a year', big(f.inc * 365)], ['How it feels about you', word(f.feel || 0)], ['Working wells', my.filter(w => w.state === 'flowing').length], ['Blocks of land', blocksOf(g, f.who).length], ['Oil it says it has', mb(claims(g, f.who).oil)], ['Our own guess', mb(b.oil.prov + b.oil.prob)], f.div > 0 && f.yours > 0 && ['Paid to you last month', big(f.div * f.yours / 100)]])}
+  ${f.mem?.length ? `<ul class="mem">${f.mem.map(m => `<li class="${m.by < 0 ? 'down' : 'up'}">${esc(m.why)}, ${when(g, m.day)}</li>`).join('')}</ul>${(f.feel || 0) < -25 ? '<p class="note">While it is angry it bids more than land is worth to keep it from you, and may send inspectors or spread stories.</p>' : ''}` : ''}
   <details><summary>Why the shares cost that</summary>${why(g, f.who)}<p class="note" style="margin-top:8px">The market believes what a company says about its reserves. If our own guess is far lower, the price may fall one day.</p></details>
   <h3>Buy shares</h3><div class="row">${sizes.map(p => `<button data-do="shBuy" data-v="${p}" data-who="${f.who}" ${S.buyCost(g, f.who, p) > g.cash ? 'disabled' : ''}>${p}% for ${big(S.buyCost(g, f.who, p))}</button>`).join('')}<button data-do="shBuy" data-v="${need}" data-who="${f.who}" ${S.buyCost(g, f.who, need) > g.cash ? 'disabled' : ''}>Take it over for ${big(S.buyCost(g, f.who, need))}</button></div>
   <p class="note" style="margin-top:8px">With more than half you own the company: its land, wells, office and debts. Its cash pays off the other owners. Its wells have no pipes, so they go on selling to the old buyer for ${Math.round(SHARES.cut * 100)}% of the market price until you lay a pipe.</p>

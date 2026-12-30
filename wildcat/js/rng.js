@@ -21,3 +21,5 @@ export function noise(x, y, s) {
 }
 export function fbm(x, y, s, oct = 4) { let v = 0, a = .5, f = 1; for (let k = 0; k < oct; k++) { v += a * noise(x * f, y * f, s + k * 17); a *= .5; f *= 2.03; } return v; }
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+// A stream of its own for one part of the game on one day, so that adding a part never changes the luck of the others.
+export const own = (g, k) => rng(1 + Math.floor(hash(g.day, k, g.seed) * 2147483000));

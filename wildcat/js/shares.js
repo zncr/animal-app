@@ -74,12 +74,13 @@ export function buyBack(g, p) {
 // By shares: outsiders hold over half, and it buys them up. By debt: you are worth little beside what you owe, and it buys your loan from the bank.
 const byShares = (g, who) => g.you.out + (g.you.held[who] || 0) > 50;
 const byDebt = (g, k = 1) => g.debt > 1e4 * lv(g) && worth(g, 1) < g.debt * RAID[g.harsh || 'fair'].debt * k;
+const temper = f => Math.max(.1, RIVALS[f.who - 2].hostile - (f.feel || 0) / 120);   // a grudge makes any of them likelier to try
 function raidDay(g, r) {
   const R = RAID[g.harsh] || RAID.fair, y = g.you, q = g.raid;
   if (!q) {
     if (g.day % 7 || g.day < 365 || g.day < y.quiet) return; const up = g.firms.filter(f => f.state === 'up' && f.cash + Math.max(0, f.inc) * 730 > worth(g, 1) * .3)   // it needs the means: cash, or income a bank would lend against
-     .sort((a, b) => RIVALS[b.who - 2].hostile * b.cash - RIVALS[a.who - 2].hostile * a.cash), who = up[0]?.who; if (!who) return;
-    const how = byShares(g, who) ? 'shares' : byDebt(g) ? 'debt' : null; if (!how || r() > R.chance * (.5 + RIVALS[who - 2].hostile)) return;
+     .filter(f => !(f.calm > g.day)).sort((a, b) => temper(b) * b.cash - temper(a) * a.cash), who = up[0]?.who; if (!who) return;
+    const how = byShares(g, who) ? 'shares' : byDebt(g) ? 'debt' : null; if (!how || r() > R.chance * (.5 + temper(up[0]))) return;
     g.raid = { who, how, from: g.day, ends: g.day + R.notice, got: how === 'shares' ? y.held[who] || 0 : 0, ask: 'first' };
     tell(g, 'bad', `${nameOf(g, who)} wants to take over your company`, how === 'shares' ? `More than half of your shares are in other hands, and it has begun to buy them. If it gets over 50% before you stop it, the company is lost. You have about ${R.notice} days.` : `Your company is worth little beside what it owes, so it is buying your loan from the bank. When it holds all of it, it can take the company. You have about ${R.notice} days.`); return;
   }

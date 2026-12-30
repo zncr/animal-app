@@ -6,6 +6,7 @@ import { hash } from './rng.js';
 import { pay, tell } from './money.js';
 import { nameOf, firm, limit, landPrice, proven, centre, blocksOf, handOver, revive, START } from './rivals.js';
 import { big } from './kit.js';
+import { afterLot, spite } from './grudges.js';
 
 export function start(g) { g.deeds = {}; g.auction = { next: AUCTION.first, lots: null, phase: null, asked: [], free: [], mute: false }; }
 const A = g => g.auction;
@@ -51,7 +52,7 @@ export const nextBid = l => l.leader ? l.price + step(l.price) : l.price;
 export const lot = g => A(g)?.lots?.[A(g).at];
 function open(g) {
   const l = lot(g), near = proven(g), w = wellWorth(g, l.b); l.price = l.floor; l.leader = 0; l.lim = {}; l.out = {}; l.you = true; l.turn = 0; l.log = [];
-  for (const f of g.firms) if (f.state === 'up') { const m = limit(g, f.who, l.b, near) + Math.min(w * (.4 + .4 * hash(l.b, f.who, g.day)), f.cash * .4); if (m >= l.price) l.lim[f.who] = m; }
+  for (const f of g.firms) if (f.state === 'up') { const m = limit(g, f.who, l.b, near) * (l.asked || l.tip ? spite(g, f.who) : 1) + Math.min(w * (.4 + .4 * hash(l.b, f.who, g.day)), f.cash * .4); if (m >= l.price) l.lim[f.who] = m; }
   l.came = Object.keys(l.lim).length; const go = pick(g, l, l.price); if (go) lead(l, go, l.price);
 }
 const lead = (l, who, p) => { l.leader = who; l.price = p; l.log.push([who, p]); };
@@ -73,7 +74,7 @@ function settle(g, l) {
   sold(g, l);
 }
 function sold(g, l) {
-  l.done = true; const who = l.leader, was = g.owner[l.b]; l.who = who; delete l.lim;
+  l.done = true; const who = l.leader, was = g.owner[l.b]; l.who = who; delete l.lim; if (g.more) afterLot(g, l);
   if (who) {
     if (who === 1) pay(g, l.price, 'Land'); else firm(g, who).cash -= l.price;
     g.owner[l.b] = who; g.deeds[l.b] = [g.day, Math.round(l.price)]; if (was) for (const w of g.wells) if (w.owner === was && blockOf(w.i) === l.b) handOver(g, w, who);

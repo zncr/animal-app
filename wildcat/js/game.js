@@ -23,7 +23,7 @@ import { crewBusy, verdictOf } from './opening.js';
 
 const hide = (g, k, v) => Object.defineProperty(g, k, { value: v, enumerable: false, writable: true, configurable: true });
 export function newGame({ seed = 1, region = 'plains', era = 'modern', name = 'Wildcat Resources', harsh = 'fair', quick = false } = {}) {
-  const E = ERAS[era], g = { v: 2, harsh, quick, early: {}, seed, region, era, name, day: 0, next: 1, cash: E.cash, debt: 0, owner: Array(NB * NB).fill(0), surveys: [], wells: [], nodes: [], pipes: [], traps: {}, mined: {}, news: [], month: { in: {}, out: {} }, months: [], earned: [], total: {}, low: 0, over: false, rnd: seed * 7 + 3 };
+  const E = ERAS[era], g = { v: 2, harsh, quick, early: {}, seed, region, era, name, day: 0, next: 1, cash: E.cash, debt: 0, owner: Array(NB * NB).fill(0), surveys: [], wells: [], nodes: [], pipes: [], traps: {}, mined: {}, news: [], month: { in: {}, out: {} }, months: [], earned: [], total: {}, low: 0, over: false, rnd: seed * 7 + 3, traits: true, more: true, rand: true };
   wake(g); newMarket(g); g.nodes.push({ id: g.next++, key: 'office', i: g.world.start }); for (const s of SYSTEMS) s.start?.(g);
   tell(g, 'info', `${name} is open for business`, era === 'wild' ? 'Send a geologist out to look for oil seeps, then lease the land around one.' : 'Scan first, or lease on a hunch. Most holes find nothing, so make each one count.');
   return g;
@@ -31,7 +31,12 @@ export function newGame({ seed = 1, region = 'plains', era = 'modern', name = 'W
 // Puts back what is not saved: the world, and today's year.
 export function wake(g) { hide(g, 'world', makeWorld(g.seed, g.region)); hide(g, 'year', year(g)); hide(g, 'flow', null); hide(g, 'r', rng(0)); g.r.set(g.rnd); return g; }
 export const save = g => JSON.stringify(g);
-export const load = text => { const g = JSON.parse(text); if (g.v !== 2) throw new Error('Unknown save'); return wake(g); };
+export const load = text => { const g = JSON.parse(text); if (g.v !== 2) throw new Error('Unknown save'); return grown(wake(g)); };
+// A game saved before fields had a nature: the ones already drilled stay as they were. Old games from 1900 keep the prices of history.
+function grown(g) {
+  if (g.traits === undefined && !g.lesson) { g.traits = g.more = true; g.rand = g.era !== 'wild'; g.plain = [...new Set(g.wells.filter(w => w.owner === 1).flatMap(w => (w.found || []).map(f => f.trap).filter(t => t != null)))]; g.met = [...g.plain]; }
+  return g;
+}
 
 // ---- Land ----
 export const leaseCost = (g, b) => { const c = blockCell(b), W = g.world, near = g.wells.filter(w => w.state === 'flowing' && Math.abs(b % NB - blockOf(w.i) % NB) < 2 && Math.abs((b / NB | 0) - (blockOf(w.i) / NB | 0)) < 2).length; return cost(g, LEASE.cost * terms(g).lease * (has(g, 'land') ? .8 : 1) * (1 + .6 * Math.min(4, near)) * (W.height[c] < 0 ? LEASE.sea : 1), c); };
@@ -123,14 +128,14 @@ export function repay(g, amount) { const a = Math.min(amount, g.debt, Math.max(0
 // ---- A day ----
 export function tick(g) {
   if (g.over) return; const r = g.r, before = date(g).getUTCMonth(); g.day++; hide(g, 'year', year(g));
-  if (date(g).getUTCMonth() !== before) { g.months.push(g.month); if (g.months.length > 36) g.months.shift(); g.month = { in: {}, out: {} }; }
+  if (date(g).getUTCMonth() !== before) { g.months.push(g.month); if (g.months.length > 36) g.months.shift(); g.turned = g.day; g.month = { in: {}, out: {} }; }
   marketDay(g, r); surveysDay(g);
   for (const w of g.wells) if (w.owner === 1 && w.state === 'drilling') drillDay(g, w, r);
   const cashIn = Object.values(g.month.in).reduce((a, b) => a + b, 0); hide(g, 'flow', flowDay(g, true)); minesDay(g);
   g.earned.push(Object.values(g.month.in).reduce((a, b) => a + b, 0) - cashIn); if (g.earned.length > 90) g.earned.shift();
   for (const s of g.lesson ? CALM : SYSTEMS) s.day?.(g, r);
   for (const k in g.flow?.sold) g.total[k] = (g.total[k] || 0) + g.flow.sold[k];
-  const held = g.owner.filter(o => o === 1).length; if (held) pay(g, held * cost(g, LEASE.rent), 'Land');
+  const held = g.owner.filter(o => o === 1).length; if (held) pay(g, held * cost(g, LEASE.rent), 'Land rent');
   if (g.debt > 0) pay(g, g.debt * .09 / 365, 'Interest'); let km = 0; for (const p of g.pipes) km += p.km; if (km) pay(g, km * cost(g, 6), 'Running costs');
   g.low = g.cash < 0 ? g.low + 1 : 0;
   if (g.low === 1) tell(g, 'bad', 'You are overdrawn', `Get back above zero within ${rules(g).days} days, by borrowing or selling, or the bank closes the company.`);

@@ -34,12 +34,12 @@ const home = g => { const own = [...g.nodes.filter(n => n.key === 'office').map(
 const free = (g, i) => g.world.height[i] > 3 && g.owner[blockOf(i)] < 2 && !busy(g, i) && (g.owner[blockOf(i)] === 1 || !whyNotLease(g, blockOf(i)));
 // A fresh piece of ground for a scan: near an office, not looked at yet, on the best hints so far.
 function fresh(g, key) {
-  const S = SURVEYS[key], H = home(g), span = S.area === 'line' ? 40 : S.area * BLOCK / 2, old = g.surveys.filter(s => s.key === key); let best = null;
+  const S = SURVEYS[key], H = home(g), span = S.area === 'line' ? 16 : S.area * BLOCK / 2, old = g.surveys.filter(s => s.key === key); let best = null;
   for (let y = 6; y < N; y += 7) for (let x = 6; x < N; x += 7) {
     const i = y * N + x, d = away(g, i, H); if (d > 90 || g.world.height[i] < 3) continue;
-    for (const dir of S.area === 'line' ? ['x', 'y'] : ['x']) {
-      let sum = 0, n = 0; for (let a = -span; a <= span; a += 8) for (const b of S.area === 'line' ? [0] : [-span * .6, 0, span * .6]) { const u = x + (dir === 'x' ? a : b) | 0, v = y + (dir === 'x' ? b : a) | 0; n++; if (u < 0 || v < 0 || u >= N || v >= N) continue; const j = v * N + u; if (g.world.height[j] < 0 || g.owner[blockOf(j)] > 1) continue; if (S.trust > .1 ? sight(g, j).trust >= S.trust * .5 : old.some(s => covers(s, j))) continue; sum += S.trust > .1 ? .05 + Math.max(...prospect(g, j).filter(o => !o.tight).map(o => o.chance)) : .1; }
-      const score = sum / n - d * .0006; if (sum > 0 && (!best || score > best.score) && !old.some(s => covers(s, i) && (key !== 's2d' || s.dir === dir))) best = { i, dir, score };
+    { const dir = 'x';
+      let sum = 0, n = 0; for (let a = -span; a <= span; a += 8) for (const b of [-span * .6, 0, span * .6]) { const u = x + (dir === 'x' ? a : b) | 0, v = y + (dir === 'x' ? b : a) | 0; n++; if (u < 0 || v < 0 || u >= N || v >= N) continue; const j = v * N + u; if (g.world.height[j] < 0 || g.owner[blockOf(j)] > 1) continue; if (S.trust > .1 ? sight(g, j).trust >= S.trust * .5 : old.some(s => covers(s, j))) continue; sum += S.trust > .1 ? .05 + Math.max(...prospect(g, j).filter(o => !o.tight).map(o => o.chance)) : .1; }
+      const score = sum / n - d * .0006; if (sum > 0 && (!best || score > best.score) && !old.some(s => (key === 's2d' ? dist(s.i, i) < 9 : covers(s, i)))) best = { i, dir, score };
     }
   }
   return best;

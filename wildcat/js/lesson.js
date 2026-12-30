@@ -19,7 +19,7 @@ const join = (a, b, first, last, what) => ({ say: ui => ui.tool !== 'pipe' ? `${
 const fast = '[data-speed="14"]';
 export const STEPS = [
   { say: 'Welcome. An old company found oil near here, at the yellow label, and never drilled it properly. Let us check, drill, and sell the oil. Tap Scan.', at: L => L.well, el: () => '[data-tool=scan]', done: (g, ui) => ui.tool === 'scan' },
-  { say: 'A 2D seismic line shakes the ground and listens for echoes. It shows a slice of the rock. Tap the yellow label on the map to put it there.', at: L => L.well, done: (g, ui) => ui.tool === 'scan' && ui.at === g.lesson.well, enter: (g, ui) => { ui.scan = 's2d'; ui.at = null; } },
+  { say: '2D seismic shakes the ground along a grid of lines and listens for echoes. It shows slices of the rock. Tap the yellow label on the map to put it there.', at: L => L.well, done: (g, ui) => ui.tool === 'scan' && ui.at === g.lesson.well, enter: (g, ui) => { ui.scan = 's2d'; ui.at = null; } },
   { say: 'Good. Press the red button to send the crew.', at: L => L.well, el: () => '[data-do=survey]', done: g => g.surveys.length > 0 },
   { say: 'The crew needs two weeks. Tap 14x to make time run faster.', wait: true, el: () => fast, done: g => g.surveys.some(s => s.ends <= g.day) },
   { say: 'The scan is in. The picture shows layers of rock bent into a dome. Oil floats up and gets caught under a dome like this. The card gives your odds. Lease the land so you may drill.', at: L => L.well, el: () => '[data-do=lease]', done: g => g.owner[blockOf(g.lesson.well)] === 1, enter: (g, ui) => { ui.tool = 'spot'; ui.sel = null; ui.at = g.lesson.well; } },

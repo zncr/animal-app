@@ -2,21 +2,25 @@
 // This file keeps the scene in step with the game, answers the page, and holds the models of buildings. The rest is in view/:
 //   kit.js      scale, shared colours and clocks, and the simple shapes models are made of
 //   land.js     ground and water          ways.js     roads, streams, fields, worn earth, and routes along them
-//   plants.js   trees and grass           sky.js      sky, haze, sun, time of day
+//   plants.js   trees and grass           sky.js      sky, sun, moon, time of day
+//   air.js      haze, shadows of clouds, dark under trees and round buildings, tone of the whole picture
 //   town.js     cities and buyers         fleet.js    melts models into single shapes and draws them all
 //   pipes.js    pipelines                 traffic.js  trucks, cars, ships, gulls
 //   effects.js  smoke, fire, weather      under.js    everything below ground
+//   bloom.js    halos round lamps at night
 import * as THREE from '../vendor/three.module.min.js';
 import { MapControls } from '../vendor/MapControls.js';
 import { N, RIVALS, BUILDINGS } from './data.js';
 import { X, Y, at, inside, RES } from './geology.js';
-import { done, covers } from './survey.js';
+import { lines, done, covers } from './survey.js';
 import { hash, noise, clamp } from './rng.js';
 import { down, U, up, calm, grainTile, relief, mat, box, can, rod, set, pad, slab, ball, lamp, roof, lying, turn, part, pipe, valve, ladder, fence, round, stairs, spiral, lattice, vessel, column, METAL, STONE, WOOD, TILE, STRIPE, GRASS, BRICK, SHEET, CLEAN } from './view/kit.js';
 import { makeLand } from './view/land.js';
 import { makeWays } from './view/ways.js';
 import { makePlants } from './view/plants.js';
 import { makeSky } from './view/sky.js';
+import { makeAir, ground as asGround, shadeSites, shadeLamps } from './view/air.js';
+import { makeBloom } from './view/bloom.js';
 import { makeFleet, melt, scrap, JACK } from './view/fleet.js';
 import { makePipes } from './view/pipes.js';
 import { makeTraffic, MOVERS, ride, period } from './view/traffic.js';
@@ -162,11 +166,11 @@ const model = key => MODELS[key] || (/flood/.test(key) ? MODELS.inject : MODELS.
 
 export function createView(canvas, labels, onPick) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }), small = matchMedia('(pointer: coarse)').matches, sharp = () => Math.min(small ? 1.75 : 2, devicePixelRatio || 1);
-  gl.setPixelRatio(sharp()); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.shadowMap.autoUpdate = false; gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.04;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(42, 1, .5, 1000), ctl = new MapControls(cam, canvas);
-  ctl.enableDamping = true; ctl.dampingFactor = .12; ctl.minDistance = 7; ctl.maxDistance = 330; ctl.maxPolarAngle = 1.5; ctl.zoomToCursor = true;
+  gl.setPixelRatio(sharp()); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.shadowMap.autoUpdate = false; gl.toneMapping = THREE.CustomToneMapping; gl.toneMappingExposure = .68;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, .5, 1000), ctl = new MapControls(cam, canvas);
+  ctl.enableDamping = true; ctl.dampingFactor = .09; ctl.minDistance = 7; ctl.maxDistance = 330; ctl.maxPolarAngle = 1.48; ctl.zoomToCursor = true;
   const hemi = new THREE.HemisphereLight('#dfeefa', '#7d6a50', 1.5), sun = new THREE.DirectionalLight('#fff0d4', 2.7), still = calm();
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.near = 1; sun.shadow.camera.far = 420; sun.shadow.bias = -.0012; sun.shadow.normalBias = .05; scene.add(hemi, sun, sun.target); U.grain.value = grainTile();
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.near = 1; sun.shadow.camera.far = 420; sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; scene.add(hemi, sun, sun.target); makeAir(U.grain.value = grainTile());
   const stuff = new THREE.Group(), below = new THREE.Group(), ghost = new THREE.Group(), sky = makeSky(scene, sun, hemi), effects = makeEffects(scene), fleet = makeFleet(stuff), pipes = makePipes(stuff), traffic = makeTraffic(scene, fleet, effects); scene.add(stuff, below, ghost); below.visible = false;
   // One picture for the whole time the page is open, never put into the page itself: leases, scan results and the chosen spot are painted on it and laid over the land.
   const paint = document.createElement('canvas'); paint.width = paint.height = 2048; const drape = new THREE.CanvasTexture(paint); drape.flipY = false; drape.premultiplyAlpha = true; drape.anisotropy = 4;
@@ -176,14 +180,18 @@ export function createView(canvas, labels, onPick) {
   // ---- A new game ----
   function setGame(game) {
     for (const m of made.values()) remove(m); made.clear(); fleet.forget(); effects.clear(); pipes.reset(); ghost.clear(); ghosted = ''; seen.clear(); moving = []; deepTags = []; if (land) { scene.remove(land.group); land.dispose(); plants.dispose(); ways.dispose(); below.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); below.clear(); }
-    g = game; const w = g.world; rel = relief(w); ways = makeWays(w); land = makeLand(w, rel, ways, drape); land.ranges(low); plants = makePlants(stuff, w, rel, ways, w.seed ?? g.seed); plants.quality(low); under3 = makeUnder(g, below); traffic.setGame(g, ways, rel); scene.add(land.group); land.under(xray); plants.show(!xray);
-    const mid = at(N / 2, N / 2); ctl.target.set(N / 2, ground(mid), N / 2); cam.position.set(N / 2 + 30, 62, N / 2 + 92); ctl.update(); dirty = true; lit = ''; sky.snap();
+    g = game; const w = g.world; rel = relief(w); ways = makeWays(w); land = makeLand(w, rel, ways, drape); land.ranges(low); asGround(land.group); plants = makePlants(stuff, w, rel, ways, w.seed ?? g.seed, gl); plants.quality(low); under3 = makeUnder(g, below); traffic.setGame(g, ways, rel); scene.add(land.group); land.under(xray); plants.show(!xray);
+    const mid = at(N / 2, N / 2); ctl.target.set(N / 2, ground(mid), N / 2); cam.position.set(N / 2 + 30, 62, N / 2 + 92); ctl.update(); dirty = arrive = true; flight = null; lit = ''; sky.snap();
   }
-  function quality(v) { low = v; gl.setPixelRatio(low ? 1 : sharp()); sun.castShadow = !low; W = 0; land?.ranges(low); plants?.quality(low); sky.set(cycle && !low && !still); lit = ''; dirty = true; }
-  // The sun follows the view, so that shadows stay sharp near you and cost nothing far away.
+  function quality(v) { low = v; gl.setPixelRatio(low ? 1 : sharp()); sun.castShadow = !low; W = 0; land?.ranges(low); if (land) asGround(land.group); plants?.quality(low); sky.set(cycle && !low && !still); lit = ''; dirty = true; }
+  // The sun follows the view, so that shadows stay sharp near you and cost nothing far away. It moves by whole dots of
+  // its picture, so that the edges of shadows do not crawl when you do.
+  const aside = new THREE.Vector3(), upward = new THREE.Vector3(), mid = new THREE.Vector3();
   function light(t) {
-    const size = clamp(cam.position.distanceTo(ctl.target) * .75, 14, 90), x = Math.round(ctl.target.x / 6) * 6, z = Math.round(ctl.target.z / 6) * 6, d = U.sun.value, key = `${x},${z},${Math.round(Math.log(size) * 4)}`, aim = `${Math.round(d.x * 90)},${Math.round(d.z * 90)}`; if (key === lit && (aim === light.aim || t - litAt < 1.5)) return; lit = key; light.aim = aim; litAt = t;
-    sun.target.position.set(x, 0, z); sun.position.set(x, 0, z).addScaledVector(d, 175); const c = sun.shadow.camera; c.left = c.bottom = -size; c.right = c.top = size; c.updateProjectionMatrix(); dirty = true;
+    const dist = cam.position.distanceTo(ctl.target), size = 2 ** (Math.round(Math.log2(clamp(dist * .86, 13, 105)) * 3) / 3), d = U.sun.value, dot = size / 1024, aim = `${Math.round(d.x * 90)},${Math.round(d.z * 90)}`; mid.copy(ctl.target).sub(cam.position).setY(0).setLength(size * .3).add(ctl.target); mid.x = Math.round(mid.x / 5) * 5; mid.z = Math.round(mid.z / 5) * 5; mid.y = 0;
+    const key = `${mid.x},${mid.z},${size}`; if (key === lit && (aim === light.aim || t - litAt < 1.5)) return; lit = key; light.aim = aim; litAt = t;
+    aside.set(0, 1, 0).cross(d).normalize(); upward.copy(d).cross(aside); const a = mid.dot(aside), b = mid.dot(upward); mid.addScaledVector(aside, Math.round(a / dot) * dot - a).addScaledVector(upward, Math.round(b / dot) * dot - b);
+    sun.target.position.copy(mid); sun.position.copy(mid).addScaledVector(d, 190); sun.shadow.radius = clamp(.045 / dot, 1.1, 3.2); const c = sun.shadow.camera; c.left = c.bottom = -size; c.right = c.top = size; c.updateProjectionMatrix(); dirty = true;
   }
 
   // ---- Keeps the scene in step with the game. Only what changed is rebuilt. ----
@@ -214,18 +222,19 @@ export function createView(canvas, labels, onPick) {
     for (const p of g.pipes) { const f = g.flow?.pipes[p.id]; if (f && f.stop >= 0 && f.cap === 0) spot('stop', p.path[f.stop], { make: EXTRA.stop, y: deck(p.path[f.stop]) + 1.3 }); if (!seen.has('p' + p.id)) { seen.add('p' + p.id); for (const i of p.path) ways.clear(X(i), Y(i), .3); laid = true; } }
     for (const k of [...ways.sites.keys()]) if (k[0] === 'n' && !g.nodes.some(n => 'n' + n.id === k)) { ways.fill(k, 1.33); seen.delete(k); }
     if (laid) { plants.prune(); dirty = true; } if (fleet.show(list)) dirty = true; if (pipes.sync(g, rel.top)) dirty = true; for (const k of smoking) if (!puffing.has(k)) effects.puffs(k, null); smoking = puffing; traffic.sync(g);
+    shadeSites([...list.filter(o => !o.legs && o.key !== 'stop').map(o => { const q = fleet.shape(o.key, o.make).geo; if (!q.boundingBox) q.computeBoundingBox(); return [o.x, o.z, clamp((q.boundingBox.max.x - q.boundingBox.min.x) / 2, .3, 1.6)]; }), ...g.world.buyers.map(b => b.key === 'city' ? [X(b.i), Y(b.i), ways.size(b) * .62, .4] : [X(b.i), Y(b.i), 1])]);
     land.era(g.year);
     g.world.buyers.forEach((b, k) => { const m = keep(`town${k}-${placeKey(b, ways, g)}`, stuff, () => { const m = whole(b.key === 'city' ? city(b, rel, ways, g) : (PLACES[b.key] || PLACES.rail)(g.year)); m.position.set(X(b.i), deck(b.i), Y(b.i)); return m; }); smoke('town' + k, m.userData.puffs, m.position); });
     // One cut-open picture for each field, round the well with the most rock to show, and more for wells too far off to be in it
     const proved = {}; for (const w of g.wells) if (w.owner === 1 && w.state !== 'drilling') for (const f of w.found) if (f.pay > 0 && f.trap != null && f.fluid !== 'tight') (proved[f.trap] ||= []).push({ w, f });
     if (mode !== 'rock') for (const l of Object.values(proved)) { const shown = [], open = g.wells.filter(w => w.comp?.trap === l[0].f.trap && w.owner === 1); for (const o of l.sort((a, b) => b.f.pay - a.f.pay || a.w.id - b.w.id)) { if (shown.some(w => Math.hypot(X(w.i) - X(o.w.i), Y(w.i) - Y(o.w.i)) < 12)) continue; shown.push(o.w); const t = g.world.traps[o.f.trap]; keep(`f${o.w.id}-${o.f.k}-${mode}-${Math.round(taken(g, t) * 120)}-${open.filter(w => w.state === 'flowing' && w.open).map(w => w.id)}`, below, () => under3.field({ ...o, all: open, mode })); } }
     else for (const w of g.wells) if (w.owner === 1 && w.depth > 5) keep(`r${w.id}-${w.reached}-${g.surveys.filter(s => s.ends <= g.day).length}`, below, () => under3.wall(w.i));
-    if (mode !== 'rock') for (const s of done(g, 's2d')) keep('s' + s.id, below, () => under3.curtain(s)); for (const s of done(g, 's3d')) for (const k of RES) keep(`h${s.id}-${k}`, below, () => under3.horizon(s, k));
+    if (mode !== 'rock') for (const s of lines(g)) keep('s' + s.id, below, () => under3.curtain(s)); for (const s of done(g, 's3d')) for (const k of RES) keep(`h${s.id}-${k}`, below, () => under3.horizon(s, k));
     for (const s of done(g, 'walk')) for (const e of g.world.seeps) if (covers(s, e.i)) keep('seep' + e.i, stuff, () => seep(e.i));
     for (const s of g.surveys) if (s.ends > g.day) { const kind = { s2d: 'vibro', s3d: 'vibro', mag: 'plane', rad: 'plane', core: 'coring' }[s.key] || (g.year < 1925 ? 'wagon' : 'jeep'), fly = kind === 'plane', m = keep('v' + s.id, stuff, () => { const o = new THREE.Group(), geo = fleet.shape(kind, MOVERS[kind]).geo; for (let k = 0; k < (kind === 'vibro' ? 3 : 1); k++) { const c = new THREE.Mesh(geo, fleet.skin); c.userData.shared = true; c.scale.setScalar(1.5); o.add(c); } if (kind === 'coring') o.position.set(X(s.i), deck(s.i), Y(s.i)); return o; });
       if (kind !== 'coring') moving.push(t => m.children.forEach((c, k) => { const v = fly ? .32 : .16, a = (still ? 0 : t * v) + s.id - k * .16, R = fly ? 13 : 7, x = clamp(X(s.i) + Math.cos(a) * R, 1, N - 2), y = clamp(Y(s.i) + Math.sin(a) * R, 1, N - 2); c.position.set(x, rel.top(x, y) + (fly ? 5 : .02), y); c.rotation.set(fly ? .35 : 0, -a - Math.PI / 2, 0, 'YXZ'); })); }
     for (const [k, m] of made) if (!m.userData.live) { remove(m); made.delete(k); dirty = true; }
-    tagsNow();
+    shadeLamps([...g.world.buyers.map(b => [X(b.i), Y(b.i), b.key === 'city' ? ways.size(b) * 1.5 : 2.6, b.key === 'city' ? .85 : .6]), ...list.filter(o => !o.legs && !['cap', 'stop', 'wind', 'solar', 'works'].includes(o.key)).map(o => [o.x, o.z, 1.9, .4]), ...effects.flames()]); tagsNow();
   }
   // Oil that has found its own way up: a black pool that lies on the ground.
   function seep(i) { const p = [0, 0, 0], ix = [], x0 = X(i), y0 = Y(i); for (let r = 1; r <= 3; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * 6.2832, d = r / 3 * (.62 + noise(k / 2.7, i, 8) * .3); p.push(Math.cos(a) * d, 0, Math.sin(a) * d); const n = (k + 1) % 16, q = 1 + (r - 1) * 16; if (r === 1) ix.push(0, 1 + n, 1 + k); else ix.push(q - 16 + k, q - 16 + n, q + k, q - 16 + n, q + n, q + k); } for (let k = 0; k < p.length; k += 3) p[k + 1] = up(h(x0 + p[k], y0 + p[k + 2])) + .12 - .1 * Math.hypot(p[k], p[k + 2]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat('#120d0a', { roughness: .12, metalness: .5 })); m.position.set(x0, 0, y0); m.receiveShadow = true; return m; }
@@ -242,12 +251,18 @@ export function createView(canvas, labels, onPick) {
   function showing(v) { mode = v; if (g) sync(); }
   function under(v) {
     xray = v; const on = v > 0; if (still || !U.now.value) U.xray.value = v; below.visible = on; land.under(on ? v : U.xray.value > .01 ? U.xray.value : 0); plants.show(!on); dirty = true; if (!on) deepTags = []; else marksNow(); tagsNow();
-    if (on && cam.position.y > 30) ctl.target.y = -8; else if (!on && ctl.target.y < 0) ctl.target.y = 0;
+    if (flight) { ctl.target.copy(flight.b); cam.position.copy(flight.d); flight = null; } if (on && cam.position.y > 30) ctl.target.y = -8; else if (!on && ctl.target.y < 0) ctl.target.y = 0;
   }
   const marksNow = () => { const m = under3.marks(ctl.target, cam); if (m) { deepTags = m; tagsNow(); } };
+  // The camera glides to where it is sent. A touch, a wheel or less motion ends that.
+  let flight = null, arrive = false; ctl.addEventListener('start', () => { flight = null; });
+  function go(to, pos) { if (still || arrive || to.distanceTo(ctl.target) > 80) { ctl.target.copy(to); cam.position.copy(pos); flight = null; } else flight = { a: ctl.target.clone(), b: to, c: cam.position.clone(), d: pos, t: 0 }; arrive = false; }
+  function fly(t) { if (!flight) return; const o = flight; o.t ||= t; const k = clamp((t - o.t) / 650, 0, 1), e = k * k * (3 - 2 * k); ctl.target.lerpVectors(o.a, o.b, e); cam.position.lerpVectors(o.c, o.d, e); if (k === 1) flight = null; }
+  // Keeps the camera out of the hills, and turning round the ground rather than a point deep inside it or high above.
+  function clearHills(dt) { if (xray || flight) return; const e = (Math.max(0, up(h(ctl.target.x, ctl.target.z))) - ctl.target.y) * (1 - Math.exp(-dt * 4)); if (Math.abs(e) > 1e-4) { ctl.target.y += e; cam.position.y += e; } const p = cam.position; let top = 0; for (const [x, z] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) top = Math.max(top, up(h(p.x + x, p.z + z))); if (p.y < top + .9) p.y = top + .9; }
   // Down to the rock that holds the oil, looking into the cut. The rest of the view follows from there.
-  const dive = (_, w) => { const f = w.found.filter(f => f.pay > 0).sort((a, b) => b.pay - a.pay)[0]; if (!f) return; const y = -down(g.world.tops[f.k][w.i]); ctl.target.set(X(w.i), y, Y(w.i)); cam.position.set(X(w.i) + 6.5, y + 4.6, Y(w.i) + 9); };
-  const look = (i, near = 26) => { const d = cam.position.clone().sub(ctl.target).setLength(near), t = new THREE.Vector3(X(i), ground(i), Y(i)); d.y = Math.max(d.y, near * .55); d.setLength(near); ctl.target.copy(t); cam.position.copy(t).add(d); };
+  const dive = (_, w) => { const f = w.found.filter(f => f.pay > 0).sort((a, b) => b.pay - a.pay)[0]; if (!f) return; const y = -down(g.world.tops[f.k][w.i]); go(new THREE.Vector3(X(w.i), y, Y(w.i)), new THREE.Vector3(X(w.i) + 6.5, y + 4.6, Y(w.i) + 9)); };
+  const look = (i, near = 26) => { const d = cam.position.clone().sub(ctl.target).setLength(near), t = new THREE.Vector3(X(i), ground(i), Y(i)); d.y = Math.max(d.y, near * .52); d.setLength(near); go(t, d.add(t)); };
   // Starts something that lasts for some seconds. i: the cell where it happens, which weather and tremors do not need.
   // kind: blowout, fire, spill, storm, snow, dust or tremor. No seconds, or 0, ends what is going on of that kind.
   function effect(kind, i, seconds = 0) { if (!(seconds > 0)) return effects.stop(kind); const y = i == null ? 0 : deck(i) + (g.world.height[i] < 0 && g.wells.some(w => w.i === i) ? 1.06 : 0); effects.start(kind, i == null ? 0 : X(i), y, i == null ? 0 : Y(i), seconds); }
@@ -269,16 +284,16 @@ export function createView(canvas, labels, onPick) {
     const b = canvas.getBoundingClientRect(), d = new THREE.Vector3((cx - b.left) / b.width * 2 - 1, 1 - (cy - b.top) / b.height * 2, .5).unproject(cam).sub(cam.position).normalize(), p = cam.position.clone();
     for (let k = 0; k < 4000; k++) { p.addScaledVector(d, .12); const x = Math.round(p.x), y = Math.round(p.z); if (inside(x, y) && p.y <= Math.max(0, up(h(p.x, p.z)))) return at(x, y); if (p.y < -40) return null; } return null;
   }
-  const wild = new THREE.Vector3(); let W = 0, H = 0, inset = [0, 0], goal = [0, 0], last = 0; function frame(t) {
+  const wild = new THREE.Vector3(); let W = 0, H = 0, inset = [0, 0], goal = [0, 0], last = 0, grown = 0, bloom = null; function frame(t) {
     const w = canvas.clientWidth, hgt = canvas.clientHeight; if (w !== W || hgt !== H) { W = w; H = hgt; gl.setSize(w, hgt, false); cam.aspect = w / Math.max(1, hgt); cam.updateProjectionMatrix(); }
     if (!g || !w) return; const dt = clamp((t - last) / 1000, 0, .1); last = t; U.now.value = t / 1000; if (!still) U.time.value = t / 1000;
-    inset = inset.map((v, k) => v + (goal[k] - v) * .2); cam.setViewOffset(w, hgt, inset[0] / 2, inset[1] / 2, w, hgt); ctl.target.x = clamp(ctl.target.x, 0, N); ctl.target.z = clamp(ctl.target.z, 0, N); ctl.update(); const dist = cam.position.distanceTo(ctl.target);
+    inset = inset.map((v, k) => v + (goal[k] - v) * .2); cam.setViewOffset(w, hgt, inset[0] / 2, inset[1] / 2, w, hgt); ctl.target.x = clamp(ctl.target.x, 0, N); ctl.target.z = clamp(ctl.target.z, 0, N); fly(t); clearHills(dt); ctl.update(); const dist = cam.position.distanceTo(ctl.target);
     // The land fades to glass and back rather than snapping
     if (U.xray.value !== xray) { const d = xray - U.xray.value; U.xray.value = Math.abs(d) < .02 ? xray : U.xray.value + d * Math.min(1, dt * 7); land.under(U.xray.value); if (U.xray.value === xray) dirty = true; } if (xray) marksNow();
     const e = effects.tick(cam, ctl.target, dist, low, still); if (e.weather === 'storm' && !still && hash(t / 90 | 0, 1, 4) > .985) sky.strike(); U.white.value = clamp(U.white.value + (e.weather === 'snow' ? dt * .12 : -dt * .05), 0, 1);
-    sky.update(dt, g.world, ctl.target, dist, e.weather, low); light(t / 1000); if (plants.look(cam, ctl.target, thinned) && dist < 60) dirty = true; thinned = false; fleet.move(t / 1000); pipes.move(dt, still); traffic.frame(t / 1000, dt, cam, ctl.target, low, still); for (const f of moving) f(t / 1000);
+    sky.update(dt, g.world, ctl.target, dist, e.weather, low); light(t / 1000); if (plants.look(cam, ctl.target)) thinned = true; if (thinned && t - grown > 300) { grown = t; thinned = false; dirty = true; } fleet.move(t / 1000); pipes.move(dt, still); traffic.frame(t / 1000, dt, cam, ctl.target, low, still); for (const f of moving) f(t / 1000);
     if (dirty && !low) gl.shadowMap.needsUpdate = true; dirty = false; if (e.shake) { wild.copy(cam.position); const a = e.shake * dist * .006; cam.position.x += Math.sin(t * .061) * a; cam.position.y += Math.sin(t * .083 + 1) * a; cam.position.z += Math.sin(t * .071 + 2) * a; }
-    gl.render(scene, cam); moveTags(w, hgt); if (e.shake) cam.position.copy(wild);
+    gl.render(scene, cam); const glow = low ? 0 : clamp(U.night.value * 2 - 1, 0, 1) * (1 - U.xray.value); if (glow > .02) (bloom ||= makeBloom(gl))(glow); moveTags(w, hgt); if (e.shake) cam.position.copy(wild);
   }
   // How much of the screen the panel covers, right and bottom, so the view can centre on what is left.
   const cover = (r, b) => { goal = [r, b]; };

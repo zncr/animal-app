@@ -7,12 +7,21 @@ import { skill, quirk } from './people.js';
 import { curve } from './money.js';
 
 // The first and last cell of a seismic line, counted along its own direction.
-export const lineSpan = s => { const c = s.dir === 'x' ? X(s.i) : Y(s.i), a = clamp(c - LINE / 2, 0, N - LINE); return [a, a + LINE - 1]; };
+export const lineSpan = s => { const c = s.dir === 'x' ? X(s.i) : Y(s.i); if (s.half) return [Math.max(0, c - s.half), Math.min(N - 1, c + s.half)]; const a = clamp(c - LINE / 2, 0, N - LINE); return [a, a + LINE - 1]; };
+// A crew shoots a grid: three lines each way over a square of four kilometres. Saves from before that hold single long lines.
+export const HALF = 16; const GAPS = [-11, 0, 11], grids = new WeakMap();
+export function linesOf(s) {
+  if (!s.grid) return [s]; let L = grids.get(s); if (L) return L; L = []; const x = X(s.i), y = Y(s.i);
+  for (const o of GAPS) { if (y + o >= 0 && y + o < N) L.push({ id: `${s.id}x${o}`, key: 's2d', dir: 'x', half: HALF, i: at(x, y + o), ends: s.ends }); if (x + o >= 0 && x + o < N) L.push({ id: `${s.id}y${o}`, key: 's2d', dir: 'y', half: HALF, i: at(x + o, y), ends: s.ends }); }
+  grids.set(s, L); return L;
+}
+export const lines = g => done(g, 's2d').flatMap(linesOf);
 const onLine = (s, i) => { const [a, b] = lineSpan(s), c = s.dir === 'x' ? X(i) : Y(i); return c >= a && c <= b; };
 // The cells a scan covers, given where it was centred.
 export function covers(s, i) {
   const a = SURVEYS[s.key].area;
   if (a === 'point') return i === s.i;
+  if (a === 'line' && s.grid) return Math.abs(X(i) - X(s.i)) <= HALF && Math.abs(Y(i) - Y(s.i)) <= HALF;
   if (a === 'line') return (s.dir === 'x' ? Y(i) === Y(s.i) : X(i) === X(s.i)) && onLine(s, i);
   const nb = N / BLOCK, lo = v => clamp(((v / BLOCK) | 0) - ((a - 1) >> 1), 0, nb - a) * BLOCK, x0 = lo(X(s.i)), y0 = lo(Y(s.i));
   return X(i) >= x0 && X(i) < x0 + a * BLOCK && Y(i) >= y0 && Y(i) < y0 + a * BLOCK;
@@ -52,7 +61,7 @@ export function sight(g, i) {
   const take = (t, s, k) => { if (t > trust) { trust = t; by = k; } sigma = Math.min(sigma, s); };
   if (seen(g, 'walk', i)) take(SURVEYS.walk.trust, 80, 'walk');
   if (seen(g, 'grav', i)) take(SURVEYS.grav.trust, 70, 'grav');
-  for (const s of done(g, 's2d')) { const d = Math.abs(s.dir === 'x' ? Y(i) - Y(s.i) : X(i) - X(s.i)); if (d <= 4 && onLine(s, i)) take(SURVEYS.s2d.trust * (1 - d * .17), SURVEYS.s2d.sigma + d * 14, 's2d'); }
+  for (const s of lines(g)) { const d = Math.abs(s.dir === 'x' ? Y(i) - Y(s.i) : X(i) - X(s.i)); if (d <= 5 && onLine(s, i)) take(SURVEYS.s2d.trust * (1 - d * .17), SURVEYS.s2d.sigma + d * 14, 's2d'); }
   if (seen(g, 's3d', i)) take(SURVEYS.s3d.trust, SURVEYS.s3d.sigma, 's3d');
   return { trust, sigma, by };
 }
@@ -65,7 +74,7 @@ export function bright(w, k, i) {
 }
 
 // Whether anyone could tell where the faults run here: 3D or a seismic line close by, or a tremor that gave one away.
-export const knowsFault = (g, i) => seen(g, 's3d', i) || done(g, 's2d').some(s => Math.abs(s.dir === 'x' ? Y(i) - Y(s.i) : X(i) - X(s.i)) <= 4 && onLine(s, i)) || !!g.waste?.felt?.some(j => Math.hypot(X(i) - X(j), Y(i) - Y(j)) < 14);
+export const knowsFault = (g, i) => seen(g, 's3d', i) || lines(g).some(s => Math.abs(s.dir === 'x' ? Y(i) - Y(s.i) : X(i) - X(s.i)) <= 4 && onLine(s, i)) || !!g.waste?.felt?.some(j => Math.hypot(X(i) - X(j), Y(i) - Y(j)) < 14);
 
 // The geologist's odds for each target under a cell, from what has been seen so far and nothing else.
 // How often each reading turned out to hide oil or gas, counted over many worlds: [metres of closure read from the scan, chance].

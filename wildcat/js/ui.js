@@ -4,7 +4,7 @@ import { taxRate, taxSoFar } from './dues.js';
 import * as G from './game.js';
 import { N, BLOCK, NB, ERAS, REGIONS, SURVEYS, RIGS, MUD, CASING, TROUBLE, COMPLETE, BUILDINGS, PIPES, GOODS, FLUIDS, RIVALS, LAYERS, ORES } from './data.js';
 import { X, Y, blockOf, blockName, slopeAt, column, heat } from './geology.js';
-import { covers, lineSpan, done, field, prospect, proved } from './survey.js';
+import { covers, lineSpan, lines, done, field, prospect, proved } from './survey.js';
 import { guess, canDrill, completeCost, maxStages, fmt } from './drill.js';
 import { potential, end, endName, gives } from './flow.js';
 import { cost, credit, can, arrives } from './money.js';
@@ -64,7 +64,7 @@ const P = {
   scan() {
     const S = SURVEYS[ui.scan], ready = [...new Set(g.surveys.filter(s => s.ends <= g.day).map(s => s.key))].filter(k => !['walk', 'core', 's2d', 's3d'].includes(k));
     const tip = ui.at == null ? (can(g, 's2d', SURVEYS.s2d) ? 's2d' : 'walk') : nextScan(g, ui.at);
-    return `<h2>Scan the ground</h2>${ui.at == null ? '<p class="note">Choose a scan, then tap where to do it. Scans turn a blind guess into odds.</p>' : `<div class="verdict fair"><b>${S.name} at ${blockName(blockOf(ui.at))}</b><p>${S.how}</p>${S.area === 'line' ? `<div class="choice"><button data-do="dir" data-v="x" ${press(ui.dir === 'x')}>West to east</button><button data-do="dir" data-v="y" ${press(ui.dir === 'y')}>North to south</button></div>` : ''}<div class="row"><button class="main" data-do="survey">Start for ${big(G.surveyCost(g, ui.scan, ui.at))}, ${S.days} days</button></div></div>`}
+    return `<h2>Scan the ground</h2>${ui.at == null ? '<p class="note">Choose a scan, then tap where to do it. Scans turn a blind guess into odds.</p>' : `<div class="verdict fair"><b>${S.name} at ${blockName(blockOf(ui.at))}</b><p>${S.how}</p><div class="row"><button class="main" data-do="survey">Start for ${big(G.surveyCost(g, ui.scan, ui.at))}, ${S.days} days</button></div></div>`}
     ${spotList(g)}${scanCards(g, ui.scan, tip)}<h3>Colour the map</h3><div class="choice"><button data-do="layer" data-v="ease" ${press(ui.layer === 'ease')}>Easy or hard ground</button>${ready.map(k => `<button data-do="layer" data-v="${k}" ${press(ui.layer === k)}>${SURVEYS[k].name}</button>`).join('')}</div>${mapKey(g, ui.layer)}`;
   },
   build() {
@@ -169,9 +169,9 @@ function paintMap() {
   view.repaint((x, s) => {
     const k = ui.layer; if (k === 'ease') { for (let i = 0; i < N * N; i++) { const [r, q, b] = easeColour(ease(g, i).score); x.fillStyle = `rgba(${r},${q},${b},.78)`; x.fillRect(X(i) * s, Y(i) * s, s + .5, s + .5); } } else if (k) { const f = field(g.world, k), L = done(g, k); for (let i = 0; i < N * N; i++) if (L.some(o => covers(o, i))) { x.fillStyle = `rgba(${shade(k, f[i]).map(Math.round)},.82)`; x.fillRect(X(i) * s, Y(i) * s, s + .5, s + .5); } }
     const colour = o => o === 1 ? '#ffffff' : RIVALS[o - 2].colour; g.owner.forEach((o, b) => { if (!o) return; const u = (b % NB) * BLOCK * s, v = ((b / NB) | 0) * BLOCK * s, w = BLOCK * s; x.globalAlpha = o === 1 ? .2 : .26; x.fillStyle = colour(o); x.fillRect(u, v, w, w); x.globalAlpha = 1; x.strokeStyle = colour(o); x.lineWidth = o === 1 ? 5 : 3.5; x.strokeRect(u + 3, v + 3, w - 6, w - 6); });
-    for (const o of done(g, 's2d')) { x.strokeStyle = '#13262b'; x.lineWidth = 2.5; x.setLineDash([9, 6]); x.beginPath(); const [a, z] = lineSpan(o); if (o.dir === 'x') { x.moveTo(a * s, (Y(o.i) + .5) * s); x.lineTo((z + 1) * s, (Y(o.i) + .5) * s); } else { x.moveTo((X(o.i) + .5) * s, a * s); x.lineTo((X(o.i) + .5) * s, (z + 1) * s); } x.stroke(); x.setLineDash([]); }
+    for (const o of lines(g)) { x.strokeStyle = '#13262b'; x.lineWidth = 2.5; x.setLineDash([9, 6]); x.beginPath(); const [a, z] = lineSpan(o); if (o.dir === 'x') { x.moveTo(a * s, (Y(o.i) + .5) * s); x.lineTo((z + 1) * s, (Y(o.i) + .5) * s); } else { x.moveTo((X(o.i) + .5) * s, a * s); x.lineTo((X(o.i) + .5) * s, (z + 1) * s); } x.stroke(); x.setLineDash([]); }
     if (ui.at != null && ui.tool === 'spot' && !ui.sel) { const b = blockOf(ui.at); x.strokeStyle = '#ffd23d'; x.lineWidth = 4; x.strokeRect((b % NB) * BLOCK * s, ((b / NB) | 0) * BLOCK * s, BLOCK * s, BLOCK * s); }
-    if (ui.at != null && ui.tool === 'scan') { x.fillStyle = 'rgba(255,210,61,.42)'; const o = { key: ui.scan, i: ui.at, dir: ui.dir }; for (let i = 0; i < N * N; i++) if (covers(o, i)) x.fillRect(X(i) * s, Y(i) * s, s + .5, s + .5); }
+    if (ui.at != null && ui.tool === 'scan') { x.fillStyle = 'rgba(255,210,61,.42)'; const o = { key: ui.scan, i: ui.at, dir: ui.dir, grid: 1 }; for (let i = 0; i < N * N; i++) if (covers(o, i)) x.fillRect(X(i) * s, Y(i) * s, s + .5, s + .5); }
   });
   paintKey();
 }

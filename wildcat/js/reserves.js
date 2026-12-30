@@ -4,7 +4,7 @@
 import { N, NB, BLOCK, LAYERS, EXPECT, REGIONS } from './data.js';
 import { X, Y, blockOf, blockName, biome, at } from './geology.js';
 import { hash, clamp } from './rng.js';
-import { done, covers } from './survey.js';
+import { lines, done, covers } from './survey.js';
 import * as money from './money.js';
 import * as stats from './stats.js';
 
@@ -23,7 +23,7 @@ const norm = (a, b, s) => clamp(Math.sqrt(-2 * Math.log(1 - hash(a, b, s) * .999
 
 // How far off the figure may be, as a share of itself (a standard error on a log scale).
 function doubt(g, t, sp) {
-  const w = g.world; let info = 1.5; const s3 = done(g, 's3d'), s2 = done(g, 's2d'), mid = b => at((b % NB) * BLOCK + 4, (b / NB | 0) * BLOCK + 4); let a = 0, line = 0;
+  const w = g.world; let info = 1.5; const s3 = done(g, 's3d'), s2 = lines(g), mid = b => at((b % NB) * BLOCK + 4, (b / NB | 0) * BLOCK + 4); let a = 0, line = 0;
   if (s3.length || s2.length) for (const b in sp) { const m = mid(+b), x = b % NB, y = b / NB | 0; if (s3.some(s => covers(s, m))) a += sp[b]; line += sp[b] * Math.min(2, s2.filter(s => s.dir === 'x' ? (Y(s.i) / BLOCK | 0) === y && covers(s, at(X(m), Y(s.i))) : (X(s.i) / BLOCK | 0) === x && covers(s, at(X(s.i), Y(m)))).length); }
   info += 9 * a + 3 * line;
   for (const o of g.wells) if (o.state !== 'drilling' && o.reached > t.layer && w.trapAt[t.layer][o.i] === t.id) info += o.owner === 1 ? 2.5 : 1;

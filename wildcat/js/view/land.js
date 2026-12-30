@@ -117,7 +117,6 @@ export function makeLand(world, rel, ways, drape) {
           c=mix(c,mix(tr,ta,tar),rd); }
         #endif
         for(int k=0;k<4;k++){ vec4 p=uSpill[k]; if(p.w>0.){ float d=length(q-p.xy)-p.z+(n2-.5)*2.2; float o=smoothstep(.25,-.15,d)*p.w; c=mix(c,vec3(.022,.017,.015),o*.96); gWet=max(gWet,o); } }
-        if(thin>0.) c*=1.-.20*thin*smoothstep(.52,.70,texture2D(uGrain,q*.0062+uTime*vec2(.0011,.0005)).r)*(1.-uNight);   // the shadows of clouds
         // Under water the light fades with depth, sooner at the red end
         float wd=max(0.,-high); if(high<1.){ c*=exp(-wd*vec3(.045,.018,.014)*(1.-uXray)); c*=1.+.35*smoothstep(.55,.75,texture2D(uGrain,q*.33+uTime*.01).r*.5+texture2D(uGrain,q*.29-uTime*.012).r*.5)*(1.-smoothstep(4.,40.,wd)); }
       }

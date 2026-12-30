@@ -46,8 +46,8 @@ export const mine = (g, i) => g.owner[blockOf(i)] === 1;
 export function survey(g, key, i, dir = 'x') {
   const S = SURVEYS[key]; if (!can(g, key, S)) return `This arrives in ${arrives(g, key, S)}`;
   if (key === 'core' && !mine(g, i)) return 'You need the lease to drill a core hole'; if (key === 'core' && g.world.height[i] < 0) return 'Core holes are for dry land';
-  const s = { id: g.next, key, i, dir, starts: g.day, ends: g.day + S.days };
-  if (g.surveys.some(o => o.key === key && covers(o, i) && (key !== 's2d' || o.dir === dir))) return 'You have already scanned here';
+  const s = { id: g.next, key, i, dir, starts: g.day, ends: g.day + S.days }; if (key === 's2d') s.grid = 1;
+  if (g.surveys.some(o => o.key === key && (key === 's2d' ? Math.hypot(X(o.i) - X(i), Y(o.i) - Y(i)) < 9 && (o.grid || o.dir === dir) : covers(o, i)))) return 'You have already scanned here';
   const c = surveyCost(g, key, i); if (c > g.cash) return 'Not enough cash';
   pay(g, c, 'Scans'); g.surveys.push(s); g.next++; return null;
 }

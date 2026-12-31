@@ -4,6 +4,7 @@ An oil company game in 3D, calm to play and hard to beat. It keeps the idea of `
 
 - **Nothing rushes you.** Time stops for every decision and only one is shown at a time. The strip at the top of the panel names the one thing most worth doing next.
 - **Scan** land in up to three steps. Each costs more and shows more: the chance of oil, how much, how deep, how hard the rock is.
+- **Start with a land sale.** People talk of oil in six places. You have one scan crew and 59 days to choose which rumours to check, while rivals look too. On 1 March all six are sold, in the order you choose: four by open bidding, two by sealed tender. Rivals bring only so much money. After that, land comes up piece by piece.
 - **Bid** against three rivals, bid by bid, with no clock.
 - **Drill it yourself.** Pick where the rig stands, then hold a finger (or the mouse, or the arrow keys) on the rock. The bit cuts towards it and stops when you let go. It bends slowly, heats up in hard rock, and must keep clear of gas and water. Every metre of hole inside the oil makes the well stronger. The crew can do it for a third more.
 - **Build** in four visible stages. Pumps, tanks, cleaning, transport and roads each have five ranks, all to be seen on the map. More wells fit on the same land as its roads improve, but wells close together share the same oil.

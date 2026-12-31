@@ -19,6 +19,8 @@ export const SETUP = 22e3, STEP = 6;   // to move the rig in; metres between poi
 export const MUD = [null, { name: 'Light', speed: 1, leak: 1 }, { name: 'Medium', speed: .8, leak: 1.35 }, { name: 'Heavy', speed: .6, leak: 1.9 }];
 export const mudFor = y => y < 1000 ? 2 : 3;   // what it takes to hold gas at that depth
 export const DRAG = 55;   // metres of reach lost for every radian the hole bends, because bent pipe rubs
+// Whether oil at this depth is likely out of reach: a hole that bends needs pipe to spare.
+export const tooDeep = (rig, y, hard) => y + (hard ? 140 : 60) > RIGS[rig].max;
 export const reach = d => rigOf(d).max - (d.drag || 0);
 export const start = (plot, x, rig) => ({ mud: 1, drag: 0, bad: 0, kicks: 0, seed: plot.seed, x0: x, rig, x, y: 0, a: Math.PI / 2, path: [[Math.round(x), 0]], len: 0, cut: 0, heat: 0, cost: SETUP, contact: 0, gasOk: [], ask: null, burnt: 0, days: 2, drops: 0, wet: 0, best: 0, over: false });
 const rigOf = d => RIGS[d.rig];

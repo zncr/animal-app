@@ -40,8 +40,35 @@ const hide = (g, k, v) => Object.defineProperty(g, k, { value: v, writable: true
 export function newGame({ seed = 1, name = 'Derrick Oil', hard = 1 } = {}) {
   const g = { v: 1, seed, name, hard, day: 0, next: 1, cash: HARD[hard].cash, debt: 0, price: 62, drift: 0, wave: seed % 7, prices: [], rig: 1, crews: 1, plots: [], rivals: RIVAL.map(() => ({ found: 0 })), inbox: [], news: [], day30: [], sold: 0, best: 0, dry: 0, hits: 0, lastAsk: 0, deals: [], hold: false, rnd: seed * 9 + 1, saved: 0 };
   wake(g); g.glut = Object.fromEntries(buyers(g).map(b => [b.k, 0])); for (let k = 0; k < 60; k++) priceDay(g);
-  addPlot(g, { size: 'small', oil: true, near: 34, sale: 34 }); addPlot(g, { size: 'medium', oil: true, near: 52, sale: 62, deepest: 1000 }); addPlot(g, { size: 'small', oil: false, near: 42, sale: 48 }); addPlot(g, { size: 'medium', near: 62, sale: 84 });
-  g.plots.sort((a, b) => hash(a.id, 4, seed) - hash(b.id, 4, seed)); g.sel = null; tell(g, 'good', `${name} opens its doors`, 'Four pieces of land are coming up for sale.'); return g;
+  opening(g); return g;
+}
+// ---- The opening ----
+// People talk of oil in six places. All six are sold on the first of March, some by open bidding and some by sealed tender. Until then
+// there is one scan crew, so you choose which rumours to check. Rivals look too: where they go is no secret, what they find is.
+export const OPENS = 59, TALES = ['A farmer says the water from a new well tastes of oil.', 'Ducks leave this pond with black, sticky feathers.', 'Road diggers here cut into sand that was black and smelled of tar.', 'A rainbow film floats on the creek after dry weeks.', 'A goat keeper greases cart wheels with something that oozes from the bank.', 'An old driller swears the crew here was told to stop just as the mud turned black.', 'Children light the bubbles in this creek, and they burn.', 'A man with a forked stick walked this field, and says it pulled down hard.'];
+const TRUE = 'It is true. Oil is leaking out of the ground here.', FALSE = ['The film was rust from iron in the soil.', 'It was old engine grease that someone had dumped.', 'Nothing here but peat, which looks black too.'];
+// What the geologist made of the rumour, in one line, once somebody has walked the land.
+export const verdict = p => !p.tale || !p.scan ? '' : reading(p, 1).says[1] ? TRUE : FALSE[p.id % 3];
+function opening(g) {
+  const { seed } = g, r = g.r, want = [{ size: 'small', oil: true, near: 34 }, { size: 'medium', oil: true, near: 52, deepest: 1000 }, { size: 'small', oil: true, near: 46 }, { size: 'small', oil: false, near: 42 }, { size: 'medium', oil: false, near: 58 }, { size: 'medium', near: 62 }];
+  for (const o of want) addPlot(g, { ...o, sale: OPENS }); g.plots.sort((a, b) => hash(a.id, 4, seed) - hash(b.id, 4, seed)); const tales = [...TALES].sort((a, b) => hash(a.length, 8, seed) - hash(b.length, 8, seed));
+  g.plots.forEach((p, k) => { Object.assign(p, { sale: OPENS, lot: true, sealed: k % 3 === 1, tale: tales[k], by: [] }); });
+  RIVAL.forEach((R, k) => { let from = r.int(4, 14); for (let n = r() < .6 ? 2 : 1; n > 0; n--) { const p = r.pick(g.plots.filter(p => !p.by.some(b => b.who === k + 2))); p.by.push({ who: k + 2, from, to: from + 11 }); from += r.int(16, 24); } });
+  g.round = { day: OPENS, phase: null, over: false, purse: Object.fromEntries(RIVAL.map((R, k) => [k + 2, nice(260e3 * R.nerve * rules(g).fight ** 2)])), out: [] };
+  g.sel = null; tell(g, 'good', `${g.name} opens its doors`, `People talk of oil in ${g.plots.length} places. All of them are sold on 1 March.`);
+}
+export const early = g => !!g.round && !g.round.over, lots = g => g.plots.filter(p => p.lot && p.owner === 0);
+// Who has been to look at a piece of land, and who is there now.
+export const visits = (g, p) => (p.by || []).filter(b => g.day >= b.from).map(b => ({ who: b.who, now: g.day <= b.to }));
+export function startRound(g) { if (!early(g) || g.round.phase) return 'There is no land sale to open'; if (lots(g).some(p => p.scanning)) return 'Wait for the scan first'; g.round.phase = 'list'; return null; }
+export function enterLot(g, id) { const p = plot(g, id); if (g.round?.phase !== 'list' || g.sale || !p?.lot) return 'It is not for sale'; return openSale(g, id); }
+// The rest is sold without you.
+export function leaveRound(g) { if (g.round?.phase !== 'list' || g.sale) return 'The sale is still going'; for (const p of lots(g)) { openSale(g, p.id); pass(g); closeSale(g); } g.round.phase = 'done'; return null; }
+export function endRound(g) { if (g.round?.phase !== 'done') return 'The sale is still going'; g.round.phase = null; g.round.over = true; if (!mine(g).length) addPlot(g, { size: 'small', near: 55, sale: 26 }); while (forSale(g).length < 3 && addPlot(g)); return null; }
+// A sealed tender: everyone writes one price, and the highest gets the land and pays it. 0 means you did not write one.
+export function tender(g, amount) {
+  const s = g.sale; if (!s?.sealed || s.done) return 'No tender is open'; const p = plot(g, s.plot); amount = Math.round(amount); if (amount && amount < p.ask) return `The lowest price they take is ${big(p.ask)}`; if (amount > g.cash) return 'Not enough cash for that bid';
+  const all = Object.entries(s.lim).map(([k, v]) => ({ who: +k, price: Math.max(p.ask, nice(v * (.6 + .36 * hash(p.seed % 9973, +k, 31)))) })); if (amount) all.push({ who: 1, price: amount }); all.sort((a, b) => b.price - a.price || a.who - b.who); s.log = all; if (all.length) { s.lead = all[0].who; s.price = all[0].price; } sold(g, s); return null;
 }
 const worlds = new Map(), worldOf = s => { if (!worlds.has(s)) { if (worlds.size > 3) worlds.delete(worlds.keys().next().value); worlds.set(s, makeWorld(s, 'plains')); } return worlds.get(s); };   // slow to make, never changed
 export function wake(g) { hide(g, 'world', worldOf(g.seed % 9973 + 1)); hide(g, 'r', rng(0)); g.r.set(g.rnd); return g; }
@@ -80,22 +107,22 @@ export function scan(g, id, level) { const p = plot(g, id), S = SCANS[level]; if
 // Rivals have done their own homework, so what they will pay says a little about the land, and is sometimes wrong.
 export const step = v => nice(v * .12);
 export function openSale(g, id) {
-  const p = plot(g, id); if (!p || p.owner !== 0) return 'It is not for sale'; const r = rng(p.seed + 99), lim = {}; RIVAL.forEach((R, k) => { const v = worthLand(p.like, p) * (p.oil ? 1 : .62) * R.nerve * Math.exp(r.norm() * .42) * (r() < .22 / rules(g).fight ? .3 : 1) * .8 * rules(g).fight * Math.min(1, .56 + g.day / 800); if (v > p.ask) lim[k + 2] = nice(v); });
-  g.sale = { plot: p.id, price: p.ask, lead: 0, lim, out: [], log: [], turn: 0, done: false }; return null;
+  const p = plot(g, id); if (!p || p.owner !== 0) return 'It is not for sale'; const r = rng(p.seed + 99), lim = {}; RIVAL.forEach((R, k) => { const look = p.lot ? (p.by.some(b => b.who === k + 2) ? p.oil ? 1.6 : r() < .28 ? 1.1 : 0 : .95) : 1, v = look * worthLand(p.like, p) * (p.oil ? 1 : .62) * R.nerve * Math.exp(r.norm() * .42) * (r() < .22 / rules(g).fight ? .3 : 1) * .8 * rules(g).fight * Math.min(1, .56 + g.day / 800); const most = p.lot ? Math.min(v, g.round.purse[k + 2]) : v; if (most > p.ask) lim[k + 2] = nice(most); });
+  g.sale = { ...(p.sealed && { sealed: true }), plot: p.id, price: p.ask, lead: 0, lim, out: [], log: [], turn: 0, done: false }; return null;
 }
 export const nextBid = s => s.lead ? s.price + step(s.price) : s.price;
 export function bid(g, amount) {
-  const s = g.sale; if (!s || s.done) return 'No sale is open'; if (s.lead === 1) return 'You already lead'; amount = Math.max(nextBid(s), Math.round(amount)); if (amount > g.cash) return 'Not enough cash for that bid';
+  const s = g.sale; if (!s || s.done) return 'No sale is open'; if (s.sealed) return 'This one goes by sealed tender'; if (s.lead === 1) return 'You already lead'; amount = Math.max(nextBid(s), Math.round(amount)); if (amount > g.cash) return 'Not enough cash for that bid';
   const jump = amount > s.price * 1.3 && s.log.length; s.price = amount; s.lead = 1; s.log.push({ who: 1, price: amount }); if (jump) for (const k in s.lim) if (!s.out.includes(+k) && s.lim[k] < amount * 1.2 && hash(s.turn, +k, g.seed + s.plot) < .5) s.out.push(+k); rival(g, s); return null;
 }
 function rival(g, s) { const next = nextBid(s), L = Object.keys(s.lim).map(Number).filter(k => !s.out.includes(k) && k !== s.lead); for (const k of L) if (s.lim[k] < next) { s.out.push(k); s.log.push({ who: k, out: true }); } const on = L.filter(k => s.lim[k] >= next); if (!on.length) { if (s.lead === 1) sold(g, s); return; } const k = on[Math.floor(hash(s.turn++, 7, g.seed + s.plot) * on.length)]; s.price = next; s.lead = k; s.log.push({ who: k, price: next, say: RIVAL[k - 2].say[s.turn % 3] }); }
 // You stop. The others finish it among themselves.
-export function pass(g) { const s = g.sale; if (!s || s.done) return 'No sale is open'; const L = Object.keys(s.lim).map(Number).filter(k => !s.out.includes(k)).sort((a, b) => s.lim[b] - s.lim[a]); if (L.length && (s.lead !== L[0] || L[1])) { s.price = Math.max(s.price, Math.min(s.lim[L[0]], L[1] ? nice(s.lim[L[1]] * 1.05) : s.price)); s.lead = L[0]; } sold(g, s); return null; }
+export function pass(g) { const s = g.sale; if (!s || s.done) return 'No sale is open'; if (s.sealed) return tender(g, 0); const L = Object.keys(s.lim).map(Number).filter(k => !s.out.includes(k)).sort((a, b) => s.lim[b] - s.lim[a]); if (L.length && (s.lead !== L[0] || L[1])) { s.price = Math.max(s.price, Math.min(s.lim[L[0]], L[1] ? nice(s.lim[L[1]] * 1.05) : s.price)); s.lead = L[0]; } sold(g, s); return null; }
 function sold(g, s) {
-  s.done = true; const p = plot(g, s.plot); if (s.lead === 1) { g.cash -= s.price; p.paid = s.price; own(g, p); tell(g, 'good', `${p.name} is yours`, `You paid ${big(s.price)}. Now find the oil.`, p.id); }
+  s.done = true; const p = plot(g, s.plot); if (p.lot && g.round) { g.round.out.push({ id: p.id, name: p.name, who: s.lead, price: s.price }); if (s.lead > 1) { g.round.purse[s.lead] -= s.price; p.scanning = null; } } if (s.lead === 1) { g.cash -= s.price; p.paid = s.price; own(g, p); tell(g, 'good', `${p.name} is yours`, `You paid ${big(s.price)}. Now find the oil.`, p.id); }
   else if (s.lead) { p.owner = s.lead; p.paid = s.price; p.theirs = g.day + g.r.int(40, 80); tell(g, 'info', `${who(g, s.lead)} bought ${p.name}`, `It paid ${big(s.price)}.`, p.id); } else { p.gone = true; tell(g, 'info', `Nobody wanted ${p.name}`, 'It has gone back to its farmer.'); }
 }
-export function closeSale(g) { if (!g.sale?.done) return 'The sale is still going'; g.plots = g.plots.filter(p => !p.gone); g.inbox = g.inbox.filter(o => !(o.kind === 'sale' && o.plot === g.sale.plot)); g.sale = null; return null; }
+export function closeSale(g) { if (!g.sale?.done) return 'The sale is still going'; g.plots = g.plots.filter(p => !p.gone); g.inbox = g.inbox.filter(o => !(o.kind === 'sale' && o.plot === g.sale.plot)); g.sale = null; if (g.round?.phase === 'list' && !lots(g).length) g.round.phase = 'done'; return null; }
 function own(g, p) { p.owner = 1; p.left = ground(p).cells.map(() => 1); }
 
 // ---- Drilling, once the hole is done ----
@@ -159,7 +186,7 @@ function sellTo(g, p, q) { const b = buyer(g, p.buyer), v = q * netAt(g, p); g.g
 // ---- A day ----
 function priceDay(g) { const r = g.r; g.drift = clamp(g.drift * .994 + r.norm() * .016 * rules(g).swing, -.55 * rules(g).swing ** .7, .5); g.price = 62 * Math.exp(g.drift + .16 * Math.sin(g.wave + g.day / 95)); if (g.day % 5 === 0 || g.prices.length < 60) { g.prices.push(+g.price.toFixed(1)); if (g.prices.length > 100) g.prices.shift(); } }
 export function tick(g) {
-  if (g.bust || g.inbox.length || g.sale || g.plots.some(p => p.hole)) return false; const r = g.r; g.day++; g.today = 0; g.soldTo = {}; priceDay(g);
+  if (g.bust || g.inbox.length || g.sale || g.round?.phase || g.plots.some(p => p.hole)) return false; const r = g.r; g.day++; g.today = 0; g.soldTo = {}; priceDay(g);
   for (const p of mine(g)) {
     let run = p.parts.tank ? [0, 60, 130, 300, 700, 1600][p.parts.camp] : 0; run += rules(g).land * p.site; p.soldToday = 0;
     for (const w of p.wells) { if (w.state === 'drilling' && g.day >= w.ready) { w.state = w.hit ? 'on' : 'dry'; tell(g, w.hit ? 'good' : 'bad', w.hit ? `Well ${w.n} at ${p.name} is ready` : `Well ${w.n} at ${p.name} is closed`, w.hit ? 'Give it a pump, and somewhere for the oil to go.' : 'There was no oil in it.', p.id); } if (w.state === 'on' && w.pump) run += PUMPS[w.pump].run; }
@@ -174,7 +201,8 @@ export function tick(g) {
   for (const p of g.plots) if (p.scanning && g.day >= p.scanning.end) { p.scan = p.scanning.level; p.scanning = null; g.inbox.push({ kind: 'scan', plot: p.id }); }
   for (const p of g.plots) if (p.owner > 1 && p.theirs && g.day >= p.theirs) { p.theirs = null; p.result = p.oil ? 'oil' : 'dry'; if (p.oil) g.rivals[p.owner - 2].found++; tell(g, 'rival', p.oil ? `${who(g, p.owner)} struck oil at ${p.name}` : `${who(g, p.owner)} drilled a dry hole at ${p.name}`, p.oil ? `A ${SIZES[p.size].name.toLowerCase()} find.` : 'You were right to leave it, or lucky.', p.id); }
   deals(g, r); const rent = g.debt * rules(g).rate / 365; g.cash -= rent; g.today -= rent; g.day30.push(g.today); if (g.day30.length > 30) g.day30.shift(); g.best = Math.max(g.best, mine(g).reduce((a, p) => a + (p.rate || 0), 0));
-  const due = g.plots.find(p => p.owner === 0 && g.day >= p.sale); if (due && !due.scanning) { if (!due.skip && (due.scan || due.star || !mine(g).length)) g.inbox.push({ kind: 'sale', plot: due.id }); else { openSale(g, due.id); pass(g); closeSale(g); } } if (forSale(g).length < 4 && g.day % 9 === 0) addPlot(g);
+  if (early(g)) { for (const p of lots(g)) for (const b of p.by) if (b.from === g.day) tell(g, 'rival', `${who(g, b.who)} is looking at ${p.name}`, 'Its crew has been seen on the land.', p.id); if (g.day >= g.round.day) g.round.phase = 'list'; }
+  const due = g.plots.find(p => p.owner === 0 && !p.lot && g.day >= p.sale); if (due && !due.scanning) { if (!due.skip && (due.scan || due.star || !mine(g).length)) g.inbox.push({ kind: 'sale', plot: due.id }); else { openSale(g, due.id); pass(g); closeSale(g); } } if (forSale(g).length < 4 && g.day % 9 === 0) addPlot(g);
   const stuck = mine(g).reduce((a, p) => a + (p.rate || 0), 0) < 45 && !mine(g).some(p => p.hole || p.jobs.length || p.wells.some(w => w.state === 'drilling')) && g.cash + credit(g) < 300e3; if (g.cash < 0 && credit(g) > 1) borrow(g, Math.max(2e4, -g.cash * 1.2)); if (stuck && !g.inbox.some(o => o.kind === 'bank') && (g.saved < rules(g).saves || !g.warned)) g.inbox.push({ kind: g.saved < rules(g).saves ? 'bank' : 'warn' }); if (g.cash < 0 && credit(g) < 1e4) { g.red = (g.red || 0) + 1; if (g.red >= 30) { g.bust = true; g.inbox = [{ kind: 'bust' }]; } } else g.red = 0; return true;
 }
 // Oil creeps from full rock into emptied rock next to it.
@@ -193,7 +221,7 @@ export function reply(g, pick) {
   if (o.kind === 'bust') return null; if (o.kind === 'warn') g.warned = true; if (o.kind === 'bank') { g.cash += 450e3; g.debt += 450e3; g.saved++; } if (o.kind === 'sale') { if (pick === 'skip') { openSale(g, p.id); pass(g); return closeSale(g); } return openSale(g, p.id); } g.inbox.shift(); return null;
 }
 export const mendCost = w => Math.round(PUMPS[w.pump].cost * .22);
-export function saleNow(g, id) { const p = plot(g, id); if (!p || p.owner) return 'It is not for sale'; if (p.scanning) return 'Wait for the scan first'; g.inbox.push({ kind: 'sale', plot: p.id }); return null; }
+export function saleNow(g, id) { const p = plot(g, id); if (!p || p.owner) return 'It is not for sale'; if (p.lot) return 'It is sold with the others on 1 March'; if (p.scanning) return 'Wait for the scan first'; g.inbox.push({ kind: 'sale', plot: p.id }); return null; }
 export function buyRig(g) { const R = RIGS[g.rig + 1]; if (!R) return 'This is the best there is'; if (!pay(g, R.cost)) return 'Not enough cash'; g.rig++; return null; }
 export function buyCrew(g) { const C = CREWS[g.crews + 1]; if (!C) return 'This is the best there is'; if (!pay(g, C.cost)) return 'Not enough cash'; g.crews++; hire(g); return null; }
 export const TITLES = [[0, 'Dreamer'], [1, 'Wildcatter'], [150, 'Oil producer'], [600, 'Oil company'], [2500, 'Major company'], [9000, 'Oil baron']], title = g => TITLES.filter(([q]) => g.best >= q).at(-1)[1];
@@ -209,6 +237,7 @@ export function nextStep(g) {
   for (const p of M) for (const w of p.wells) if (w.state === 'on' && !w.pump && !busyWith(p, 'pump', w.id)) { const to = suits(p, w); return at(p, `Well ${w.n} at ${p.name} has no pump`, `${PUMPS[to].name}, ${big(pumpCost(w, to))}`, ['pump', w.id, to]); }
   for (const p of M) { const c = chain(g, p), key = c.weak, lost = key && key !== 'rock' ? c.L.slice(0, c.L.findIndex(o => o[0] === key)).at(-1)[2] - c.now : 0; if (lost < Math.max(20, c.now * .15)) continue; if (key === 'pump') { const w = p.wells.filter(w => w.state === 'on' && !w.broken && !busyWith(p, 'pump', w.id) && PUMPS[w.pump + 1] && potential(p, w) > PUMPS[w.pump].lift * 1.4).sort((a, b) => potential(p, b) - potential(p, a))[0]; if (w) { const to = Math.max(w.pump + 1, suits(p, w)); return at(p, `Well ${w.n} at ${p.name} could give more than its pump can lift`, `${PUMPS[to].name}, ${big(pumpCost(w, to))}`, ['pump', w.id, to]); } } else if (!busyWith(p, key) && PARTS[key].ranks[p.parts[key] + 1]) return at(p, key === 'clean' ? `Cleaning is holding back ${p.name}` : `${p.parts.out < 3 ? 'The trucks' : 'The pipe'} cannot keep up at ${p.name}`, `${PARTS[key].ranks[p.parts[key] + 1][0]}, ${big(partCost(g, p, key, p.parts[key] + 1))}`, ['part', key]); }
   for (const p of M) if (p.struck && !canDrill(g, p) && !p.wells.some(w => w.state === 'drilling') && full(p) > .62 && p.size !== 'small') return at(p, `There is plenty of oil left at ${p.name}`, 'Drill another well', ['drill']);
+  if (early(g)) { if (g.round.phase) return { plot: null, text: 'The land sale is on', btn: 'See the land', act: ['land'] }; const L = lots(g), n = g.round.day - g.day, a = L.find(p => p.scanning), left = L.filter(p => !p.skip && p.scan < 2); if (a) return at(a, `Your crew is at ${a.name}. The land sale is in ${n} days`, 'Look', ['look']); return { plot: null, text: left.length && n > 3 ? `Land sale in ${n} days. Which rumour will your crew check${L.some(p => p.scan) ? ' next' : ' first'}?` : `Land sale in ${n} days`, btn: 'See the land', act: ['land'] }; }
   const l = forSale(g).filter(p => !p.skip), a = l.find(p => p.scanning), b = l.find(p => p.scan < 2 && p.sale - g.day > 9); if (a) return at(a, `Your crew is scanning ${a.name}`, 'Look', ['look']); if (b) return at(b, `${b.name} is for sale in ${b.sale - g.day} days. Find out what is under it.`, 'Look', ['look']); return l[0] ? at(l[0], `Next sale: ${l[0].name}, in ${Math.max(0, l[0].sale - g.day)} days`, 'Look', ['look']) : null;
 }
 // The smallest pump that can lift most of what a well could give.

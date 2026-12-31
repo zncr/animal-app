@@ -76,6 +76,12 @@ export function tree(kind, r) {
   const G = k.done(); G.scale.setScalar(s); G.rotation.y = r.in(0, 6); return G;
 }
 export function boulder(r, c = '#9b9489') { const k = new Kit(); for (const [x, z, s] of [[0, 0, .36], [.27, .13, .2], [-.2, .2, .15]]) { const g = new T.IcosahedronGeometry(s, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { V.fromBufferAttribute(p, i); const f = 1 + .22 * Math.sin(V.x * 13 + V.y * 9 + V.z * 17); p.setXYZ(i, V.x * f, V.y * f * .8, V.z * f); } g.computeVertexNormals(); k.add(g, c, { at: [x, s * .4, z], fade: .3 }); } const G = k.done(); G.rotation.y = r.in(0, 6); return G; }
+// A small tank boat, for lands out at sea. Moves along +x like the truck.
+export function boat(c = TRIM[0]) {
+  const k = new Kit(); k.add(rbox(2.1, .34, .74, .12), c, { at: [-.1, .08, 0] }).add(rbox(.62, .3, .5, .12), c, { at: [1.02, .11, 0], rot: [0, Math.PI / 4, 0] }).add(rbox(2, .05, .66, .02), '#e8dcc4', { at: [-.1, .27, 0] });
+  k.add(rbox(.5, .46, .5, .06), PALE, { at: [-.82, .52, 0] }).add(rbox(.02, .16, .4, .01), '#8fc4d6', { at: [-.56, .6, 0], mat: GLOW }).add(rbox(.58, .06, .58, .02), c, { at: [-.82, .78, 0] }).bar([-.95, .78, 0], [-.95, 1.2, 0], .025, DARK);
+  k.add(cyl(.22, .22, 1.05, 18), PALE, { at: [.2, .5, 0], rot: [0, 0, Math.PI / 2] }); for (const x of [-.2, .6]) k.add(cyl(.235, .235, .07, 18), GREY, { at: [x, .5, 0], rot: [0, 0, Math.PI / 2], mat: STEEL }); const G = k.done(); G.userData.roll = () => {}; return G;
+}
 export function fence(len) { const k = new Kit(); for (let x = 0; x <= len + .01; x += 1) k.add(rbox(.07, .42, .07, .02), WOOD, { at: [x, .2, 0] }); for (const y of [.18, .32]) k.add(rbox(len, .05, .035, .015), '#bb8450', { at: [len / 2, y, 0] }); return k.done(); }
 export function sign() { const k = new Kit(); for (const x of [-.4, .4]) k.add(rbox(.07, .9, .07, .02), WOOD, { at: [x, .42, 0] }); k.add(rbox(1.15, .5, .07, .03), PALE, { at: [0, .78, .03] }).add(rbox(1.2, .07, .08, .02), '#d9482b', { at: [0, 1.04, .03] }); return k.done(); }
 export function bit() { const k = new Kit(); k.add(new T.ConeGeometry(.17, .28, 14), '#d5dae0', { at: [0, -.12, 0], rot: [Math.PI, 0, 0], mat: STEEL }).add(cyl(.17, .15, .12, 14), GOLD, { at: [0, .08, 0] }); for (let n = 0; n < 3; n++) { const a = n * 2.094; k.add(ball(.07, 10), '#e9edf0', { at: [Math.cos(a) * .1, -.06, Math.sin(a) * .1], mat: STEEL }); } return k.done(); }

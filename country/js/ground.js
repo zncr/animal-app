@@ -5,14 +5,15 @@ export const hash = (a, b = 0, c = 0) => { let h = Math.imul(a | 0, 374761393) ^
 export const KINDS = ['prairie', 'desert', 'snow', 'forest'];
 // How long a step takes in each kind of rock. The last one is granite, which only a better bit goes through.
 export const ROCK = [{ name: 'Soil', hard: 1 }, { name: 'Clay', hard: 1.3 }, { name: 'Sandstone', hard: 1.9 }, { name: 'Limestone', hard: 2.8 }, { name: 'Granite', hard: 6 }];
-export const GRANITE = 4, PER = 2600;   // barrels at each point full of oil, on the first lands
+export const GRANITE = 4, PER = 5200;   // barrels at each point full of oil, on the first lands
 
-// good: 0 dry, 1 some oil, 2 plenty.
-export function makeLand({ seed, level = 1, good = 1, kind = 'prairie' }) {
+// good: 0 dry, 1 some oil, 2 plenty. A shape in the rock can hold oil, gas, or nothing but water. Oil and water look the same until a drill gets there.
+export function makeLand({ seed, level = 1, good = 1, kind = 'prairie', sea = false }) {
   const r = rng(seed), L = Math.min(level, 6), W = 10 + L * 2, D = L > 3 ? 9 : 8, H = 11 + L * 2, C = W * 2 + 1, R = H * 2 + 1, N = C * R, at = (c, y) => y * C + c;
-  const pockets = [], want = good === 0 ? (r() < .5 ? 1 : 0) : good === 1 ? 2 + (L > 2) : 3 + (L > 1) + (L > 3), far = (p, q) => Math.hypot((p.x - q.x) / 1.25, p.y - q.y);
+  const pockets = [], v = r(), want = good === 0 ? 0 : good === 1 ? (v < .2 ? 1 : 2) + (L > 2) : 3 + (L > 1) + (L > 3), wet = good === 0 ? (v < .15 ? 1 : v < .55 ? 2 : v < .93 ? 3 : 4) + (L > 2) : r() < .6 ? 1 : 0, far = (p, q) => Math.hypot((p.x - q.x) / 1.25, p.y - q.y);
   const put = (kind, a, b, lo, hi) => { for (let go = 0; go < 240; go++) { const p = { kind, a, b, x: r.in(a + 2, C - 3 - a), y: r.in(R * lo, R * hi), tilt: r.in(-.35, .35), w: r.in(0, 6) }; if (p.y + b > R - 3 || p.y - b < 7 || pockets.some(q => far(p, q) < ((p.a + q.a) * .56 + 2) * (1 - go / 700))) continue; pockets.push(p); return; } };
-  for (let k = 0; k < want; k++) { const big = (good === 0 ? .55 : good === 2 && k === 0 ? 1.25 : r.in(.8, 1.08)) * (1 + L * .07); put('oil', r.in(3.3, 4.5) * big, r.in(1.8, 2.4) * big, k === 0 ? .3 : .4, k === 0 ? .5 : .92); }
+  for (let k = 0; k < want; k++) { const big = (want === 1 ? 1.35 : good === 2 && k === 0 ? 1.25 : r.in(.8, 1.08)) * (1 + L * .07); put('oil', r.in(3.3, 4.5) * big, r.in(1.8, 2.4) * big, k === 0 ? .3 : .4, k === 0 ? .5 : .92); }
+  for (let k = 0; k < wet; k++) { const big = r.in(.8, k ? 1.1 : 1.35) * (1 + L * .07); put('water', r.in(3.3, 4.5) * big, r.in(1.8, 2.4) * big, k === 0 && !good ? .3 : .4, k === 0 && !good ? .5 : .92); }
   const gas = L > 1 ? r.int(1, L > 3 ? 3 : 2) : 0; for (let k = 0; k < gas; k++) put('gas', r.in(2, 2.9), r.in(1.4, 1.9), .25, .8);
   const field = new Float32Array(N).fill(-1), pid = new Int8Array(N).fill(-1), rock = new Uint8Array(N), layer = new Float32Array(N), near = new Int8Array(N).fill(-1);
   const wave = [r.in(0, 6), r.in(0, 6), r.in(0, 6)], cut = [.13, .36, .68].map(v => v + r.in(-.03, .03)), edge = (c, k) => (cut[k] + .022 * Math.sin(c * .28 + wave[k]) + .012 * Math.sin(c * .71 + wave[2 - k])) * R;
@@ -23,11 +24,11 @@ export function makeLand({ seed, level = 1, good = 1, kind = 'prairie' }) {
     field[i] = Math.max(-1, best); if (best > 0) pid[i] = near[i]; else if (y > 5 && best < -.25 && lumps.some(l => Math.hypot((c - l.x) / l.w, y - l.y) < l.s)) rock[i] = GRANITE;
   }
   // Oil floats on water, so a pocket has its water at the bottom.
-  pockets.forEach((p, k) => { const rows = []; let top = R, low = 0; for (let y = 0; y < R; y++) { let n = 0; for (let c = 0; c < C; c++) if (pid[at(c, y)] === k) n++; rows.push(n); if (n) { top = Math.min(top, y); low = y; } } const wet = p.kind === 'oil' && L + k > 1 && r() < .6 ? Math.max(1, Math.round((low - top) * .28)) : 0; Object.assign(p, { rows, top, low, water: low + 1 - wet }); let n = 0; for (let y = top; y < p.water; y++) n += rows[y]; p.n = n; p.bbl = Math.round(n * PER * (1 + .5 * (level - 1)) * (p.kind === 'gas' ? .6 : 1)); });
+  pockets.forEach((p, k) => { const rows = []; let top = R, low = 0; for (let y = 0; y < R; y++) { let n = 0; for (let c = 0; c < C; c++) if (pid[at(c, y)] === k) n++; rows.push(n); if (n) { top = Math.min(top, y); low = y; } } const deep = p.kind === 'oil' && L + k > 1 && r() < .6 ? Math.max(1, Math.round((low - top) * .28)) : 0; Object.assign(p, { rows, top, low, water: low + 1 - deep }); let n = 0; for (let y = top; y < p.water; y++) n += rows[y]; p.n = n; const each = PER * (1 + .5 * (level - 1)); p.size = Math.round(rows.reduce((a, v) => a + v, 0) * each); p.bbl = p.kind === 'water' ? 0 : Math.round(n * each * (p.kind === 'gas' ? .6 : 1)); });
   // The top: trees and boulders in the way.
   const tiles = new Uint8Array(W * D), T = (x, z) => z * W + x;
-  for (let z = 1; z < D; z++) for (let x = 0; x < W; x++) if (!tiles[T(x, z)]) { const v = r(); if (v < (kind === 'forest' ? .3 : kind === 'desert' ? .07 : .15)) tiles[T(x, z)] = 1; else if (v > .955) tiles[T(x, z)] = 2; }
-  return { seed, level, good, kind, W, D, H, C, R, N, at, pockets, field, pid, near, rock, layer, tiles, bbl: pockets.reduce((a, p) => a + (p.kind === 'oil' ? p.bbl : 0), 0) };
+  for (let z = 1; z < D; z++) for (let x = 0; x < W; x++) if (!sea && !tiles[T(x, z)]) { const v = r(); if (v < (kind === 'forest' ? .3 : kind === 'desert' ? .07 : .15)) tiles[T(x, z)] = 1; else if (v > .955) tiles[T(x, z)] = 2; }
+  return { seed, level, good, kind, sea, W, D, H, C, R, N, at, pockets, field, pid, near, rock, layer, tiles, bbl: pockets.reduce((a, p) => a + (p.kind === 'oil' ? p.bbl : 0), 0) };
 }
 // Which row the oil has sunk to, as a pocket empties from the top down.
-export function levelOf(p, left) { let out = p.n * (1 - Math.max(0, Math.min(1, left / Math.max(1, p.bbl)))); if (p.kind !== 'oil') return left > 0 ? p.top - 1 : p.low + 1; for (let y = p.top; y < p.water; y++) { if (out < p.rows[y]) return y - .5 + out / p.rows[y]; out -= p.rows[y]; } return p.water; }
+export function levelOf(p, left) { if (p.kind === 'water') return p.top - 1; let out = p.n * (1 - Math.max(0, Math.min(1, left / Math.max(1, p.bbl)))); if (p.kind !== 'oil') return left > 0 ? p.top - 1 : p.low + 1; for (let y = p.top; y < p.water; y++) { if (out < p.rows[y]) return y - .5 + out / p.rows[y]; out -= p.rows[y]; } return p.water; }

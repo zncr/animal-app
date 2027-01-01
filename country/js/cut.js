@@ -22,7 +22,7 @@ void main(){
   float know = smoothstep(.12, .3, seen); c = mix(c * vec3(.60, .58, .66), c, know); 
   float f = a.r + (fb(p * 1.6 + 2.) - .5) * .1, in0 = smoothstep(-.02, .03, f); vec3 L = vec3(1.);
   if (seen > .04 && f > -.35) {
-    float full = smoothstep(.8, .98, seen), some = smoothstep(.42, .6, seen), gas = step(.5, a.a); 
+    float full = smoothstep(.8, .98, seen), some = 0., gas = step(.5, a.a); 
     // wet rock round the pocket, then a dark lip
     c = mix(c, c * .5, full * smoothstep(-.3, 0., f) * (1. - gas)); float wav = .09 * sin(p.x * 2.3 + t * 1.7) + .05 * sin(p.x * 5.1 - t * 2.3), lev = a.g + wav, oilIn = smoothstep(-.06, .06, p.y - lev), wat = smoothstep(-.05, .05, p.y - a.b - .06 * sin(p.x * 3. + t));
     vec2 e = vec2(.09, 0.); float fx = texture2D(A, (p + e.xy + .5) / N).r - a.r, fy = texture2D(A, (p + e.yx + .5) / N).r - a.r; vec3 nn = normalize(vec3(-fx * 9., fy * 9., .55)); float sh = pow(max(0., dot(nn, normalize(vec3(-.5, .75, .6)))), 5.) * smoothstep(.5, .0, f);
@@ -30,7 +30,7 @@ void main(){
     vec2 bb = vec2(p.x * 1.6, p.y * 1.6 + t * .7); vec3 bu = peb(bb); oil += vec3(.22, .15, .1) * smoothstep(.05, .0, abs(bu.x + .12)) * step(.8, bu.y);
     vec3 water = mix(vec3(.08, .34, .52), vec3(.14, .5, .68), fb(p * 1.4 + t * .1)) + sh * .5; vec3 empty = c * .33 * (.75 + .5 * smoothstep(0., .5, f)); vec3 inside = mix(empty, mix(oil, water, wat), oilIn);
     vec3 puff = mix(vec3(.62, .72, .18), vec3(.93, .94, .42), fb(p * 1.5 + vec2(sin(t * .3), t * .5))); if (gas > .5) inside = mix(empty, puff + sh * .5, step(a.g, a.b)); c = mix(c, inside, in0 * full);
-    // Only thumped: a shape that shimmers. Grey when you cannot tell what it is.
+    // Only thumped: a shape that shimmers. Always grey: what it may be is for the numbers to say.
     float sha = in0 * (1. - full) * smoothstep(.1, .3, seen), ring = smoothstep(.16, .0, abs(f - .03)) * (1. - full) * smoothstep(.1, .3, seen); vec3 tint = mix(vec3(.93, .93, .88), gas > .5 ? vec3(.86, .92, .25) : vec3(.93, .93, .88), some); float st = .5 + .5 * sin((p.x + p.y) * 5. - t * 1.5); c = mix(c, tint, sha * (some * gas > .5 ? .62 : .26 + .12 * st)); c = mix(c, some > .5 ? tint * 1.2 + .12 : vec3(1., .98, .88), ring * (.62 + .3 * st)); c *= 1. - .3 * smoothstep(-.12, 0., f) * (1. - in0) * full;
   }
   if (wave > 0.) { float w = length((p - vec2(flash, 0.)) * vec2(1., 1.)) - wave; c += vec3(1., .93, .7) * .5 * exp(-w * w * .5) * (1. - wave / 60.); }

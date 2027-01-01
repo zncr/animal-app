@@ -61,3 +61,11 @@ button.pill:active,.btn:active,#bar button:active{transform:translateY(2px);box-
 @media(min-width:900px) and (min-height:560px){#sheet{left:auto;right:16px;translate:0;bottom:122px}#sheet.low{bottom:24px;right:24px}#sheet.mid{left:50%;right:auto;translate:-50% 0}}
 @media(max-width:560px){#bar button{width:66px;height:86px;font-size:12px}.pill{padding:0 10px;font-size:17px}.pill.cash{font-size:20px}#top{gap:6px}.pill.round{width:42px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+
+/* Shapes below ground, one by one */
+.shapes{display:grid;gap:7px;margin-top:9px}.shapes>div{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;background:#f6eee0;border-radius:13px;padding:8px 10px;font-size:14px;line-height:1.3}.shapes .btn{min-height:44px;font-size:15px;flex:none}.abc{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;font:400 16px/1 var(--big)}
+.shape{pointer-events:none;background:#fffdf8ee;border-radius:12px;padding:3px 9px;font:400 15px/1.2 var(--big);color:var(--ink);box-shadow:0 2px 0 #0003;white-space:nowrap;margin:-12px 0 0 -26px}.shape b{opacity:.6;font-weight:400}
+.books{width:100%;border-collapse:collapse;margin:12px 0 2px;font-size:14px}.books th{text-align:left;font-weight:700;padding:5px 0}.books thead th{color:var(--soft)}.books td,.books thead th+th{text-align:right;font-variant-numeric:tabular-nums;padding:5px 0 5px 8px}.books tr+tr>*,.books tbody tr:first-child>*{border-top:1px solid var(--line)}.books .sum>*{font-weight:900;border-top:2px solid var(--soft)!important}
+#sheet h3{font:400 18px/1.1 var(--big);margin:16px 0 0}#veil .stack .btn{flex-direction:column;gap:2px}#veil .btn span{display:block;margin:0;font:700 14px/1.3 var(--text,Nunito),sans-serif;opacity:.85}
+.item .btn span{color:inherit;opacity:.85}.item em{font:700 13px/1 Nunito,sans-serif;color:var(--soft);margin-left:6px}
+.item.solo>span{grid-column:1/-1}#chips .air{pointer-events:auto;min-height:36px;padding-inline:12px}
